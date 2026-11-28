@@ -33,6 +33,7 @@ export interface UseTripParamsResult {
   setDate: (date: Date | undefined) => void;
   setRoute: (routeId: string | undefined) => void;
   swap: () => void;
+  setStops: (stops: { from?: string | null; to?: string | null }) => void;
 }
 
 export function useTripParams(): UseTripParamsResult {
@@ -112,6 +113,12 @@ export function useTripParams(): UseTripParamsResult {
     [updateUrl]
   );
 
+  /** Set origin and/or destination by id in one URL update (null clears) */
+  const setStops = useCallback(
+    (stops: { from?: string | null; to?: string | null }) => updateUrl({ ...stops, route: null }),
+    [updateUrl]
+  );
+
   const swap = useCallback(() => {
     updateUrl({ from: toId, to: fromId, route: null });
   }, [updateUrl, fromId, toId]);
@@ -136,5 +143,6 @@ export function useTripParams(): UseTripParamsResult {
     setDate,
     setRoute,
     swap,
+    setStops,
   };
 }

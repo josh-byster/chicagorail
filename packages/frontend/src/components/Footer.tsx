@@ -20,32 +20,16 @@ function formatLastUpdated(isoString: string): string {
 
 export function Footer() {
   const {
-    data: { lastUpdated, realtime },
+    data: { lastUpdated },
     error,
   } = useSystemInfo();
 
-  const isLive = realtime.enabled && realtime.lastUpdated !== null;
-
   return (
     <footer className="mt-auto" role="contentinfo">
-      <div className="mx-auto w-full max-w-2xl px-4 pb-10 sm:px-6">
-        <div className="flex flex-col gap-1 border-t pt-5 text-xs leading-relaxed text-muted-foreground">
+      <div className="mx-auto w-full max-w-6xl px-4 pb-8 sm:px-6">
+        <div className="flex flex-col gap-1 border-t pt-5 text-xs text-muted-foreground sm:flex-row sm:justify-between">
           <p>
-            Metra GTFS schedule
-            {error ? (
-              <span> &middot; update time unavailable</span>
-            ) : lastUpdated ? (
-              <span>
-                {' '}
-                &middot; updated{' '}
-                <time dateTime={lastUpdated}>{formatLastUpdated(lastUpdated)}</time>
-              </span>
-            ) : null}
-          </p>
-          <p>
-            {isLive
-              ? 'Live estimates from Metra’s realtime feed, where it reports one; scheduled times otherwise. Always verify with '
-              : 'Times are scheduled, not live — always verify with '}
+            Data from{' '}
             <a
               href="https://metra.com"
               target="_blank"
@@ -54,9 +38,14 @@ export function Footer() {
             >
               Metra
             </a>
-            .
+            {!error && lastUpdated && (
+              <>
+                {' '}
+                &middot; schedule <time dateTime={lastUpdated}>{formatLastUpdated(lastUpdated)}</time>
+              </>
+            )}
           </p>
-          <p>Not affiliated with Metra or the Regional Transportation Authority.</p>
+          <p>Not affiliated with Metra or the RTA.</p>
         </div>
       </div>
     </footer>

@@ -308,6 +308,11 @@ class ApiClient {
     };
   }
 
+  /** Every train Metra is reporting a position for right now */
+  async getVehicles(options?: RequestOptions): Promise<Schemas['VehiclesResponse']> {
+    return call(() => client.GET('/v1/vehicles', { signal: options?.signal }));
+  }
+
   /**
    * One train on one service day. Without a service date, today's service is
    * tried first, then yesterday's (a train still running after midnight).

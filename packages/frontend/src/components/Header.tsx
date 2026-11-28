@@ -24,7 +24,7 @@ export function Header() {
       className="sticky top-0 z-30 border-b bg-background/80 backdrop-blur-lg supports-[backdrop-filter]:bg-background/70"
       role="banner"
     >
-      <div className="mx-auto flex h-14 w-full max-w-2xl items-center gap-3 px-4 sm:px-6">
+      <div className="mx-auto flex h-14 w-full max-w-6xl items-center gap-3 px-4 sm:px-6">
         <Link to="/" className="flex items-center gap-2 rounded-md outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
           <span className="flex size-7 items-center justify-center rounded-md bg-primary text-primary-foreground">
             <TrainFront className="size-4" />
