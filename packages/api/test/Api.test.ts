@@ -219,6 +219,12 @@ describe("with realtime", () => {
           res.vehicles.map((v) => [v.trip.trip_id, v.service_date, v.stop?.stop_id, v.realtime.state, v.position.lat]),
           [["T1", "2026-11-27", "B", "late", 41.77]]
         )
+        const [t1] = res.vehicles
+        assert.deepStrictEqual<unknown>(
+          [t1?.stop_index, t1?.stop_count, t1?.stop_arrival?.scheduled, t1?.stop_arrival?.realtime.state],
+          [1, 4, "2026-11-27T18:40:00-06:00", "late"]
+        )
+        assert.strictEqual(t1?.destination_arrival.scheduled, "2026-11-27T19:00:00-06:00")
         const other = yield* api.service.listVehicles({ query: { route_id: route("R2") } })
         assert.deepStrictEqual(other.vehicles, [])
         const missing = yield* Effect.flip(api.service.listVehicles({ query: { route_id: route("NOPE") } }))

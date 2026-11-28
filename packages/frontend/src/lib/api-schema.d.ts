@@ -310,6 +310,43 @@ export interface components {
             /** @description The stop the train is at or heading to: as Metra reports it, else worked out from its position along the trip */
             stop: components["schemas"]["StopRef"] | null;
             realtime: components["schemas"]["Realtime_1"];
+            /** @description When the train reaches `stop`, scheduled and predicted */
+            stop_arrival: components["schemas"]["TimedCall"] | null;
+            /** @description Where `stop` falls among the trip's calls, from 0; with `stop_count`, how far along its run the train is */
+            stop_index: number | null;
+            /** @description How many stops the trip calls at */
+            stop_count: number;
+            destination_arrival: components["schemas"]["TimedCall_1"];
+        };
+        /** @description When the train reaches the last stop of its trip */
+        TimedCall_1: {
+            stop_sequence: number;
+            /**
+             * Format: date-time
+             * @description ISO 8601 date-time with UTC offset, e.g. 2026-11-27T17:42:00-06:00
+             */
+            scheduled: string;
+            realtime: components["schemas"]["Realtime"];
+        };
+        Realtime: {
+            /**
+             * @description scheduled: no live information for this event; on_time: within a minute; late / early; canceled: the trip is canceled; skipped: the train won't stop here
+             * @enum {string}
+             */
+            state: "scheduled" | "on_time" | "late" | "early" | "canceled" | "skipped";
+            /** @description Seconds behind schedule; negative is early */
+            delay_seconds: number | null;
+            /** @description When the event is now expected */
+            predicted: string | null;
+        };
+        TimedCall: {
+            stop_sequence: number;
+            /**
+             * Format: date-time
+             * @description ISO 8601 date-time with UTC offset, e.g. 2026-11-27T17:42:00-06:00
+             */
+            scheduled: string;
+            realtime: components["schemas"]["Realtime"];
         };
         /** @description How the train is running at `stop` */
         Realtime_1: {
@@ -427,17 +464,6 @@ export interface components {
          * @enum {string}
          */
         BoardingRule: "regular" | "none" | "phone_agency" | "coordinate_with_driver";
-        Realtime: {
-            /**
-             * @description scheduled: no live information for this event; on_time: within a minute; late / early; canceled: the trip is canceled; skipped: the train won't stop here
-             * @enum {string}
-             */
-            state: "scheduled" | "on_time" | "late" | "early" | "canceled" | "skipped";
-            /** @description Seconds behind schedule; negative is early */
-            delay_seconds: number | null;
-            /** @description When the event is now expected */
-            predicted: string | null;
-        };
         InvalidRequestEncoded: {
             detail: string;
             instance?: string;
@@ -491,15 +517,6 @@ export interface components {
             scheduled_duration_seconds: number;
             /** @description Intermediate stops between origin and destination */
             stops_between: number;
-        };
-        TimedCall: {
-            stop_sequence: number;
-            /**
-             * Format: date-time
-             * @description ISO 8601 date-time with UTC offset, e.g. 2026-11-27T17:42:00-06:00
-             */
-            scheduled: string;
-            realtime: components["schemas"]["Realtime"];
         };
         Stop: {
             stop_id: components["schemas"]["StopId"];

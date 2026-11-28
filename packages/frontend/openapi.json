@@ -1223,6 +1223,39 @@
           },
           "realtime": {
             "$ref": "#/components/schemas/Realtime_1"
+          },
+          "stop_arrival": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TimedCall"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the train reaches `stop`, scheduled and predicted"
+          },
+          "stop_index": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where `stop` falls among the trip's calls, from 0; with `stop_count`, how far along its run the train is"
+          },
+          "stop_count": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "How many stops the trip calls at"
+          },
+          "destination_arrival": {
+            "$ref": "#/components/schemas/TimedCall_1"
           }
         },
         "required": [
@@ -1231,6 +1264,108 @@
           "service_date",
           "position",
           "stop",
+          "realtime",
+          "stop_arrival",
+          "stop_index",
+          "stop_count",
+          "destination_arrival"
+        ],
+        "additionalProperties": false
+      },
+      "TimedCall_1": {
+        "type": "object",
+        "properties": {
+          "stop_sequence": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "scheduled": {
+            "type": "string",
+            "description": "ISO 8601 date-time with UTC offset, e.g. 2026-11-27T17:42:00-06:00",
+            "format": "date-time"
+          },
+          "realtime": {
+            "$ref": "#/components/schemas/Realtime"
+          }
+        },
+        "required": [
+          "stop_sequence",
+          "scheduled",
+          "realtime"
+        ],
+        "additionalProperties": false,
+        "description": "When the train reaches the last stop of its trip"
+      },
+      "Realtime": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "scheduled",
+              "on_time",
+              "late",
+              "early",
+              "canceled",
+              "skipped"
+            ],
+            "description": "scheduled: no live information for this event; on_time: within a minute; late / early; canceled: the trip is canceled; skipped: the train won't stop here"
+          },
+          "delay_seconds": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Seconds behind schedule; negative is early"
+          },
+          "predicted": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "ISO 8601 date-time with UTC offset, e.g. 2026-11-27T17:42:00-06:00",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the event is now expected"
+          }
+        },
+        "required": [
+          "state",
+          "delay_seconds",
+          "predicted"
+        ],
+        "additionalProperties": false
+      },
+      "TimedCall": {
+        "type": "object",
+        "properties": {
+          "stop_sequence": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "scheduled": {
+            "type": "string",
+            "description": "ISO 8601 date-time with UTC offset, e.g. 2026-11-27T17:42:00-06:00",
+            "format": "date-time"
+          },
+          "realtime": {
+            "$ref": "#/components/schemas/Realtime"
+          }
+        },
+        "required": [
+          "stop_sequence",
+          "scheduled",
           "realtime"
         ],
         "additionalProperties": false
@@ -1704,55 +1839,6 @@
         ],
         "description": "GTFS pickup_type / drop_off_type: regular, none (not allowed), phone_agency, or coordinate_with_driver (a flag stop)"
       },
-      "Realtime": {
-        "type": "object",
-        "properties": {
-          "state": {
-            "type": "string",
-            "enum": [
-              "scheduled",
-              "on_time",
-              "late",
-              "early",
-              "canceled",
-              "skipped"
-            ],
-            "description": "scheduled: no live information for this event; on_time: within a minute; late / early; canceled: the trip is canceled; skipped: the train won't stop here"
-          },
-          "delay_seconds": {
-            "anyOf": [
-              {
-                "type": "integer",
-                "minimum": -9007199254740991,
-                "maximum": 9007199254740991
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Seconds behind schedule; negative is early"
-          },
-          "predicted": {
-            "anyOf": [
-              {
-                "type": "string",
-                "description": "ISO 8601 date-time with UTC offset, e.g. 2026-11-27T17:42:00-06:00",
-                "format": "date-time"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "When the event is now expected"
-          }
-        },
-        "required": [
-          "state",
-          "delay_seconds",
-          "predicted"
-        ],
-        "additionalProperties": false
-      },
       "InvalidRequestEncoded": {
         "type": "object",
         "properties": {
@@ -1916,30 +2002,6 @@
           "arrival",
           "scheduled_duration_seconds",
           "stops_between"
-        ],
-        "additionalProperties": false
-      },
-      "TimedCall": {
-        "type": "object",
-        "properties": {
-          "stop_sequence": {
-            "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
-          },
-          "scheduled": {
-            "type": "string",
-            "description": "ISO 8601 date-time with UTC offset, e.g. 2026-11-27T17:42:00-06:00",
-            "format": "date-time"
-          },
-          "realtime": {
-            "$ref": "#/components/schemas/Realtime"
-          }
-        },
-        "required": [
-          "stop_sequence",
-          "scheduled",
-          "realtime"
         ],
         "additionalProperties": false
       },

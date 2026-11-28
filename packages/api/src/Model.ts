@@ -162,7 +162,13 @@ export const VehicleInService = Schema.Struct({
   stop: nullable(StopRef).annotate({
     description: "The stop the train is at or heading to: as Metra reports it, else worked out from its position along the trip"
   }),
-  realtime: Realtime.annotate({ description: "How the train is running at `stop`" })
+  realtime: Realtime.annotate({ description: "How the train is running at `stop`" }),
+  stop_arrival: nullable(TimedCall).annotate({ description: "When the train reaches `stop`, scheduled and predicted" }),
+  stop_index: nullable(Schema.Int).annotate({
+    description: "Where `stop` falls among the trip's calls, from 0; with `stop_count`, how far along its run the train is"
+  }),
+  stop_count: Schema.Int.annotate({ description: "How many stops the trip calls at" }),
+  destination_arrival: TimedCall.annotate({ description: "When the train reaches the last stop of its trip" })
 }).annotate({ identifier: "VehicleInService" })
 
 export const VehiclesResponse = Schema.Struct({
