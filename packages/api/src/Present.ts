@@ -158,6 +158,34 @@ export const tripInstance = (
   }
 }
 
+export const vehicleInService = (
+  feed: F.Feed,
+  live: Live,
+  v: Realtime.VehicleInService
+): Wire<typeof Model.VehicleInService> => {
+  const st = v.stopIndex === undefined ? undefined : v.trip.stopTimes[v.stopIndex]
+  return {
+    trip: tripRef(feed, v.trip),
+    route: routeRef(routeOf(feed, v.trip)),
+    service_date: v.serviceDate,
+    position: {
+      lat: v.vehicle.latitude,
+      lon: v.vehicle.longitude,
+      bearing: nullable(v.vehicle.bearing),
+      current_stop_sequence: nullable(v.vehicle.currentStopSequence),
+      current_status: nullable(v.vehicle.currentStatus),
+      measured_at: Time.formatInstant(v.vehicle.timestamp, feed.timeZone)
+    },
+    stop: st === undefined ? null : stopRefById(feed, st.stopId),
+    realtime: realtime(
+      v.stopIndex === undefined
+        ? { state: "scheduled" }
+        : Realtime.predict(feed, live.snapshot, v.trip, v.serviceDate, v.stopIndex, "arrival"),
+      feed
+    )
+  }
+}
+
 export const pattern = (feed: F.Feed, p: Queries.Pattern): Wire<typeof Model.Pattern> => ({
   direction_id: direction(p.directionId),
   headsign: nullable(p.headsign),

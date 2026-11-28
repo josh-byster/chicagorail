@@ -184,6 +184,21 @@ export const ServiceHandlers = HttpApiBuilder.group(
           }
         }),
 
+      listVehicles: ({ query }) =>
+        Effect.gen(function*() {
+          const { feed, live } = yield* context
+          if (query.route_id !== undefined) yield* findRoute(feed, query.route_id)
+          const vehicles = Realtime.vehiclesInService(feed, live.snapshot)
+            .filter((v) => query.route_id === undefined || v.trip.routeId === query.route_id)
+            .map((v) => Present.vehicleInService(feed, live, v))
+            .sort((a, b) => a.route.route_id.localeCompare(b.route.route_id) || a.trip.trip_id.localeCompare(b.trip.trip_id))
+          return {
+            vehicles,
+            realtime: Present.realtimeStatus(live, feed),
+            generated_at: yield* generatedAt(feed)
+          }
+        }),
+
       getTrip: ({ params }) =>
         Effect.gen(function*() {
           const { feed, live } = yield* context

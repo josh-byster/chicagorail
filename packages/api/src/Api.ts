@@ -158,6 +158,15 @@ export class ServiceGroup extends HttpApiGroup.make("service")
       error: [Errors.TripNotFound, Errors.TripNotRunning]
     }).annotateMerge(OpenApi.annotations({
       summary: "One trip on one service date, with every stop and the train's position"
+    })),
+    HttpApiEndpoint.get("listVehicles", "/vehicles", {
+      query: { route_id: Schema.optionalKey(RouteId) },
+      success: Model.VehiclesResponse,
+      error: Errors.RouteNotFound
+    }).annotateMerge(OpenApi.annotations({
+      summary: "Trains in service right now, where Metra reports their position",
+      description:
+        "Every train with a position from Metra's realtime feed in the last 15 minutes, with the stop it is at or heading to and how it is running there. Empty when realtime is unavailable; check `realtime.available`."
     }))
   )
   .prefix("/v1")

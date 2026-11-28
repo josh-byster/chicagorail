@@ -211,6 +211,20 @@ describe("with realtime", () => {
         assert.isTrue(t2.canceled)
       }))
 
+    it.effect("lists trains in service with where they're heading", () =>
+      Effect.gen(function*() {
+        const api = yield* client
+        const res = yield* api.service.listVehicles({ query: {} })
+        assert.deepStrictEqual<unknown>(
+          res.vehicles.map((v) => [v.trip.trip_id, v.service_date, v.stop?.stop_id, v.realtime.state, v.position.lat]),
+          [["T1", "2026-11-27", "B", "late", 41.77]]
+        )
+        const other = yield* api.service.listVehicles({ query: { route_id: route("R2") } })
+        assert.deepStrictEqual(other.vehicles, [])
+        const missing = yield* Effect.flip(api.service.listVehicles({ query: { route_id: route("NOPE") } }))
+        assert.strictEqual(missing._tag, "RouteNotFound")
+      }))
+
     it.effect("realtime for one service day doesn't leak onto another", () =>
       Effect.gen(function*() {
         const api = yield* client
@@ -277,6 +291,7 @@ describe("HTTP", () => {
   it("cache policy by path", () => {
     assert.deepStrictEqual(cachePolicy("/v1/stops/A/departures"), { _tag: "maxAge", seconds: 15 })
     assert.deepStrictEqual(cachePolicy("/v1/trips/T1/2026-11-27"), { _tag: "maxAge", seconds: 15 })
+    assert.deepStrictEqual(cachePolicy("/v1/vehicles"), { _tag: "maxAge", seconds: 10 })
     assert.deepStrictEqual(cachePolicy("/v1/stops/A"), { _tag: "schedule" })
     assert.deepStrictEqual(cachePolicy("/v1/feed"), { _tag: "noStore" })
     assert.deepStrictEqual(cachePolicy("/health"), { _tag: "noStore" })

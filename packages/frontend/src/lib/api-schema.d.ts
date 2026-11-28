@@ -169,6 +169,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/vehicles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Trains in service right now, where Metra reports their position
+         * @description Every train with a position from Metra's realtime feed in the last 15 minutes, with the stop it is at or heading to and how it is running there. Empty when realtime is unavailable; check `realtime.available`.
+         */
+        get: operations["service.listVehicles"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/feed": {
         parameters: {
             query?: never;
@@ -262,6 +282,87 @@ export interface components {
             fetched_at: string | null;
         };
         ServiceDate_1: string;
+        RouteNotFoundEncoded: {
+            detail?: string;
+            instance?: string;
+            route_id: string;
+            /** @enum {string} */
+            type: "https://api.chicagorail.app/problems/route-not-found";
+            /** @enum {number} */
+            status?: 404;
+            /** @enum {string} */
+            title?: "Route not found";
+        };
+        VehiclesResponse: {
+            vehicles: components["schemas"]["VehicleInService"][];
+            realtime: components["schemas"]["RealtimeStatus"];
+            /**
+             * Format: date-time
+             * @description ISO 8601 date-time with UTC offset, e.g. 2026-11-27T17:42:00-06:00
+             */
+            generated_at: string;
+        };
+        VehicleInService: {
+            trip: components["schemas"]["TripRef"];
+            route: components["schemas"]["RouteRef"];
+            service_date: components["schemas"]["ServiceDate_1"];
+            position: components["schemas"]["VehiclePosition"];
+            /** @description The stop the train is at or heading to, when Metra reports it */
+            stop: components["schemas"]["StopRef"] | null;
+            realtime: components["schemas"]["Realtime_1"];
+        };
+        /** @description How the train is running at `stop` */
+        Realtime_1: {
+            /**
+             * @description scheduled: no live information for this event; on_time: within a minute; late / early; canceled: the trip is canceled; skipped: the train won't stop here
+             * @enum {string}
+             */
+            state: "scheduled" | "on_time" | "late" | "early" | "canceled" | "skipped";
+            /** @description Seconds behind schedule; negative is early */
+            delay_seconds: number | null;
+            /** @description When the event is now expected */
+            predicted: string | null;
+        };
+        StopRef: {
+            stop_id: components["schemas"]["StopId"];
+            name: string;
+        };
+        /** @description A stop (station) identifier from the GTFS feed, for example `NAPERVILLE` */
+        StopId: string;
+        VehiclePosition: {
+            lat: number;
+            lon: number;
+            bearing: number | null;
+            current_stop_sequence: number | null;
+            current_status: ("incoming_at" | "stopped_at" | "in_transit_to") | null;
+            /**
+             * Format: date-time
+             * @description ISO 8601 date-time with UTC offset, e.g. 2026-11-27T17:42:00-06:00
+             */
+            measured_at: string;
+        };
+        RouteRef: {
+            route_id: components["schemas"]["RouteId"];
+            short_name: string | null;
+            long_name: string | null;
+            /** @description Six hex digits without #, e.g. 2E8B57 */
+            color: string | null;
+            text_color: string | null;
+        };
+        /** @description A route (line) identifier from the GTFS feed, for example `BNSF` */
+        RouteId: string;
+        TripRef: {
+            trip_id: components["schemas"]["TripId"];
+            route_id: components["schemas"]["RouteId"];
+            headsign: string | null;
+            /** @description Public train number, when the feed has one */
+            short_name: string | null;
+            direction_id: (0 | 1) | null;
+            origin: components["schemas"]["StopRef"];
+            destination: components["schemas"]["StopRef"];
+        };
+        /** @description A trip identifier from the GTFS feed */
+        TripId: string;
         TripNotRunningEncoded: {
             detail?: string;
             instance?: string;
@@ -298,18 +399,6 @@ export interface components {
              * @description ISO 8601 date-time with UTC offset, e.g. 2026-11-27T17:42:00-06:00
              */
             generated_at: string;
-        };
-        VehiclePosition: {
-            lat: number;
-            lon: number;
-            bearing: number | null;
-            current_stop_sequence: number | null;
-            current_status: ("incoming_at" | "stopped_at" | "in_transit_to") | null;
-            /**
-             * Format: date-time
-             * @description ISO 8601 date-time with UTC offset, e.g. 2026-11-27T17:42:00-06:00
-             */
-            measured_at: string;
         };
         TripCall: {
             stop: components["schemas"]["StopRef"];
@@ -349,34 +438,6 @@ export interface components {
             /** @description When the event is now expected */
             predicted: string | null;
         };
-        StopRef: {
-            stop_id: components["schemas"]["StopId"];
-            name: string;
-        };
-        /** @description A stop (station) identifier from the GTFS feed, for example `NAPERVILLE` */
-        StopId: string;
-        RouteRef: {
-            route_id: components["schemas"]["RouteId"];
-            short_name: string | null;
-            long_name: string | null;
-            /** @description Six hex digits without #, e.g. 2E8B57 */
-            color: string | null;
-            text_color: string | null;
-        };
-        /** @description A route (line) identifier from the GTFS feed, for example `BNSF` */
-        RouteId: string;
-        TripRef: {
-            trip_id: components["schemas"]["TripId"];
-            route_id: components["schemas"]["RouteId"];
-            headsign: string | null;
-            /** @description Public train number, when the feed has one */
-            short_name: string | null;
-            direction_id: (0 | 1) | null;
-            origin: components["schemas"]["StopRef"];
-            destination: components["schemas"]["StopRef"];
-        };
-        /** @description A trip identifier from the GTFS feed */
-        TripId: string;
         InvalidRequestEncoded: {
             detail: string;
             instance?: string;
@@ -455,17 +516,6 @@ export interface components {
             wheelchair_boarding: "unknown" | "accessible" | "not_accessible";
             /** @description Routes with at least one trip calling here */
             route_ids: components["schemas"]["RouteId"][];
-        };
-        RouteNotFoundEncoded: {
-            detail?: string;
-            instance?: string;
-            route_id: string;
-            /** @enum {string} */
-            type: "https://api.chicagorail.app/problems/route-not-found";
-            /** @enum {number} */
-            status?: 404;
-            /** @enum {string} */
-            title?: "Route not found";
         };
         StopEventsResponse: {
             stop: components["schemas"]["Stop"];
@@ -1007,6 +1057,55 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["TripNotFoundEncoded"] | components["schemas"]["TripNotRunningEncoded"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["InternalServerErrorProblemEncoded"];
+                };
+            };
+        };
+    };
+    "service.listVehicles": {
+        parameters: {
+            query?: {
+                route_id?: components["schemas"]["RouteId"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description VehiclesResponse */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehiclesResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["BadRequestProblemEncoded"];
+                };
+            };
+            /** @description Route not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["RouteNotFoundEncoded"];
                 };
             };
             /** @description Internal Server Error */

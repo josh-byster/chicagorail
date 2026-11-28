@@ -23,6 +23,7 @@ export const cachePolicy = (path: string): CachePolicy => {
   if (/^\/v1\/stops\/[^/]+\/(departures|arrivals)$/.test(path) || /^\/v1\/trips(\/|$)/.test(path)) {
     return { _tag: "maxAge", seconds: REALTIME_MAX_AGE }
   }
+  if (path === "/v1/vehicles") return { _tag: "maxAge", seconds: 10 }
   // Without service_date, reachable means "today", which changes at midnight
   if (/^\/v1\/stops\/[^/]+\/reachable$/.test(path)) return { _tag: "maxAge", seconds: 300 }
   if (/^\/v1\/(routes|stops)(\/[^/]+)?$/.test(path) || path === "/v1/openapi.json") return { _tag: "schedule" }

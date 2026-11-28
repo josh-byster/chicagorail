@@ -154,6 +154,21 @@ export const VehiclePosition = Schema.Struct({
   measured_at: IsoDateTime
 }).annotate({ identifier: "VehiclePosition" })
 
+export const VehicleInService = Schema.Struct({
+  trip: TripRef,
+  route: RouteRef,
+  service_date: ServiceDate,
+  position: VehiclePosition,
+  stop: nullable(StopRef).annotate({ description: "The stop the train is at or heading to, when Metra reports it" }),
+  realtime: Realtime.annotate({ description: "How the train is running at `stop`" })
+}).annotate({ identifier: "VehicleInService" })
+
+export const VehiclesResponse = Schema.Struct({
+  vehicles: Schema.Array(VehicleInService),
+  realtime: RealtimeStatus,
+  generated_at: IsoDateTime
+}).annotate({ identifier: "VehiclesResponse" })
+
 export const TripInstanceResponse = Schema.Struct({
   trip: TripRef,
   route: RouteRef,

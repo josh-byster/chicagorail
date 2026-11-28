@@ -15,6 +15,7 @@
  *   trip-level delay.
  */
 import type { Feed, StopTime, Trip } from "./Feed.ts"
+import { runsOn } from "./Feed.ts"
 import type { StopId, TripId } from "./Ids.ts"
 import * as Time from "./Time.ts"
 import type { Instant, ServiceDate } from "./Time.ts"
@@ -223,3 +224,61 @@ export const predict = (
   }
   return SCHEDULED
 }
+
+/** A train reporting its position, matched to the trip instance it is running */
+export interface VehicleInService {
+  readonly vehicle: VehiclePosition
+  readonly trip: Trip
+  readonly serviceDate: ServiceDate
+  /** Index in `trip.stopTimes` of the stop the train is at or heading to, when known */
+  readonly stopIndex: number | undefined
+}
+
+/** Positions older than this, relative to the snapshot, are dropped as stale */
+export const VEHICLE_MAX_AGE_MS = 15 * 60 * 1000
+
+/**
+ * The service date a vehicle without a start_date is running: today's or
+ * yesterday's (a train still out after midnight), whichever runs the trip
+ * around the snapshot time.
+ */
+const inferServiceDate = (feed: Feed, trip: Trip, at: Instant): ServiceDate | undefined => {
+  const today = Time.localDateOf(at, feed.timeZone)
+  const slack = UNDATED_MATCH_HOURS * 3600 * 1000
+  return [today, Time.addDays(today, -1)].find((date) => {
+    if (!runsOn(feed, trip, date)) return false
+    const { end, start } = tripSpan(feed, trip, date)
+    return at >= start - slack && at <= end + slack
+  })
+}
+
+const stopIndexOf = (trip: Trip, vehicle: VehiclePosition): number | undefined => {
+  const bySequence = vehicle.currentStopSequence === undefined
+    ? -1
+    : trip.stopTimes.findIndex((st) => st.sequence === vehicle.currentStopSequence)
+  if (bySequence >= 0) return bySequence
+  if (vehicle.stopId === undefined) return undefined
+  const matches = trip.stopTimes.flatMap((st, index) => (st.stopId === vehicle.stopId ? [index] : []))
+  return matches.length === 1 ? matches[0] : undefined
+}
+
+/**
+ * Every train with a fresh position in the snapshot, matched to its trip and
+ * service date. Positions for unknown trips, for trips that do not run on the
+ * reported date, or older than `maxAgeMs` are left out.
+ */
+export const vehiclesInService = (
+  feed: Feed,
+  snapshot: Snapshot,
+  maxAgeMs: number = VEHICLE_MAX_AGE_MS
+): ReadonlyArray<VehicleInService> =>
+  [...snapshot.vehicles].flatMap(([tripId, positions]) => {
+    const trip = feed.tripsById.get(tripId)
+    if (trip === undefined) return []
+    return positions.flatMap((vehicle) => {
+      if (snapshot.fetchedAt - vehicle.timestamp > maxAgeMs) return []
+      const serviceDate = vehicle.startDate ?? inferServiceDate(feed, trip, snapshot.fetchedAt)
+      if (serviceDate === undefined || !runsOn(feed, trip, serviceDate)) return []
+      return [{ vehicle, trip, serviceDate, stopIndex: stopIndexOf(trip, vehicle) }]
+    })
+  })

@@ -111,3 +111,48 @@ describe("predict", () => {
     assert.strictEqual(R.predict(feed, R.emptySnapshot(Time.instantFromMillis(0)), T1, friday, 1, "departure").state, "scheduled")
   })
 })
+
+describe("vehiclesInService", () => {
+  const position = (p: Partial<R.VehiclePosition>): R.VehiclePosition => ({
+    tripId: trip("T1"),
+    latitude: 41.8,
+    longitude: -88,
+    timestamp: at("2026-11-27", "18:34"),
+    ...p
+  })
+  const withVehicles = (vehicles: ReadonlyArray<R.VehiclePosition>, fetchedAt = at("2026-11-27", "18:35")): R.Snapshot => {
+    const map = new Map<TripId, Array<R.VehiclePosition>>()
+    for (const v of vehicles) map.set(v.tripId, [...(map.get(v.tripId) ?? []), v])
+    return { fetchedAt, tripUpdates: new Map(), vehicles: map }
+  }
+  const summary = (s: R.Snapshot) =>
+    R.vehiclesInService(feed, s).map((v) => `${v.trip.id} ${v.serviceDate} ${v.stopIndex ?? "-"}`)
+
+  it("matches a position to its trip, date and stop", () => {
+    assert.deepStrictEqual(summary(withVehicles([position({ startDate: friday, currentStopSequence: 3 })])), [
+      "T1 2026-11-27 2"
+    ])
+  })
+
+  it("puts an undated train still out after midnight on the previous service day", () => {
+    const s = withVehicles(
+      [position({ tripId: trip("T2"), stopId: stop("C"), timestamp: at("2026-11-28", "00:18") })],
+      at("2026-11-28", "00:19")
+    )
+    assert.deepStrictEqual(summary(s), ["T2 2026-11-27 2"])
+  })
+
+  it("drops stale positions, unknown trips and trips not running that day", () => {
+    const s = withVehicles([
+      position({ timestamp: at("2026-11-27", "18:00") }),
+      position({ tripId: trip("NOPE") }),
+      position({ tripId: trip("T4"), startDate: friday })
+    ])
+    assert.deepStrictEqual(summary(s), [])
+  })
+
+  it("leaves the stop unknown when a stop id alone is ambiguous on a loop trip", () => {
+    const s = withVehicles([position({ tripId: trip("T5"), stopId: stop("A"), timestamp: at("2026-11-27", "10:05") })], at("2026-11-27", "10:06"))
+    assert.deepStrictEqual(summary(s), ["T5 2026-11-27 -"])
+  })
+})

@@ -759,6 +759,69 @@
         "summary": "One trip on one service date, with every stop and the train's position"
       }
     },
+    "/v1/vehicles": {
+      "get": {
+        "tags": [
+          "Service"
+        ],
+        "operationId": "service.listVehicles",
+        "parameters": [
+          {
+            "name": "route_id",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/RouteId"
+            },
+            "required": false
+          }
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "VehiclesResponse",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehiclesResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BadRequestProblemEncoded"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Route not found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RouteNotFoundEncoded"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalServerErrorProblemEncoded"
+                }
+              }
+            }
+          }
+        },
+        "description": "Every train with a position from Metra's realtime feed in the last 15 minutes, with the stop it is at or heading to and how it is running there. Empty when realtime is unavailable; check `realtime.available`.",
+        "summary": "Trains in service right now, where Metra reports their position"
+      }
+    },
     "/v1/feed": {
       "get": {
         "tags": [
@@ -1070,7 +1133,7 @@
       "ServiceDate_1": {
         "type": "string"
       },
-      "TripNotRunningEncoded": {
+      "RouteNotFoundEncoded": {
         "type": "object",
         "properties": {
           "detail": {
@@ -1079,16 +1142,13 @@
           "instance": {
             "type": "string"
           },
-          "trip_id": {
-            "type": "string"
-          },
-          "service_date": {
+          "route_id": {
             "type": "string"
           },
           "type": {
             "type": "string",
             "enum": [
-              "https://api.chicagorail.app/problems/trip-not-running"
+              "https://api.chicagorail.app/problems/route-not-found"
             ]
           },
           "status": {
@@ -1100,84 +1160,24 @@
           "title": {
             "type": "string",
             "enum": [
-              "Trip does not run on this service date"
+              "Route not found"
             ]
           }
         },
         "required": [
-          "trip_id",
-          "service_date",
+          "route_id",
           "type"
         ],
         "additionalProperties": false
       },
-      "TripNotFoundEncoded": {
+      "VehiclesResponse": {
         "type": "object",
         "properties": {
-          "detail": {
-            "type": "string"
-          },
-          "instance": {
-            "type": "string"
-          },
-          "trip_id": {
-            "type": "string"
-          },
-          "type": {
-            "type": "string",
-            "enum": [
-              "https://api.chicagorail.app/problems/trip-not-found"
-            ]
-          },
-          "status": {
-            "type": "number",
-            "enum": [
-              404
-            ]
-          },
-          "title": {
-            "type": "string",
-            "enum": [
-              "Trip not found"
-            ]
-          }
-        },
-        "required": [
-          "trip_id",
-          "type"
-        ],
-        "additionalProperties": false
-      },
-      "TripInstanceResponse": {
-        "type": "object",
-        "properties": {
-          "trip": {
-            "$ref": "#/components/schemas/TripRef"
-          },
-          "route": {
-            "$ref": "#/components/schemas/RouteRef"
-          },
-          "service_date": {
-            "$ref": "#/components/schemas/ServiceDate_1"
-          },
-          "canceled": {
-            "type": "boolean"
-          },
-          "calls": {
+          "vehicles": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/TripCall"
+              "$ref": "#/components/schemas/VehicleInService"
             }
-          },
-          "vehicle": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/VehiclePosition"
-              },
-              {
-                "type": "null"
-              }
-            ]
           },
           "realtime": {
             "$ref": "#/components/schemas/RealtimeStatus"
@@ -1189,16 +1189,123 @@
           }
         },
         "required": [
-          "trip",
-          "route",
-          "service_date",
-          "canceled",
-          "calls",
-          "vehicle",
+          "vehicles",
           "realtime",
           "generated_at"
         ],
         "additionalProperties": false
+      },
+      "VehicleInService": {
+        "type": "object",
+        "properties": {
+          "trip": {
+            "$ref": "#/components/schemas/TripRef"
+          },
+          "route": {
+            "$ref": "#/components/schemas/RouteRef"
+          },
+          "service_date": {
+            "$ref": "#/components/schemas/ServiceDate_1"
+          },
+          "position": {
+            "$ref": "#/components/schemas/VehiclePosition"
+          },
+          "stop": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StopRef"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The stop the train is at or heading to, when Metra reports it"
+          },
+          "realtime": {
+            "$ref": "#/components/schemas/Realtime_1"
+          }
+        },
+        "required": [
+          "trip",
+          "route",
+          "service_date",
+          "position",
+          "stop",
+          "realtime"
+        ],
+        "additionalProperties": false
+      },
+      "Realtime_1": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "scheduled",
+              "on_time",
+              "late",
+              "early",
+              "canceled",
+              "skipped"
+            ],
+            "description": "scheduled: no live information for this event; on_time: within a minute; late / early; canceled: the trip is canceled; skipped: the train won't stop here"
+          },
+          "delay_seconds": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Seconds behind schedule; negative is early"
+          },
+          "predicted": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "ISO 8601 date-time with UTC offset, e.g. 2026-11-27T17:42:00-06:00",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the event is now expected"
+          }
+        },
+        "required": [
+          "state",
+          "delay_seconds",
+          "predicted"
+        ],
+        "additionalProperties": false,
+        "description": "How the train is running at `stop`"
+      },
+      "StopRef": {
+        "type": "object",
+        "properties": {
+          "stop_id": {
+            "$ref": "#/components/schemas/StopId"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "stop_id",
+          "name"
+        ],
+        "additionalProperties": false
+      },
+      "StopId": {
+        "type": "string",
+        "minLength": 1,
+        "pattern": "^\\S[\\s\\S]*\\S$|^\\S$|^$",
+        "description": "A stop (station) identifier from the GTFS feed, for example `NAPERVILLE`"
       },
       "VehiclePosition": {
         "type": "object",
@@ -1261,151 +1368,6 @@
           "measured_at"
         ],
         "additionalProperties": false
-      },
-      "TripCall": {
-        "type": "object",
-        "properties": {
-          "stop": {
-            "$ref": "#/components/schemas/StopRef"
-          },
-          "stop_sequence": {
-            "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
-          },
-          "arrival": {
-            "type": "object",
-            "properties": {
-              "scheduled": {
-                "type": "string",
-                "description": "ISO 8601 date-time with UTC offset, e.g. 2026-11-27T17:42:00-06:00",
-                "format": "date-time"
-              },
-              "realtime": {
-                "$ref": "#/components/schemas/Realtime"
-              }
-            },
-            "required": [
-              "scheduled",
-              "realtime"
-            ],
-            "additionalProperties": false
-          },
-          "departure": {
-            "type": "object",
-            "properties": {
-              "scheduled": {
-                "type": "string",
-                "description": "ISO 8601 date-time with UTC offset, e.g. 2026-11-27T17:42:00-06:00",
-                "format": "date-time"
-              },
-              "realtime": {
-                "$ref": "#/components/schemas/Realtime"
-              }
-            },
-            "required": [
-              "scheduled",
-              "realtime"
-            ],
-            "additionalProperties": false
-          },
-          "pickup": {
-            "$ref": "#/components/schemas/BoardingRule"
-          },
-          "drop_off": {
-            "$ref": "#/components/schemas/BoardingRule"
-          }
-        },
-        "required": [
-          "stop",
-          "stop_sequence",
-          "arrival",
-          "departure",
-          "pickup",
-          "drop_off"
-        ],
-        "additionalProperties": false
-      },
-      "BoardingRule": {
-        "type": "string",
-        "enum": [
-          "regular",
-          "none",
-          "phone_agency",
-          "coordinate_with_driver"
-        ],
-        "description": "GTFS pickup_type / drop_off_type: regular, none (not allowed), phone_agency, or coordinate_with_driver (a flag stop)"
-      },
-      "Realtime": {
-        "type": "object",
-        "properties": {
-          "state": {
-            "type": "string",
-            "enum": [
-              "scheduled",
-              "on_time",
-              "late",
-              "early",
-              "canceled",
-              "skipped"
-            ],
-            "description": "scheduled: no live information for this event; on_time: within a minute; late / early; canceled: the trip is canceled; skipped: the train won't stop here"
-          },
-          "delay_seconds": {
-            "anyOf": [
-              {
-                "type": "integer",
-                "minimum": -9007199254740991,
-                "maximum": 9007199254740991
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Seconds behind schedule; negative is early"
-          },
-          "predicted": {
-            "anyOf": [
-              {
-                "type": "string",
-                "description": "ISO 8601 date-time with UTC offset, e.g. 2026-11-27T17:42:00-06:00",
-                "format": "date-time"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "When the event is now expected"
-          }
-        },
-        "required": [
-          "state",
-          "delay_seconds",
-          "predicted"
-        ],
-        "additionalProperties": false
-      },
-      "StopRef": {
-        "type": "object",
-        "properties": {
-          "stop_id": {
-            "$ref": "#/components/schemas/StopId"
-          },
-          "name": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "stop_id",
-          "name"
-        ],
-        "additionalProperties": false
-      },
-      "StopId": {
-        "type": "string",
-        "minLength": 1,
-        "pattern": "^\\S[\\s\\S]*\\S$|^\\S$|^$",
-        "description": "A stop (station) identifier from the GTFS feed, for example `NAPERVILLE`"
       },
       "RouteRef": {
         "type": "object",
@@ -1537,6 +1499,259 @@
         "minLength": 1,
         "pattern": "^\\S[\\s\\S]*\\S$|^\\S$|^$",
         "description": "A trip identifier from the GTFS feed"
+      },
+      "TripNotRunningEncoded": {
+        "type": "object",
+        "properties": {
+          "detail": {
+            "type": "string"
+          },
+          "instance": {
+            "type": "string"
+          },
+          "trip_id": {
+            "type": "string"
+          },
+          "service_date": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "https://api.chicagorail.app/problems/trip-not-running"
+            ]
+          },
+          "status": {
+            "type": "number",
+            "enum": [
+              404
+            ]
+          },
+          "title": {
+            "type": "string",
+            "enum": [
+              "Trip does not run on this service date"
+            ]
+          }
+        },
+        "required": [
+          "trip_id",
+          "service_date",
+          "type"
+        ],
+        "additionalProperties": false
+      },
+      "TripNotFoundEncoded": {
+        "type": "object",
+        "properties": {
+          "detail": {
+            "type": "string"
+          },
+          "instance": {
+            "type": "string"
+          },
+          "trip_id": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "https://api.chicagorail.app/problems/trip-not-found"
+            ]
+          },
+          "status": {
+            "type": "number",
+            "enum": [
+              404
+            ]
+          },
+          "title": {
+            "type": "string",
+            "enum": [
+              "Trip not found"
+            ]
+          }
+        },
+        "required": [
+          "trip_id",
+          "type"
+        ],
+        "additionalProperties": false
+      },
+      "TripInstanceResponse": {
+        "type": "object",
+        "properties": {
+          "trip": {
+            "$ref": "#/components/schemas/TripRef"
+          },
+          "route": {
+            "$ref": "#/components/schemas/RouteRef"
+          },
+          "service_date": {
+            "$ref": "#/components/schemas/ServiceDate_1"
+          },
+          "canceled": {
+            "type": "boolean"
+          },
+          "calls": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TripCall"
+            }
+          },
+          "vehicle": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VehiclePosition"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "realtime": {
+            "$ref": "#/components/schemas/RealtimeStatus"
+          },
+          "generated_at": {
+            "type": "string",
+            "description": "ISO 8601 date-time with UTC offset, e.g. 2026-11-27T17:42:00-06:00",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "trip",
+          "route",
+          "service_date",
+          "canceled",
+          "calls",
+          "vehicle",
+          "realtime",
+          "generated_at"
+        ],
+        "additionalProperties": false
+      },
+      "TripCall": {
+        "type": "object",
+        "properties": {
+          "stop": {
+            "$ref": "#/components/schemas/StopRef"
+          },
+          "stop_sequence": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "arrival": {
+            "type": "object",
+            "properties": {
+              "scheduled": {
+                "type": "string",
+                "description": "ISO 8601 date-time with UTC offset, e.g. 2026-11-27T17:42:00-06:00",
+                "format": "date-time"
+              },
+              "realtime": {
+                "$ref": "#/components/schemas/Realtime"
+              }
+            },
+            "required": [
+              "scheduled",
+              "realtime"
+            ],
+            "additionalProperties": false
+          },
+          "departure": {
+            "type": "object",
+            "properties": {
+              "scheduled": {
+                "type": "string",
+                "description": "ISO 8601 date-time with UTC offset, e.g. 2026-11-27T17:42:00-06:00",
+                "format": "date-time"
+              },
+              "realtime": {
+                "$ref": "#/components/schemas/Realtime"
+              }
+            },
+            "required": [
+              "scheduled",
+              "realtime"
+            ],
+            "additionalProperties": false
+          },
+          "pickup": {
+            "$ref": "#/components/schemas/BoardingRule"
+          },
+          "drop_off": {
+            "$ref": "#/components/schemas/BoardingRule"
+          }
+        },
+        "required": [
+          "stop",
+          "stop_sequence",
+          "arrival",
+          "departure",
+          "pickup",
+          "drop_off"
+        ],
+        "additionalProperties": false
+      },
+      "BoardingRule": {
+        "type": "string",
+        "enum": [
+          "regular",
+          "none",
+          "phone_agency",
+          "coordinate_with_driver"
+        ],
+        "description": "GTFS pickup_type / drop_off_type: regular, none (not allowed), phone_agency, or coordinate_with_driver (a flag stop)"
+      },
+      "Realtime": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "scheduled",
+              "on_time",
+              "late",
+              "early",
+              "canceled",
+              "skipped"
+            ],
+            "description": "scheduled: no live information for this event; on_time: within a minute; late / early; canceled: the trip is canceled; skipped: the train won't stop here"
+          },
+          "delay_seconds": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Seconds behind schedule; negative is early"
+          },
+          "predicted": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "ISO 8601 date-time with UTC offset, e.g. 2026-11-27T17:42:00-06:00",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the event is now expected"
+          }
+        },
+        "required": [
+          "state",
+          "delay_seconds",
+          "predicted"
+        ],
+        "additionalProperties": false
       },
       "InvalidRequestEncoded": {
         "type": "object",
@@ -1808,43 +2023,6 @@
           "url",
           "wheelchair_boarding",
           "route_ids"
-        ],
-        "additionalProperties": false
-      },
-      "RouteNotFoundEncoded": {
-        "type": "object",
-        "properties": {
-          "detail": {
-            "type": "string"
-          },
-          "instance": {
-            "type": "string"
-          },
-          "route_id": {
-            "type": "string"
-          },
-          "type": {
-            "type": "string",
-            "enum": [
-              "https://api.chicagorail.app/problems/route-not-found"
-            ]
-          },
-          "status": {
-            "type": "number",
-            "enum": [
-              404
-            ]
-          },
-          "title": {
-            "type": "string",
-            "enum": [
-              "Route not found"
-            ]
-          }
-        },
-        "required": [
-          "route_id",
-          "type"
         ],
         "additionalProperties": false
       },
