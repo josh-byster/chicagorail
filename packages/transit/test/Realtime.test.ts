@@ -151,8 +151,21 @@ describe("vehiclesInService", () => {
     assert.deepStrictEqual(summary(s), [])
   })
 
-  it("leaves the stop unknown when a stop id alone is ambiguous on a loop trip", () => {
-    const s = withVehicles([position({ tripId: trip("T5"), stopId: stop("A"), timestamp: at("2026-11-27", "10:05") })], at("2026-11-27", "10:06"))
-    assert.deepStrictEqual(summary(s), ["T5 2026-11-27 -"])
+  it("works out the next stop from the position when Metra doesn't say", () => {
+    // Between Naperville (B) and Western Ave (C), nearer Naperville
+    const s = withVehicles([position({ startDate: friday, latitude: 41.79, longitude: -88.05 })])
+    assert.deepStrictEqual(summary(s), ["T1 2026-11-27 2"])
+    // Within 250 m of Naperville: at Naperville
+    const at_ = withVehicles([position({ startDate: friday, latitude: 41.7805, longitude: -88.151 })])
+    assert.deepStrictEqual(summary(at_), ["T1 2026-11-27 1"])
+  })
+
+  it("uses the schedule to pick the leg of a loop trip, where position alone is ambiguous", () => {
+    // T5 runs A → B → A → C; between A and B the train could be on its first or second leg
+    const where = { tripId: trip("T5"), stopId: stop("A"), latitude: 41.77, longitude: -88.23 }
+    const outbound = withVehicles([position({ ...where, timestamp: at("2026-11-27", "10:05") })], at("2026-11-27", "10:06"))
+    assert.deepStrictEqual(summary(outbound), ["T5 2026-11-27 1"])
+    const back = withVehicles([position({ ...where, timestamp: at("2026-11-27", "10:15") })], at("2026-11-27", "10:16"))
+    assert.deepStrictEqual(summary(back), ["T5 2026-11-27 2"])
   })
 })

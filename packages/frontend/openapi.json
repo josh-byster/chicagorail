@@ -1219,7 +1219,7 @@
                 "type": "null"
               }
             ],
-            "description": "The stop the train is at or heading to, when Metra reports it"
+            "description": "The stop the train is at or heading to: as Metra reports it, else worked out from its position along the trip"
           },
           "realtime": {
             "$ref": "#/components/schemas/Realtime_1"

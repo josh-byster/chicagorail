@@ -159,7 +159,9 @@ export const VehicleInService = Schema.Struct({
   route: RouteRef,
   service_date: ServiceDate,
   position: VehiclePosition,
-  stop: nullable(StopRef).annotate({ description: "The stop the train is at or heading to, when Metra reports it" }),
+  stop: nullable(StopRef).annotate({
+    description: "The stop the train is at or heading to: as Metra reports it, else worked out from its position along the trip"
+  }),
   realtime: Realtime.annotate({ description: "How the train is running at `stop`" })
 }).annotate({ identifier: "VehicleInService" })
 

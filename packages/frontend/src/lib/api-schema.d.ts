@@ -307,7 +307,7 @@ export interface components {
             route: components["schemas"]["RouteRef"];
             service_date: components["schemas"]["ServiceDate_1"];
             position: components["schemas"]["VehiclePosition"];
-            /** @description The stop the train is at or heading to, when Metra reports it */
+            /** @description The stop the train is at or heading to: as Metra reports it, else worked out from its position along the trip */
             stop: components["schemas"]["StopRef"] | null;
             realtime: components["schemas"]["Realtime_1"];
         };

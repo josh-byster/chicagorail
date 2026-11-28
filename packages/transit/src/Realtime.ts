@@ -230,7 +230,7 @@ export interface VehicleInService {
   readonly vehicle: VehiclePosition
   readonly trip: Trip
   readonly serviceDate: ServiceDate
-  /** Index in `trip.stopTimes` of the stop the train is at or heading to, when known */
+  /** Index in `trip.stopTimes` of the stop the train is at or heading to: as Metra reports it, else from its position */
   readonly stopIndex: number | undefined
 }
 
@@ -252,14 +252,72 @@ const inferServiceDate = (feed: Feed, trip: Trip, at: Instant): ServiceDate | un
   })
 }
 
-const stopIndexOf = (trip: Trip, vehicle: VehiclePosition): number | undefined => {
+/** Within this of a stop, a train counts as at it rather than past it */
+const AT_STOP_METERS = 250
+/** Segments this much farther than the closest still count as candidates, for loops and doubling back */
+const SEGMENT_TIE_METERS = 400
+const EARTH_RADIUS_METERS = 6_371_000
+
+/** Closest point on segment a→b to p, on a local flat projection: fraction along it and distance */
+const projectOnSegment = (
+  p: { lat: number; lon: number },
+  a: { lat: number; lon: number },
+  b: { lat: number; lon: number }
+) => {
+  const k = Math.cos((p.lat * Math.PI) / 180)
+  const toXY = (q: { lat: number; lon: number }) => [
+    ((q.lon - p.lon) * k * Math.PI * EARTH_RADIUS_METERS) / 180,
+    ((q.lat - p.lat) * Math.PI * EARTH_RADIUS_METERS) / 180
+  ] as const
+  const [ax, ay] = toXY(a)
+  const [bx, by] = toXY(b)
+  const dx = bx - ax
+  const dy = by - ay
+  const length2 = dx * dx + dy * dy
+  const t = length2 === 0 ? 0 : Math.min(1, Math.max(0, -(ax * dx + ay * dy) / length2))
+  return { t, meters: Math.hypot(ax + t * dx, ay + t * dy), toStartMeters: Math.hypot(ax, ay) }
+}
+
+/**
+ * The stop a train is at or heading to, from where it is: the closest stretch of
+ * its route, breaking near-ties (loops, doubling back) by which stretch the
+ * schedule has it on at that moment.
+ */
+const stopIndexFromPosition = (
+  feed: Feed,
+  trip: Trip,
+  serviceDate: ServiceDate,
+  vehicle: VehiclePosition
+): number | undefined => {
+  const stops = trip.stopTimes.map((st) => feed.stopsById.get(st.stopId))
+  const segments = stops.slice(1).flatMap((b, i) => {
+    const a = stops[i]
+    if (a === undefined || b === undefined) return []
+    const from = trip.stopTimes[i] as StopTime
+    const to = trip.stopTimes[i + 1] as StopTime
+    const start = Time.instantOf(serviceDate, from.departure, feed.timeZone)
+    const end = Time.instantOf(serviceDate, to.arrival, feed.timeZone)
+    const offSchedule = vehicle.timestamp < start ? start - vehicle.timestamp : Math.max(0, vehicle.timestamp - end)
+    return [{ index: i, offSchedule, ...projectOnSegment({ lat: vehicle.latitude, lon: vehicle.longitude }, a, b) }]
+  })
+  if (segments.length === 0) return undefined
+  const closest = Math.min(...segments.map((s) => s.meters))
+  const best = segments
+    .filter((s) => s.meters <= closest + SEGMENT_TIE_METERS)
+    .reduce((x, y) => (y.offSchedule < x.offSchedule ? y : x))
+  return best.toStartMeters <= AT_STOP_METERS ? best.index : best.index + 1
+}
+
+const stopIndexOf = (feed: Feed, trip: Trip, serviceDate: ServiceDate, vehicle: VehiclePosition): number | undefined => {
   const bySequence = vehicle.currentStopSequence === undefined
     ? -1
     : trip.stopTimes.findIndex((st) => st.sequence === vehicle.currentStopSequence)
   if (bySequence >= 0) return bySequence
-  if (vehicle.stopId === undefined) return undefined
-  const matches = trip.stopTimes.flatMap((st, index) => (st.stopId === vehicle.stopId ? [index] : []))
-  return matches.length === 1 ? matches[0] : undefined
+  const matches = vehicle.stopId === undefined
+    ? []
+    : trip.stopTimes.flatMap((st, index) => (st.stopId === vehicle.stopId ? [index] : []))
+  if (matches.length === 1) return matches[0]
+  return stopIndexFromPosition(feed, trip, serviceDate, vehicle)
 }
 
 /**
@@ -279,6 +337,6 @@ export const vehiclesInService = (
       if (snapshot.fetchedAt - vehicle.timestamp > maxAgeMs) return []
       const serviceDate = vehicle.startDate ?? inferServiceDate(feed, trip, snapshot.fetchedAt)
       if (serviceDate === undefined || !runsOn(feed, trip, serviceDate)) return []
-      return [{ vehicle, trip, serviceDate, stopIndex: stopIndexOf(trip, vehicle) }]
+      return [{ vehicle, trip, serviceDate, stopIndex: stopIndexOf(feed, trip, serviceDate, vehicle) }]
     })
   })
