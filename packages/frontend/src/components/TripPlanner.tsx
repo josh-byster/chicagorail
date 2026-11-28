@@ -13,6 +13,7 @@ import { useStationPicker } from '@/hooks/useStationPicker';
 import { APP_CONFIG } from '@/config';
 import { cn } from '@/lib/utils';
 import { numberOf } from '@/lib/vehicles';
+import { formatClock, minutesUntil } from '@/lib/trainInfo';
 import type { Route, Stop } from '@/types/transit';
 import type { Vehicle } from '@/hooks/useVehicles';
 
@@ -209,29 +210,58 @@ function lateness(v: Vehicle): { text: string; tone: string } | null {
 /** A running train: its line, number, destination, next stop and how it's running */
 export function TrainRow({ v, active, onSelect }: { v: Vehicle; active: boolean; onSelect: (v: Vehicle) => void }) {
   const status = lateness(v);
+  const color = `#${v.route.color ?? '71717A'}`;
+  const arrives = v.destination_arrival.realtime.predicted ?? v.destination_arrival.scheduled;
+  const nextAt = v.stop_arrival ? (v.stop_arrival.realtime.predicted ?? v.stop_arrival.scheduled) : null;
+  const nextIn = nextAt === null ? null : minutesUntil(nextAt);
+  // Where along its run: just short of the stop it's heading to
+  const progress =
+    v.stop_index === null || v.stop_count < 2 ? null : Math.max(0, (v.stop_index - 0.5) / (v.stop_count - 1));
   return (
     <button
       type="button"
       onClick={() => onSelect(v)}
       className={cn(
-        'flex w-full items-center gap-3 rounded-lg px-2 py-2.5 text-left transition-colors hover:bg-accent',
+        'flex w-full items-start gap-3 rounded-lg px-2 py-2.5 text-left transition-colors hover:bg-accent',
         active && 'bg-accent'
       )}
     >
       <span
-        className="w-14 shrink-0 rounded-md py-1 text-center text-[11px] font-bold tracking-wide"
-        style={{ background: `#${v.route.color ?? '71717A'}`, color: `#${v.route.text_color ?? 'FFFFFF'}` }}
+        className="mt-0.5 w-14 shrink-0 rounded-md py-1 text-center text-[11px] font-bold tracking-wide"
+        style={{ background: color, color: `#${v.route.text_color ?? 'FFFFFF'}` }}
       >
         {v.route.route_id}
       </span>
-      <span className="flex min-w-0 flex-1 flex-col leading-tight">
-        <span className="truncate text-[15px]">
-          <span className="font-semibold tabular-nums">{numberOf(v)}</span>
-          <span className="text-muted-foreground"> to </span>
-          <span className="font-medium">{v.trip.headsign ?? v.trip.destination.name}</span>
+      <span className="flex min-w-0 flex-1 flex-col gap-1.5 leading-tight">
+        <span className="flex items-baseline gap-3">
+          <span className="min-w-0 flex-1 truncate text-[15px]">
+            <span className="font-semibold tabular-nums">{numberOf(v)}</span>
+            <span className="text-muted-foreground"> to </span>
+            <span className="font-medium">{v.trip.headsign ?? v.trip.destination.name}</span>
+          </span>
+          <span className="shrink-0 text-[13px] text-muted-foreground tabular-nums" title="Arrives">
+            {formatClock(arrives)}
+          </span>
         </span>
+        {progress !== null && (
+          <span className="relative h-1 rounded-full bg-muted" aria-hidden="true">
+            <span
+              className="absolute inset-y-0 left-0 rounded-full"
+              style={{ width: `${progress * 100}%`, background: color }}
+            />
+            <span
+              className="absolute top-1/2 size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full ring-2 ring-card"
+              style={{ left: `${progress * 100}%`, background: color }}
+            />
+          </span>
+        )}
         <span className="truncate text-[13px] text-muted-foreground">
-          {v.stop && <>Next {v.stop.name}</>}
+          {v.stop && (
+            <>
+              {v.stop.name}
+              {nextIn !== null && (nextIn <= 0 ? ' now' : ` in ${nextIn} min`)}
+            </>
+          )}
           {v.stop && status && ' · '}
           {status && <span className={status.tone}>{status.text}</span>}
         </span>
