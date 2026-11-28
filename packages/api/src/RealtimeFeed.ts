@@ -67,7 +67,12 @@ export class RealtimeFeed extends Context.Service<RealtimeFeed, {
         return RealtimeFeed.of({ configured: false, snapshot: Effect.succeedNone })
       }
       const client = (yield* HttpClient.HttpClient).pipe(
-        HttpClient.mapRequest(HttpClientRequest.setHeader("authorization", Redacted.value(auth.value)))
+        HttpClient.mapRequest(HttpClientRequest.setHeaders({
+          authorization: Redacted.value(auth.value),
+          // Metra answers 500 to requests without an Accept header or user agent
+          accept: "application/x-protobuf, */*",
+          "user-agent": "chicagorail-api/1.0 (+https://chicagorail.app)"
+        }))
       )
       const state = yield* Ref.make<State>({ snapshot: Option.none(), retryAfter: 0 })
       const lock = yield* Semaphore.make(1)
