@@ -2,6 +2,7 @@
  * Pure conversions from domain values to the wire format in Model.ts.
  */
 import type { Feed as F, Queries, StopId } from "@chicagorail/transit"
+import { metraAliases } from "./Aliases.ts"
 import { Realtime, Time } from "@chicagorail/transit"
 import type * as Model from "./Model.ts"
 
@@ -42,6 +43,7 @@ export const stopRefById = (feed: F.Feed, id: StopId) => stopRef(stopById(feed, 
 export const stop = (feed: F.Feed, s: F.Stop): Wire<typeof Model.Stop> => ({
   stop_id: s.id,
   name: s.name,
+  also_known_as: metraAliases.get(s.id) ?? [],
   description: nullable(s.description),
   lat: s.lat,
   lon: s.lon,

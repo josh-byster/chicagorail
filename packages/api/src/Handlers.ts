@@ -7,6 +7,7 @@ import type { RouteId, StopId } from "@chicagorail/transit"
 import { Feed as F, Queries, Realtime, Time } from "@chicagorail/transit"
 import { Clock, Effect, Layer, Option, Result } from "effect"
 import { HttpApiBuilder } from "effect/http-api"
+import { metraAliases } from "./Aliases.ts"
 import { Api } from "./Api.ts"
 import * as Errors from "./Errors.ts"
 import * as Present from "./Present.ts"
@@ -61,7 +62,7 @@ export const ScheduleHandlers = HttpApiBuilder.group(
           const f = yield* feed
           const routeId = query.route_id
           if (routeId !== undefined) yield* findRoute(f, routeId)
-          const candidates = query.q === undefined ? f.stops : Queries.searchStops(f, query.q)
+          const candidates = query.q === undefined ? f.stops : Queries.searchStops(f, query.q, metraAliases)
           const served = routeId === undefined
             ? candidates
             : candidates.filter((s) => f.routesByStop.get(s.id)?.has(routeId) === true)

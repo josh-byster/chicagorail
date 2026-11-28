@@ -19,7 +19,7 @@ const AUTH_FAILURE_BACKOFF = Duration.minutes(15)
 const FETCH_TIMEOUT = Duration.seconds(10)
 
 export const RealtimeConfig = Config.all({
-  baseUrl: Config.String("METRA_RT_URL").pipe(Config.withDefault("https://gtfsapi.metrarail.com/gtfs")),
+  baseUrl: Config.String("METRA_RT_URL").pipe(Config.withDefault("https://gtfspublic.metrarr.com/gtfs/public")),
   token: Config.option(Config.Redacted("GTFS_TOKEN")),
   key: Config.option(Config.String("METRA_RT_KEY")),
   secret: Config.option(Config.Redacted("METRA_RT_SECRET")),
@@ -86,7 +86,7 @@ export class RealtimeFeed extends Context.Service<RealtimeFeed, {
       )
 
       const refresh = Effect.gen(function*() {
-        const [trips, positions] = yield* Effect.all([fetchFeed("/tripUpdates"), fetchFeed("/positions")], {
+        const [trips, positions] = yield* Effect.all([fetchFeed("/tripupdates"), fetchFeed("/positions")], {
           concurrency: 2
         })
         const fetchedAt = Time.instantFromMillis(yield* Clock.currentTimeMillis)

@@ -158,6 +158,14 @@ describe("searchStops", () => {
     assert.deepStrictEqual(names("d"), ["Chicago Union Station"])
     assert.deepStrictEqual(names("!!"), [])
   })
+
+  it("matches aliases, ranked like names", () => {
+    const aliases = new Map([[stop("D"), ["Union Station", "CUS"]], [stop("A"), ["Route 25"]]])
+    const search = (q: string) => Q.searchStops(feed, q, aliases).map((s) => s.name)
+    assert.deepStrictEqual(search("union station"), ["Chicago Union Station"])
+    assert.deepStrictEqual(search("route"), ["Aurora"])
+    assert.deepStrictEqual(search("chicago"), ["Chicago Union Station"])
+  })
 })
 
 describe("routePatterns", () => {

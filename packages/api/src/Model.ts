@@ -50,6 +50,7 @@ export const Route = Schema.Struct({
 export const Stop = Schema.Struct({
   stop_id: StopId,
   name: Schema.String,
+  also_known_as: Schema.Array(Schema.String).annotate({ description: "Other names riders use, e.g. Ogilvie" }),
   description: nullable(Schema.String),
   lat: Schema.Number,
   lon: Schema.Number,

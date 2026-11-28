@@ -219,21 +219,35 @@ export const reachableStops = (
 export const normalize = (s: string): string =>
   s.normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim()
 
-const matchScore = (stop: Stop, q: string): Option.Option<number> => {
-  const name = normalize(stop.name)
-  if (name === q || normalize(stop.id) === q) return Option.some(0)
-  if (name.startsWith(q)) return Option.some(1)
-  if (name.split(" ").some((word) => word.startsWith(q))) return Option.some(2)
-  if (name.includes(q)) return Option.some(3)
+const nameScore = (name: string, q: string): Option.Option<number> => {
+  const n = normalize(name)
+  if (n === q) return Option.some(0)
+  if (n.startsWith(q)) return Option.some(1)
+  if (n.split(" ").some((word) => word.startsWith(q))) return Option.some(2)
+  if (n.includes(q)) return Option.some(3)
   return Option.none()
 }
 
-/** Stops whose name or id matches the query, best matches first */
-export const searchStops = (feed: Feed, query: string): ReadonlyArray<Stop> => {
+const matchScore = (stop: Stop, q: string, aliases: ReadonlyArray<string>): Option.Option<number> => {
+  if (normalize(stop.id) === q) return Option.some(0)
+  const scores = [stop.name, ...aliases].flatMap((name) => Option.toArray(nameScore(name, q)))
+  return scores.length === 0 ? Option.none() : Option.some(Math.min(...scores))
+}
+
+/** Other names riders use for stops, e.g. "Ogilvie" for "Chicago OTC" */
+export type StopAliases = ReadonlyMap<StopId, ReadonlyArray<string>>
+
+/** Stops whose name, alias or id matches the query, best matches first */
+export const searchStops = (feed: Feed, query: string, aliases: StopAliases = new Map()): ReadonlyArray<Stop> => {
   const q = normalize(query)
   if (q === "") return []
   return feed.stops
-    .flatMap((stop) => Option.match(matchScore(stop, q), { onNone: () => [], onSome: (score) => [{ stop, score }] }))
+    .flatMap((stop) =>
+      Option.match(matchScore(stop, q, aliases.get(stop.id) ?? []), {
+        onNone: () => [],
+        onSome: (score) => [{ stop, score }]
+      })
+    )
     .sort((a, b) => a.score - b.score || a.stop.name.localeCompare(b.stop.name))
     .map(({ stop }) => stop)
 }
