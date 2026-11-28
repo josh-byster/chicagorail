@@ -140,11 +140,13 @@ export const ServiceHandlers = HttpApiBuilder.group(
         const { feed, live } = yield* context
         const stop = yield* findStop(feed, params.stop_id)
         if (query.route_id !== undefined) yield* findRoute(feed, query.route_id)
-        const events = (kind === "departure" ? Queries.departures : Queries.arrivals)(feed, stop.id, {
-          window,
-          routeId: query.route_id,
-          limit: query.limit ?? 20
-        })
+        const events = Realtime.liveStopEvents(
+          feed,
+          live.snapshot,
+          (q) => (kind === "departure" ? Queries.departures : Queries.arrivals)(feed, stop.id, q),
+          { window, routeId: query.route_id, limit: query.limit ?? 20 },
+          kind
+        )
         return {
           stop: Present.stop(feed, stop),
           events: events.map((e) => Present.stopEvent(feed, live, e, kind)),
@@ -170,7 +172,22 @@ export const ServiceHandlers = HttpApiBuilder.group(
           const { feed, live } = yield* context
           const origin = yield* findStop(feed, query.origin)
           const destination = yield* findStop(feed, query.destination)
-          const trips = Queries.directTrips(feed, origin.id, destination.id, { window, limit: query.limit ?? 10 })
+          // Late trains scheduled before the window but leaving in it count too
+          const trips = Queries.directTrips(feed, origin.id, destination.id, {
+            window: Realtime.widenForLateTrains(window),
+            limit: Number.POSITIVE_INFINITY
+          })
+            .map((t) => ({
+              t,
+              at: Realtime.expectedAt(
+                Realtime.predict(feed, live.snapshot, t.trip, t.serviceDate, t.fromIndex, "departure"),
+                t.departAt
+              )
+            }))
+            .filter(({ at }) => Queries.inWindow(window, at))
+            .sort((a, b) => a.at - b.at || a.t.departAt - b.t.departAt)
+            .slice(0, query.limit ?? 10)
+            .map(({ t }) => t)
           return {
             origin: Present.stop(feed, origin),
             destination: Present.stop(feed, destination),

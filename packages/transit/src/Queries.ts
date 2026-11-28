@@ -70,7 +70,7 @@ export const serviceDatesFor = (feed: Feed, window: Window): ReadonlyArray<Servi
   return dates
 }
 
-const inWindow = (window: Window, at: Instant) => at >= window.from && at < window.to
+export const inWindow = (window: Window, at: Instant) => at >= window.from && at < window.to
 
 /** One call of a trip at a stop, on a specific service date */
 export interface StopEvent {

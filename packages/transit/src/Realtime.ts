@@ -18,6 +18,8 @@ import type { Feed, StopTime, Trip } from "./Feed.ts"
 import { runsOn } from "./Feed.ts"
 import type { StopId, TripId } from "./Ids.ts"
 import * as Time from "./Time.ts"
+import { inWindow } from "./Queries.ts"
+import type { EventQuery, StopEvent, Window } from "./Queries.ts"
 import type { Instant, ServiceDate } from "./Time.ts"
 
 export interface StopTimeEvent {
@@ -355,3 +357,38 @@ export const vehiclesInService = (
       return [{ vehicle, trip, serviceDate, stopIndex: stopIndexOf(feed, trip, serviceDate, vehicle) }]
     })
   })
+
+/** How long before a window a late train can be scheduled and still come in it */
+export const LATE_LOOKBACK_MS = 2 * 60 * 60 * 1000
+
+/** A window reaching back far enough to catch late trains still to come in it */
+export const widenForLateTrains = (window: Window): Window => ({
+  from: Time.instantFromMillis(window.from - LATE_LOOKBACK_MS),
+  to: window.to
+})
+
+/** When an event is expected: its prediction if there is one, otherwise its schedule */
+export const expectedAt = (prediction: Prediction, scheduled: Instant): Instant =>
+  "predictedAt" in prediction ? prediction.predictedAt : scheduled
+
+/**
+ * Stop events by when they'll actually happen. A train scheduled before the
+ * window but running late into it is included; one predicted to have gone
+ * already is not. Ordered by expected time.
+ */
+export const liveStopEvents = (
+  feed: Feed,
+  snapshot: Snapshot,
+  scheduled: (query: EventQuery) => ReadonlyArray<StopEvent>,
+  query: EventQuery,
+  kind: "arrival" | "departure"
+): ReadonlyArray<StopEvent> =>
+  scheduled({ ...query, window: widenForLateTrains(query.window), limit: Number.POSITIVE_INFINITY })
+    .map((event) => ({
+      event,
+      at: expectedAt(predict(feed, snapshot, event.trip, event.serviceDate, event.index, kind), event.at)
+    }))
+    .filter(({ at }) => inWindow(query.window, at))
+    .sort((a, b) => a.at - b.at || a.event.at - b.event.at)
+    .slice(0, query.limit)
+    .map(({ event }) => event)
