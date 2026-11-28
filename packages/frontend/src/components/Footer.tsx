@@ -4,7 +4,9 @@
  * Displays data attribution and last update time.
  */
 
+import { useLocation } from 'react-router-dom';
 import { useSystemInfo } from '@/hooks/useSystemInfo';
+import { cn } from '@/lib/utils';
 import { AGENCY_TIME_ZONE } from '@/lib/time';
 
 function formatLastUpdated(isoString: string): string {
@@ -24,8 +26,10 @@ export function Footer() {
     error,
   } = useSystemInfo();
 
+  const { pathname } = useLocation();
   return (
-    <footer className="mt-auto" role="contentinfo">
+    // On desktop the home page is the map, with no page below it
+    <footer className={cn('mt-auto', pathname === '/' && 'lg:hidden')} role="contentinfo">
       <div className="mx-auto w-full max-w-6xl px-4 pb-8 sm:px-6">
         <div className="flex flex-col gap-1 border-t pt-5 text-xs text-muted-foreground sm:flex-row sm:justify-between">
           <p>

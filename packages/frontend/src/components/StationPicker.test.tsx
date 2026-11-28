@@ -5,7 +5,7 @@ import { useLocation } from 'react-router-dom';
 import { render } from '@/test/utils/render';
 import { api } from '@/lib/api';
 import { StationPickerProvider } from './StationPicker';
-import { TripPlanner } from './TripPlanner';
+import { TripFields } from './TripPlanner';
 import { useTripParams } from '@/hooks/useTripParams';
 import type { Stop } from '@/types/transit';
 
@@ -16,9 +16,8 @@ function Planner() {
   const params = useTripParams();
   const location = useLocation();
   return <>
-    <TripPlanner fromStop={params.fromId ? northbrook : null} toStop={params.toId ? union : null}
-      fromRoutes={[]} selectedDate={params.selectedDate} isToday={false} isTomorrow={false}
-      onDateChange={params.setDate} onClearFrom={() => params.setFrom(null)} onClearTo={() => params.setTo(null)} onSwap={params.swap} />
+    <TripFields fromStop={params.fromId ? northbrook : null} toStop={params.toId ? union : null} fromRoutes={[]}
+      onClearFrom={() => params.setFrom(null)} onClearTo={() => params.setTo(null)} onSwap={params.swap} />
     <output data-testid="url">{location.search}</output>
   </>;
 }

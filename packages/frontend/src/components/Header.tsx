@@ -1,11 +1,12 @@
 import { useEffect } from 'react';
-import { Link, NavLink } from 'react-router-dom';
+import { Link, NavLink, useLocation } from 'react-router-dom';
 import { Bookmark, Search, TrainFront } from 'lucide-react';
 import { useStationPicker } from '@/hooks/useStationPicker';
 import { cn } from '@/lib/utils';
 
 export function Header() {
   const openPicker = useStationPicker();
+  const { pathname } = useLocation();
 
   // ⌘K / Ctrl+K opens station search from anywhere
   useEffect(() => {
@@ -18,6 +19,9 @@ export function Header() {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [openPicker]);
+
+  // The home page's map is its own header
+  if (pathname === '/') return null;
 
   return (
     <header

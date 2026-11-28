@@ -16,14 +16,7 @@ import { useSEO } from '@/hooks/useSEO';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { StatusBadge } from '@/components/Realtime';
-import {
-  effectiveTime,
-  formatAgo,
-  formatClock,
-  formatDuration,
-  secondsAgo,
-  trainNumber,
-} from '@/lib/trainInfo';
+import { effectiveTime, formatAgo, formatClock, formatDuration, secondsAgo, trainNumber } from '@/lib/trainInfo';
 import { APP_CONFIG } from '@/config';
 import { format, isSameDay, parse, isValid } from 'date-fns';
 
@@ -33,7 +26,8 @@ interface TrainViewProps {
   serviceDate?: string;
   /** The planner's date (yyyy-MM-dd), for "Today" vs a dated badge */
   dateParam?: string;
-  onClose: () => void;
+  /** Shows a close button; leave out when something around it already offers a way back */
+  onClose?: () => void;
 }
 
 function CloseButton({ onClose }: { onClose: () => void }) {
@@ -50,7 +44,6 @@ function CloseButton({ onClose }: { onClose: () => void }) {
 }
 
 export function TrainView({ tripId, serviceDate, dateParam, onClose }: TrainViewProps) {
-
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), 30_000);
@@ -84,7 +77,7 @@ export function TrainView({ tripId, serviceDate, dateParam, onClose }: TrainView
   if (isLoading) {
     return (
       <Screen>
-        <CloseButton onClose={onClose} />
+        {onClose && <CloseButton onClose={onClose} />}
         <div className="flex flex-col gap-3" role="status" aria-label="Loading train">
           <div className="h-6 w-40 animate-pulse rounded bg-muted" />
           <div className="h-8 w-72 animate-pulse rounded bg-muted" />
@@ -97,7 +90,7 @@ export function TrainView({ tripId, serviceDate, dateParam, onClose }: TrainView
   if (error || !trip) {
     return (
       <Screen>
-        <CloseButton onClose={onClose} />
+        {onClose && <CloseButton onClose={onClose} />}
         <Card className="border-destructive/40 p-4 text-sm text-destructive" role="alert">
           {error || 'That train is not in the current schedule.'}
         </Card>
@@ -146,7 +139,7 @@ export function TrainView({ tripId, serviceDate, dateParam, onClose }: TrainView
 
   return (
     <Screen>
-      <CloseButton onClose={onClose} />
+      {onClose && <CloseButton onClose={onClose} />}
 
       <div className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center gap-2">
@@ -178,7 +171,10 @@ export function TrainView({ tripId, serviceDate, dateParam, onClose }: TrainView
       </div>
 
       {trip.canceled && (
-        <Card role="alert" className="border-destructive/40 bg-destructive/5 px-4 py-3 text-sm font-medium text-destructive sm:px-5">
+        <Card
+          role="alert"
+          className="border-destructive/40 bg-destructive/5 px-4 py-3 text-sm font-medium text-destructive sm:px-5"
+        >
           Metra has canceled this train.
         </Card>
       )}
@@ -261,7 +257,9 @@ function StopRow({ stop, routeColor, isFirst, isLast, isPast, isNext }: StopRowP
   const changed = stop.realtime && stop.realtime.status !== 'on_time';
   return (
     <li className="grid grid-cols-[4.75rem_1rem_minmax(0,1fr)] gap-3">
-      <span className={`flex flex-col py-2.5 text-sm font-medium tabular-nums ${isPast ? 'text-muted-foreground' : ''}`}>
+      <span
+        className={`flex flex-col py-2.5 text-sm font-medium tabular-nums ${isPast ? 'text-muted-foreground' : ''}`}
+      >
         {utils.formatTime(effectiveTime(stop.arrival_time, stop.realtime))}
         {changed && (
           <span className="text-xs font-normal text-muted-foreground line-through">
