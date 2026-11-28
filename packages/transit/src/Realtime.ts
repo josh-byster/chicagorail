@@ -321,9 +321,23 @@ const stopIndexOf = (feed: Feed, trip: Trip, serviceDate: ServiceDate, vehicle: 
 }
 
 /**
+ * How long after its last scheduled arrival a train can still report under a
+ * trip that has no trip update. Past this, Metra is still tagging equipment
+ * with a finished trip, often while it runs back empty.
+ */
+export const FINISHED_TRIP_GRACE_MS = 30 * 60 * 1000
+
+const finishedLongAgo = (feed: Feed, trip: Trip, serviceDate: ServiceDate, snapshot: Snapshot, at: Instant): boolean => {
+  const last = trip.stopTimes.at(-1)
+  if (last === undefined || snapshot.tripUpdates.has(trip.id)) return false
+  return at - Time.instantOf(serviceDate, last.arrival, feed.timeZone) > FINISHED_TRIP_GRACE_MS
+}
+
+/**
  * Every train with a fresh position in the snapshot, matched to its trip and
  * service date. Positions for unknown trips, for trips that do not run on the
- * reported date, or older than `maxAgeMs` are left out.
+ * reported date, older than `maxAgeMs`, or still reporting under a trip that
+ * finished on schedule long ago without a trip update are left out.
  */
 export const vehiclesInService = (
   feed: Feed,
@@ -337,6 +351,7 @@ export const vehiclesInService = (
       if (snapshot.fetchedAt - vehicle.timestamp > maxAgeMs) return []
       const serviceDate = vehicle.startDate ?? inferServiceDate(feed, trip, snapshot.fetchedAt)
       if (serviceDate === undefined || !runsOn(feed, trip, serviceDate)) return []
+      if (finishedLongAgo(feed, trip, serviceDate, snapshot, vehicle.timestamp)) return []
       return [{ vehicle, trip, serviceDate, stopIndex: stopIndexOf(feed, trip, serviceDate, vehicle) }]
     })
   })

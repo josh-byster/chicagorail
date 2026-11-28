@@ -151,6 +151,17 @@ describe("vehiclesInService", () => {
     assert.deepStrictEqual(summary(s), [])
   })
 
+  it("drops a train still tagged with a trip that finished long ago, unless a trip update explains it", () => {
+    const late = position({ startDate: friday, timestamp: at("2026-11-27", "19:45") })
+    const s = withVehicles([late], at("2026-11-27", "19:46"))
+    assert.deepStrictEqual(summary(s), [])
+    const explained: R.Snapshot = {
+      ...s,
+      tripUpdates: new Map([[trip("T1"), [{ tripId: trip("T1"), startDate: friday, canceled: false, delay: 2700, stopTimeUpdates: [] }]]])
+    }
+    assert.deepStrictEqual(summary(explained).length, 1)
+  })
+
   it("works out the next stop from the position when Metra doesn't say", () => {
     // Between Naperville (B) and Western Ave (C), nearer Naperville
     const s = withVehicles([position({ startDate: friday, latitude: 41.79, longitude: -88.05 })])
