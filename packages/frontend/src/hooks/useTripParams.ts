@@ -19,6 +19,8 @@ type ParamUpdates = {
 };
 
 export interface UseTripParamsResult {
+  /** Clear everything: back to the start, on today */
+  reset: () => void;
   fromId: string | null;
   toId: string | null;
   routeId: string | undefined;
@@ -144,7 +146,11 @@ export function useTripParams(): UseTripParamsResult {
     return query ? `?${query}` : '';
   }, [searchParams]);
 
+  /** Back to the start: no stations, train, line filter or date (so it's today again) */
+  const reset = useCallback(() => setSearchParams(new URLSearchParams()), [setSearchParams]);
+
   return {
+    reset,
     fromId,
     toId,
     routeId,

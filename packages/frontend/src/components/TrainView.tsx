@@ -6,7 +6,7 @@
  * without the feed it falls back to the schedule and says so.
  */
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import * as utils from '@/lib/time';
 import type { TripStop } from '@/types/transit';
@@ -16,7 +16,7 @@ import { useSEO } from '@/hooks/useSEO';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { StatusBadge } from '@/components/Realtime';
-import { effectiveTime, formatAgo, formatClock, formatDuration, secondsAgo, trainNumber } from '@/lib/trainInfo';
+import { effectiveTime, formatDuration, trainNumber } from '@/lib/trainInfo';
 import { APP_CONFIG } from '@/config';
 import { format, isSameDay, parse, isValid } from 'date-fns';
 
@@ -52,11 +52,21 @@ export function TrainView({ tripId, serviceDate, dateParam, onClose }: TrainView
 
   const { data: trip, isLoading, error } = useTripDetails(tripId, serviceDate);
 
+  // Open a running train at where it is now, when the list scrolls beside the map
+  const nextRow = useRef<HTMLLIElement>(null);
+  const loaded = !!trip;
+  useEffect(() => {
+    if (!loaded || !window.matchMedia('(min-width: 1024px)').matches) return;
+    nextRow.current?.scrollIntoView({ block: 'center' });
+  }, [loaded, tripId]);
+
+  // The train's own day, not whatever date the search pane is on
+  const day = serviceDate ?? dateParam;
   const scheduleDate = useMemo(() => {
-    if (!dateParam) return new Date();
-    const parsed = parse(dateParam, APP_CONFIG.dateFormats.url, new Date());
+    if (!day) return new Date();
+    const parsed = parse(day, APP_CONFIG.dateFormats.url, new Date());
     return isValid(parsed) ? parsed : new Date();
-  }, [dateParam]);
+  }, [day]);
 
   const isToday = isSameDay(scheduleDate, new Date());
   const number = trainNumber(tripId);
@@ -117,25 +127,10 @@ export function TrainView({ tripId, serviceDate, dateParam, onClose }: TrainView
     (stop) => new Date(effectiveTime(stop.arrival_time, stop.realtime)).getTime() >= now
   );
   const nextIndex = isLive ? reportedIndex : scheduledIndex;
-  const isRunning = isLive || (isToday && now >= startMs && now <= endMs && nextIndex !== -1);
-
-  const progress = isLive
-    ? stops.length > 1
-      ? reportedIndex / (stops.length - 1)
-      : 0
-    : endMs > startMs
-      ? Math.min(1, Math.max(0, (now - startMs) / (endMs - startMs)))
-      : 0;
+  // Stop times are exact instants, so this holds past midnight too
+  const isRunning = isLive || (now >= startMs && now <= endMs && nextIndex !== -1);
 
   const nextStop = nextIndex >= 0 ? stops[nextIndex] : undefined;
-  const positionLabel =
-    vehicle?.current_status === 'stopped_at'
-      ? 'Now at'
-      : vehicle?.current_status === 'incoming_at'
-        ? 'Arriving at'
-        : isLive
-          ? 'Now approaching'
-          : 'Next stop, on schedule';
 
   return (
     <Screen>
@@ -179,52 +174,6 @@ export function TrainView({ tripId, serviceDate, dateParam, onClose }: TrainView
         </Card>
       )}
 
-      {!trip.canceled && isRunning && nextStop && (
-        <Card className="flex flex-col gap-4 p-4 sm:p-5">
-          <div className="flex flex-wrap items-start justify-between gap-4">
-            <div className="flex flex-col gap-1">
-              <span className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
-                {isLive && (
-                  <span className="relative flex size-2">
-                    <span className="absolute inline-flex size-full animate-ping rounded-full bg-success opacity-60 motion-reduce:hidden" />
-                    <span className="relative inline-flex size-2 rounded-full bg-success" />
-                  </span>
-                )}
-                {positionLabel}
-              </span>
-              <span className="text-lg font-semibold tracking-tight">{nextStop.stop.stop_name}</span>
-            </div>
-            <div className="text-right">
-              <div className="text-2xl font-semibold tracking-tight tabular-nums">
-                {utils.formatTime(effectiveTime(nextStop.arrival_time, nextStop.realtime))}
-              </div>
-              <div className="text-xs text-muted-foreground tabular-nums">
-                {vehicle
-                  ? `Position ${formatAgo(secondsAgo(new Date(vehicle.timestamp).getTime(), now))}`
-                  : `${stops.length - nextIndex} stops to go`}
-              </div>
-            </div>
-          </div>
-          <div className="h-1.5 overflow-hidden rounded-full bg-muted">
-            <div
-              className="h-full rounded-full transition-[width] duration-500"
-              style={{
-                width: `${Math.round(progress * 100)}%`,
-                backgroundColor: `#${trip.route.route_color}`,
-              }}
-            />
-          </div>
-          <div className="flex justify-between gap-4 text-xs text-muted-foreground tabular-nums">
-            <span className="truncate">
-              {origin.stop.stop_name} &middot; {formatClock(effectiveTime(origin.departure_time, origin.realtime))}
-            </span>
-            <span className="truncate text-right">
-              {terminus.stop.stop_name} &middot; {formatClock(effectiveTime(terminus.arrival_time, terminus.realtime))}
-            </span>
-          </div>
-        </Card>
-      )}
-
       <Card className="px-4 py-2 sm:px-5">
         <ol className="flex flex-col">
           {stops.map((stop, index) => (
@@ -236,6 +185,7 @@ export function TrainView({ tripId, serviceDate, dateParam, onClose }: TrainView
               isLast={index === stops.length - 1}
               isPast={isRunning && index < nextIndex}
               isNext={isRunning && index === nextIndex}
+              ref={isRunning && index === nextIndex ? nextRow : undefined}
             />
           ))}
         </ol>
@@ -245,6 +195,7 @@ export function TrainView({ tripId, serviceDate, dateParam, onClose }: TrainView
 }
 
 interface StopRowProps {
+  ref?: React.Ref<HTMLLIElement>;
   stop: TripStop;
   routeColor: string;
   isFirst: boolean;
@@ -253,10 +204,10 @@ interface StopRowProps {
   isNext: boolean;
 }
 
-function StopRow({ stop, routeColor, isFirst, isLast, isPast, isNext }: StopRowProps) {
+function StopRow({ ref, stop, routeColor, isFirst, isLast, isPast, isNext }: StopRowProps) {
   const changed = stop.realtime && stop.realtime.status !== 'on_time';
   return (
-    <li className="grid grid-cols-[4.75rem_1rem_minmax(0,1fr)] gap-3">
+    <li ref={ref} className="grid scroll-my-24 grid-cols-[4.75rem_1rem_minmax(0,1fr)] gap-3">
       <span
         className={`flex flex-col py-2.5 text-sm font-medium tabular-nums ${isPast ? 'text-muted-foreground' : ''}`}
       >

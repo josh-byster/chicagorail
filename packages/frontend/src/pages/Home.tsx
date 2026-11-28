@@ -85,6 +85,7 @@ export function Home() {
     trainId,
     serviceDate,
     setTrain,
+    reset,
   } = useTripParams();
 
   const { vehicles } = useVehicles();
@@ -181,10 +182,11 @@ export function Home() {
   /** Nothing chosen yet: the map is the page. Once there's an answer it steps back to a hero above it. */
   const exploring = isEmpty && !trainId;
 
-  /** One step back: from a train to whatever was open under it, from an answer to the start */
+  /** One step back: from a train to whatever was open under it, from an answer to the start (and today) */
   const goBack = () => {
-    if (trainId) setTrain(null);
-    else setStops({ from: null, to: null });
+    // From a train opened off a board or trip, back to that; otherwise back to the start
+    if (trainId && (fromId || toId)) setTrain(null);
+    else reset();
   };
   const goBackRef = useRef(goBack);
   useEffect(() => {

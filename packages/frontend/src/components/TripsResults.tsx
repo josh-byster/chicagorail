@@ -130,7 +130,7 @@ export function TripsResults({
       {later.length > 0 && (
         <Card className="overflow-hidden">
           <CardHeader className="border-b">
-            <h3 className="text-sm font-medium">Later {isToday ? 'today' : dateLabel.toLowerCase()}</h3>
+            <h3 className="text-sm font-medium">{isToday ? 'Later today' : 'More trains'}</h3>
             {lastTrip && (
               <span className="text-xs text-muted-foreground tabular-nums">
                 Last train {utils.formatTime(lastTrip.origin_departure)}
