@@ -1,0 +1,27 @@
+{
+  "name": "@chicagorail/mcp",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "MCP server for Chicago Rail; its tools call the v1 API",
+  "scripts": {
+    "dev": "node --watch src/main.ts",
+    "start": "node src/main.ts",
+    "typecheck": "effect-tsgo tsc -p tsconfig.json",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "@chicagorail/api": "workspace:*",
+    "@chicagorail/transit": "workspace:*",
+    "@effect/platform-node": "4.1.7",
+    "effect": "4.1.7"
+  },
+  "devDependencies": {
+    "@effect/tsgo": "0.74.1",
+    "@effect/vitest": "4.1.7",
+    "@types/node": "^22.19.0",
+    "typescript": "7.0.2",
+    "vitest": "5.1.2"
+  }
+}

@@ -17,8 +17,8 @@
     "e2e": "pnpm --filter @chicagorail/e2e test",
     "e2e:headed": "pnpm --filter @chicagorail/e2e test:headed",
     "e2e:ui": "pnpm --filter @chicagorail/e2e test:ui",
-    "check": "pnpm run lint:effect && pnpm --filter \"./packages/transit\" --filter \"./packages/api\" run typecheck && pnpm --filter \"./packages/transit\" --filter \"./packages/api\" run test",
-    "lint:effect": "eslint -c eslint.effect.config.mjs packages/transit packages/api"
+    "check": "pnpm run lint:effect && pnpm --filter \"./packages/transit\" --filter \"./packages/api\" --filter \"./packages/mcp\" run typecheck && pnpm --filter \"./packages/transit\" --filter \"./packages/api\" --filter \"./packages/mcp\" run test",
+    "lint:effect": "eslint -c eslint.effect.config.mjs packages/transit packages/api packages/mcp"
   },
   "devDependencies": {
     "eslint": "9",

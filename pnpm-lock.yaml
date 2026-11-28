@@ -248,6 +248,37 @@ importers:
         specifier: ^3.2.3
         version: 3.2.4(@types/node@24.10.4)(jiti@2.6.1)(jsdom@26.1.0)(lightningcss@1.30.2)(msw@2.12.7(@types/node@24.10.4)(typescript@5.9.3))(tsx@4.21.0)
 
+  packages/mcp:
+    dependencies:
+      '@chicagorail/api':
+        specifier: workspace:*
+        version: link:../api
+      '@chicagorail/transit':
+        specifier: workspace:*
+        version: link:../transit
+      '@effect/platform-node':
+        specifier: 4.1.7
+        version: 4.1.7(effect@4.1.7)(redis@6.4.0)
+      effect:
+        specifier: 4.1.7
+        version: 4.1.7
+    devDependencies:
+      '@effect/tsgo':
+        specifier: 0.74.1
+        version: 0.74.1
+      '@effect/vitest':
+        specifier: 4.1.7
+        version: 4.1.7(effect@4.1.7)(vitest@5.1.2(@types/node@22.20.7)(jsdom@26.1.0)(msw@2.12.7(@types/node@22.20.7)(typescript@7.0.2))(vite@7.2.7(@types/node@22.20.7)(jiti@2.6.1)(lightningcss@1.30.2)(tsx@4.21.0)))
+      '@types/node':
+        specifier: ^22.19.0
+        version: 22.20.7
+      typescript:
+        specifier: 7.0.2
+        version: 7.0.2
+      vitest:
+        specifier: 5.1.2
+        version: 5.1.2(@types/node@22.20.7)(jsdom@26.1.0)(msw@2.12.7(@types/node@22.20.7)(typescript@7.0.2))(vite@7.2.7(@types/node@22.20.7)(jiti@2.6.1)(lightningcss@1.30.2)(tsx@4.21.0))
+
   packages/shared:
     devDependencies:
       typescript:
