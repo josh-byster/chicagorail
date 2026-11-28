@@ -28,9 +28,12 @@
         "name": "@effect/language-service",
         "allowedUnstableApis": [
           "@effect/vitest",
+          "@effect/platform-node",
           "effect/http",
           "effect/http-api",
-          "effect/ai"
+          "effect/ai",
+          "effect/FileSystem",
+          "effect/Path"
         ]
       }
     ]

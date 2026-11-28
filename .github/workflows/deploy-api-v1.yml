@@ -1,0 +1,67 @@
+name: API v1 check and Dokku deploy
+
+on:
+  pull_request:
+    branches: [main]
+    paths: &api_paths
+      - 'packages/transit/**'
+      - 'packages/api/**'
+      - 'schedule/**'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+      - 'tsconfig.effect.json'
+      - 'eslint.effect.config.mjs'
+      - '.dockerignore'
+      - '.github/workflows/deploy-api-v1.yml'
+  push:
+    branches: [main]
+    paths: *api_paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: pnpm/action-setup@f40ffcd9367d9f12939873eb1018b921a783ffaa # v4; version from packageManager
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '24'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Lint, typecheck (with the Effect language service) and test
+        run: pnpm check
+
+  deploy:
+    needs: check
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    concurrency:
+      group: dokku-api-v1
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Deploy tested commit to Dokku
+        uses: dokku/github-action@a38b28b1f65617ee2b12e0ca96315fd5f889292f
+        with:
+          git_remote_url: ssh://dokku@${{ secrets.DOKKU_HOST }}:22/chicagorail-api-v1
+          ssh_private_key: ${{ secrets.DOKKU_SSH_PRIVATE_KEY }}
+          ssh_host_key: ${{ secrets.SSH_HOST_KEY }}
+          branch: main
+          ci_commit: ${{ github.sha }}
+      - name: Verify the live API
+        run: |
+          base=https://next-api.chicagorail.app
+          for i in $(seq 1 10); do curl -fsS "$base/health" && break; sleep 6; done
+          curl -fsS "$base/v1/feed" | jq -e '.schedule.agency_name == "Metra"'
+          curl -fsS "$base/v1/stops/CUS/departures?limit=1" | jq -e '.stop.stop_id == "CUS"'
+          test "$(curl -s -o /dev/null -w '%{http_code}' "$base/v1/stops/NOPE")" = 404

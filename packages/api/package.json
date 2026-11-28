@@ -1,0 +1,33 @@
+{
+  "name": "@chicagorail/api",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Chicago Rail v1 REST API (Effect HttpApi)",
+  "exports": {
+    "./Api": "./src/Api.ts",
+    "./Model": "./src/Model.ts",
+    "./Errors": "./src/Errors.ts"
+  },
+  "scripts": {
+    "dev": "SCHEDULE_DIR=../../schedule node --watch src/main.ts",
+    "start": "node src/main.ts",
+    "typecheck": "effect-tsgo tsc -p tsconfig.json",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "@chicagorail/transit": "workspace:*",
+    "@effect/platform-node": "4.1.7",
+    "effect": "4.1.7",
+    "fflate": "0.8.3",
+    "gtfs-realtime-bindings": "^2.2.0"
+  },
+  "devDependencies": {
+    "@effect/tsgo": "0.74.1",
+    "@effect/vitest": "4.1.7",
+    "@types/node": "^22.19.0",
+    "typescript": "7.0.2",
+    "vitest": "5.1.2"
+  }
+}

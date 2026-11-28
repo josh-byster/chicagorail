@@ -1,0 +1,10 @@
+{
+  "name": "chicagorail-api-v1",
+  "description": "Chicago Rail API v1",
+  "formation": { "web": { "quantity": 1 } },
+  "healthchecks": {
+    "web": [
+      { "type": "startup", "name": "health", "path": "/health", "attempts": 10, "wait": 2 }
+    ]
+  }
+}

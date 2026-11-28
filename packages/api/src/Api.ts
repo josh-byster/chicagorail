@@ -1,0 +1,190 @@
+/**
+ * The Chicago Rail v1 API definition.
+ *
+ * This module is the contract: the server implements it, the MCP server and
+ * tests call it through a generated client, and the OpenAPI document clients
+ * generate their types from is derived from it. It must not import server code.
+ */
+import { RouteId, StopId, TripId } from "@chicagorail/transit"
+import { DateTime, Effect, Option, Schema, SchemaIssue, SchemaTransformation } from "effect"
+import { HttpApi, HttpApiEndpoint, HttpApiGroup, HttpApiMiddleware, OpenApi } from "effect/http-api"
+import * as Errors from "./Errors.ts"
+import * as Model from "./Model.ts"
+
+const isoWithOffset = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,9})?)?(Z|[+-]\d{2}:\d{2})$/
+
+/** An ISO 8601 date-time with an explicit offset, decoded to epoch milliseconds */
+export const InstantParam = Schema.String.annotate({
+  format: "date-time",
+  description: "ISO 8601 date-time with an explicit offset or Z, e.g. 2026-11-27T17:00:00-06:00"
+}).pipe(
+  Schema.decodeTo(
+    Schema.Finite,
+    SchemaTransformation.transformEffect({
+      decode: (s: string, options) =>
+        isoWithOffset.test(s)
+          ? Option.match(DateTime.make(s), {
+            onNone: () => Effect.fail(new SchemaIssue.InvalidValue({ message: "Not a real date-time" }, s, options)),
+            onSome: (dt) => Effect.succeed(DateTime.toEpochMillis(dt))
+          })
+          : Effect.fail(
+            new SchemaIssue.InvalidValue(
+              { message: "Expected an ISO 8601 date-time with an offset, e.g. 2026-11-27T17:00:00-06:00" },
+              s,
+              options
+            )
+          ),
+      encode: (millis: number) => Effect.succeed(DateTime.formatIso(DateTime.makeUnsafe(millis)))
+    })
+  )
+)
+
+const Limit = (max: number, fallback: number) =>
+  Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: max })).annotate({
+    description: `Maximum results, 1 to ${max} (default ${fallback})`
+  })
+
+const NearParam = Schema.String.annotate({ description: "A point as `lat,lon`, e.g. 41.8789,-87.6403" }).pipe(
+  Schema.decodeTo(
+    Schema.Struct({
+      lat: Schema.Finite.check(Schema.isBetween({ minimum: -90, maximum: 90 })),
+      lon: Schema.Finite.check(Schema.isBetween({ minimum: -180, maximum: 180 }))
+    }),
+    SchemaTransformation.transform({
+      decode: (s: string) => {
+        const [lat, lon, ...rest] = s.split(",").map((part) => part.trim())
+        return rest.length > 0 || lat === undefined || lon === undefined || lat === "" || lon === ""
+          ? { lat: Number.NaN, lon: Number.NaN }
+          : { lat: Number(lat), lon: Number(lon) }
+      },
+      encode: ({ lat, lon }) => `${lat},${lon}`
+    })
+  )
+)
+
+const eventQuery = {
+  after: Schema.optionalKey(InstantParam).annotate({ description: "Start of the window (inclusive). Default: now" }),
+  before: Schema.optionalKey(InstantParam).annotate({
+    description: "End of the window (exclusive). Default: 24 hours after `after`. At most 48 hours after `after`"
+  }),
+  route_id: Schema.optionalKey(RouteId),
+  limit: Schema.optionalKey(Limit(100, 20))
+}
+
+export class ScheduleGroup extends HttpApiGroup.make("schedule")
+  .add(
+    HttpApiEndpoint.get("listRoutes", "/routes", {
+      success: Model.RoutesResponse
+    }).annotateMerge(OpenApi.annotations({ summary: "All routes (lines)" })),
+    HttpApiEndpoint.get("getRoute", "/routes/:route_id", {
+      params: { route_id: RouteId },
+      success: Model.RouteResponse,
+      error: Errors.RouteNotFound
+    }).annotateMerge(OpenApi.annotations({ summary: "A route and the stop patterns its trips follow" })),
+    HttpApiEndpoint.get("listStops", "/stops", {
+      query: {
+        q: Schema.optionalKey(Schema.String.check(Schema.isMinLength(1))).annotate({
+          description: "Search by name or id; case, punctuation and accents are ignored"
+        }),
+        near: Schema.optionalKey(NearParam).annotate({ description: "Sort by distance from this point" }),
+        route_id: Schema.optionalKey(RouteId).annotate({ description: "Only stops served by this route" }),
+        limit: Schema.optionalKey(Limit(500, 500))
+      },
+      success: Model.StopsResponse,
+      error: Errors.RouteNotFound
+    }).annotateMerge(OpenApi.annotations({
+      summary: "List or search stops",
+      description: "Without `q` or `near`, stops are in feed order. With `q`, best matches first. With `near`, nearest first."
+    })),
+    HttpApiEndpoint.get("getStop", "/stops/:stop_id", {
+      params: { stop_id: StopId },
+      success: Model.Stop,
+      error: Errors.StopNotFound
+    }).annotateMerge(OpenApi.annotations({ summary: "A stop" })),
+    HttpApiEndpoint.get("reachableStops", "/stops/:stop_id/reachable", {
+      params: { stop_id: StopId },
+      query: {
+        role: Schema.Literals(["origin", "destination"]).annotate({
+          description: "origin: stops you can ride to from this stop; destination: stops you can ride from to this stop"
+        }),
+        service_date: Schema.optionalKey(Model.ServiceDate).annotate({ description: "Default: today" })
+      },
+      success: Model.ReachableResponse,
+      error: Errors.StopNotFound
+    }).annotateMerge(OpenApi.annotations({ summary: "Stops served directly (one train, no transfer) on a service date" }))
+  )
+  .prefix("/v1")
+  .annotateMerge(OpenApi.annotations({ title: "Schedule", description: "Routes and stops from the published schedule" }))
+{}
+
+export class ServiceGroup extends HttpApiGroup.make("service")
+  .add(
+    HttpApiEndpoint.get("departures", "/stops/:stop_id/departures", {
+      params: { stop_id: StopId },
+      query: eventQuery,
+      success: Model.StopEventsResponse,
+      error: [Errors.StopNotFound, Errors.RouteNotFound, Errors.InvalidRequest]
+    }).annotateMerge(OpenApi.annotations({
+      summary: "Trains a rider can board at a stop",
+      description:
+        "Ordered by scheduled departure. Excludes trains ending here and stops where pickup is not allowed. Includes trains of the previous service day that run past midnight."
+    })),
+    HttpApiEndpoint.get("arrivals", "/stops/:stop_id/arrivals", {
+      params: { stop_id: StopId },
+      query: eventQuery,
+      success: Model.StopEventsResponse,
+      error: [Errors.StopNotFound, Errors.RouteNotFound, Errors.InvalidRequest]
+    }).annotateMerge(OpenApi.annotations({
+      summary: "Trains a rider can get off at a stop",
+      description: "Ordered by scheduled arrival. Excludes trains starting here and stops where drop off is not allowed."
+    })),
+    HttpApiEndpoint.get("directTrips", "/trips", {
+      query: {
+        origin: StopId,
+        destination: StopId,
+        after: eventQuery.after,
+        before: eventQuery.before,
+        limit: Schema.optionalKey(Limit(50, 10))
+      },
+      success: Model.DirectTripsResponse,
+      error: [Errors.StopNotFound, Errors.InvalidRequest]
+    }).annotateMerge(OpenApi.annotations({
+      summary: "Direct trains between two stops",
+      description: "One train, no transfers, departing the origin within the window, ordered by departure."
+    })),
+    HttpApiEndpoint.get("getTrip", "/trips/:trip_id/:service_date", {
+      params: { trip_id: TripId, service_date: Model.ServiceDate },
+      success: Model.TripInstanceResponse,
+      error: [Errors.TripNotFound, Errors.TripNotRunning]
+    }).annotateMerge(OpenApi.annotations({
+      summary: "One trip on one service date, with every stop and the train's position"
+    }))
+  )
+  .prefix("/v1")
+  .annotateMerge(OpenApi.annotations({ title: "Service", description: "Scheduled service merged with live predictions" }))
+{}
+
+export class SystemGroup extends HttpApiGroup.make("system")
+  .add(
+    HttpApiEndpoint.get("feed", "/v1/feed", {
+      success: Model.FeedResponse
+    }).annotateMerge(OpenApi.annotations({ summary: "Which schedule is loaded and whether realtime data is flowing" })),
+    HttpApiEndpoint.get("health", "/health", {
+      success: Model.HealthResponse
+    }).annotateMerge(OpenApi.annotations({ summary: "Health check" }))
+  )
+  .annotateMerge(OpenApi.annotations({ title: "System" }))
+{}
+
+export class Api extends HttpApi.make("chicagorail")
+  .add(ScheduleGroup)
+  .add(ServiceGroup)
+  .add(SystemGroup)
+  .middleware(HttpApiMiddleware.ProblemDetails)
+  .annotateMerge(OpenApi.annotations({
+    title: "Chicago Rail API",
+    version: "1.0.0",
+    description:
+      "Metra schedules and live train predictions. Times are ISO 8601 with the America/Chicago offset; service dates are the agency's calendar days. Errors are RFC 9457 problems (application/problem+json)."
+  }))
+{}

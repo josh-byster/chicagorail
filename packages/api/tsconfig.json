@@ -1,0 +1,10 @@
+{
+  "$schema": "./node_modules/@effect/tsgo/schema.json",
+  "extends": "../../tsconfig.effect.json",
+  "include": [
+    "src",
+    "test",
+    "scripts",
+    "vitest.config.ts"
+  ]
+}
