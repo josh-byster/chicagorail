@@ -60,7 +60,7 @@ const STYLE = {
   dark: 'https://tiles.openfreemap.org/styles/dark',
 };
 const INK = { light: '#18181b', dark: '#f4f4f5' };
-const GROUND = { light: '#ffffff', dark: '#18181b' };
+const GROUND = { light: '#f3f1ec', dark: '#16171a' };
 const FONT = ['Noto Sans Regular'];
 const FONT_BOLD = ['Noto Sans Bold'];
 /** How long a train takes to glide to its new position */
@@ -134,6 +134,46 @@ function trainImage(fill: string) {
   ctx.arc(r, r, r - 3, 0, Math.PI * 2);
   ctx.fill();
   return { image: ctx.getImageData(0, 0, canvas.width, canvas.height), pixelRatio: ratio };
+}
+
+/** Flat colours for the pared-back basemap */
+const FLAT = {
+  light: { land: '#f3f1ec', water: '#cfdfe8', road: '#ffffff', label: '#8a8780' },
+  dark: { land: '#16171a', water: '#1d2833', road: '#25272b', label: '#7c7f86' },
+};
+
+/** Town names worth keeping, and streets only once you're zoomed in close */
+// Positron names them label_*, the dark style place_*
+const KEEP_LABELS = new Set([
+  'label_town',
+  'label_city',
+  'label_city_capital',
+  'place_town',
+  'place_city',
+  'place_city_large',
+]);
+const STREETS = new Set(['highway_minor', 'highway_major_inner', 'highway_motorway_inner']);
+
+/**
+ * Strip the basemap down to flat land, water and a few town names, so the
+ * Metra lines are the picture: no county lines, shields, landuse or buildings.
+ */
+function flatten(map: maplibregl.Map, theme: 'light' | 'dark') {
+  const c = FLAT[theme];
+  for (const layer of map.getStyle().layers) {
+    const { id } = layer;
+    if (id.startsWith('metra-')) continue;
+    if (id === 'background') map.setPaintProperty(id, 'background-color', c.land);
+    else if (id === 'water') map.setPaintProperty(id, 'fill-color', c.water);
+    else if (STREETS.has(id)) {
+      map.setLayerZoomRange(id, 12, 24);
+      map.setPaintProperty(id, 'line-color', c.road);
+    } else if (KEEP_LABELS.has(id)) {
+      map.setPaintProperty(id, 'text-color', c.label);
+      map.setPaintProperty(id, 'text-halo-color', c.land);
+      map.setPaintProperty(id, 'text-halo-width', 1.5);
+    } else map.setLayoutProperty(id, 'visibility', 'none');
+  }
 }
 
 /** One train image per line, named by its colour */
@@ -266,6 +306,7 @@ export default function LiveMap({
       });
       map.addSource('metra-trains', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
 
+      flatten(map, theme);
       // Lines and stations go under the basemap's place names; trains and our own labels on top
       const under = map.getStyle().layers.find((l) => l.type === 'symbol')?.id;
       const width = (z8: number, z14: number) =>
@@ -278,7 +319,7 @@ export default function LiveMap({
           source: 'metra-lines',
           layout: { 'line-cap': 'round', 'line-join': 'round' },
           // In the dark a faint light edge keeps dark lines (Heritage Corridor) visible
-          paint: { 'line-color': theme === 'dark' ? '#52525b' : ground, 'line-width': width(5, 12) },
+          paint: { 'line-color': theme === 'dark' ? '#52525b' : ground, 'line-width': width(6, 13) },
         },
         under
       );
@@ -288,7 +329,7 @@ export default function LiveMap({
           type: 'line',
           source: 'metra-lines',
           layout: { 'line-cap': 'round', 'line-join': 'round' },
-          paint: { 'line-color': ['get', 'color'], 'line-width': width(3.4, 8) },
+          paint: { 'line-color': ['get', 'color'], 'line-width': width(4.2, 9) },
         },
         under
       );
