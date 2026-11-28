@@ -60,7 +60,7 @@ jobs:
           ci_commit: ${{ github.sha }}
       - name: Verify the live API
         run: |
-          base=https://next-api.chicagorail.app
+          base=https://api.chicagorail.app
           for i in $(seq 1 10); do curl -fsS "$base/health" && break; sleep 6; done
           curl -fsS "$base/v1/feed" | jq -e '.schedule.agency_name == "Metra"'
           curl -fsS "$base/v1/stops/CUS/departures?limit=1" | jq -e '.stop.stop_id == "CUS"'

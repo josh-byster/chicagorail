@@ -16,7 +16,7 @@ COPY packages/transit/src packages/transit/src
 COPY packages/api/src packages/api/src
 COPY packages/mcp/src packages/mcp/src
 
-ENV NODE_ENV=production PORT=5000 API_URL=https://next-api.chicagorail.app
+ENV NODE_ENV=production PORT=5000 API_URL=https://api.chicagorail.app
 EXPOSE 5000
 USER node
 CMD ["node", "--enable-source-maps", "packages/mcp/src/main.ts"]

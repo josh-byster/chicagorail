@@ -16,7 +16,7 @@ export class Rail extends Context.Service<Rail, RailClient>()("@chicagorail/mcp/
   static readonly layer = Layer.effect(
     Rail,
     Effect.gen(function*() {
-      const baseUrl = yield* Config.String("API_URL").pipe(Config.withDefault("https://next-api.chicagorail.app"))
+      const baseUrl = yield* Config.String("API_URL").pipe(Config.withDefault("https://api.chicagorail.app"))
       return yield* makeClient(baseUrl).pipe(
         Effect.provideService(
           HttpClient.HttpClient,

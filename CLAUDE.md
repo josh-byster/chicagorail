@@ -4,9 +4,7 @@ Guidance for Claude Code in this repository.
 
 ## Project
 
-Chicago Rail tracks Metra trains: a public REST API (`api.chicagorail.app`), an MCP server for AI assistants (`mcp.chicagorail.app`), a React website (Vercel) and an iOS app. pnpm workspace, Node 22.
-
-**Migration in progress** (see `docs/api-v1-plan.md`): `packages/backend` + `packages/shared` (Express, `/api`) are being replaced by `packages/transit` + `packages/api` (Effect, `/v1`) and `packages/mcp`. Until cutover, production still runs `packages/backend`; don't add features there.
+Chicago Rail tracks Metra trains: a public REST API (`api.chicagorail.app`, docs at `/docs`), an MCP server for AI assistants (`mcp.chicagorail.app/mcp`), a React website (`chicagorail.app`, Vercel) and an iOS app. pnpm workspace, Node 24.
 
 ## Packages
 
@@ -24,7 +22,9 @@ The API definition (`packages/api/src/Api.ts`) is the contract. Clients use the 
 
 ```bash
 pnpm install
-pnpm check          # lint + typecheck + tests for the Effect packages; run before every commit
+pnpm check          # lint + typecheck + tests for the Effect packages + OpenAPI types up to date; run before every commit
+pnpm openapi        # regenerate the website's API types after changing packages/api/src/Api.ts or Model.ts
+pnpm api:dev        # API on :3000; run the website with VITE_API_ORIGIN=http://localhost:3000
 pnpm --filter ./packages/transit test:watch
 ```
 
@@ -58,4 +58,4 @@ git subtree pull --prefix=repos/effect https://github.com/Effect-TS/effect.git e
 
 ## Deploys
 
-Pushing `main` deploys. GitHub Actions validates, then deploys to Dokku on the RackNerd server (`ssh racknerd`). The website deploys from Vercel. After pushing, watch the run: `gh run list --commit <sha>` then `gh run watch <id> --exit-status`.
+Pushing `main` deploys. GitHub Actions validates, then deploys to Dokku on the RackNerd server (`ssh racknerd`): `chicagorail-api-v1` (api.chicagorail.app) and `chicagorail-mcp` (mcp.chicagorail.app). Gatus monitors `/v1/feed`. The website deploys from Vercel. After pushing, watch the run: `gh run list --commit <sha>` then `gh run watch <id> --exit-status`.

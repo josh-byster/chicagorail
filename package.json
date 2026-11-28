@@ -7,20 +7,12 @@
   },
   "scripts": {
     "dev": "pnpm --parallel --stream dev",
-    "build": "pnpm --filter @chicagorail/shared build && pnpm --filter @chicagorail/backend build",
-    "heroku-postbuild": "pnpm --filter @chicagorail/shared build && pnpm --filter @chicagorail/backend build && ls -la packages/backend/dist/src/",
-    "heroku-cleanup": "echo 'Skipping cleanup'",
-    "backend:dev": "pnpm --filter @chicagorail/backend dev",
     "frontend:dev": "pnpm --filter @chicagorail/frontend dev",
-    "shared:build": "pnpm --filter @chicagorail/shared build",
-    "start": "node packages/backend/dist/src/index.js",
-    "e2e": "pnpm --filter @chicagorail/e2e test",
-    "e2e:headed": "pnpm --filter @chicagorail/e2e test:headed",
-    "e2e:ui": "pnpm --filter @chicagorail/e2e test:ui",
     "check": "pnpm run lint:effect && pnpm --filter \"./packages/transit\" --filter \"./packages/api\" --filter \"./packages/mcp\" run typecheck && pnpm --filter \"./packages/transit\" --filter \"./packages/api\" --filter \"./packages/mcp\" run test && pnpm run openapi:check",
     "lint:effect": "eslint -c eslint.effect.config.mjs packages/transit packages/api packages/mcp",
     "openapi": "node packages/api/scripts/openapi.ts > packages/frontend/openapi.json && pnpm --filter ./packages/frontend exec openapi-typescript openapi.json -o src/lib/api-schema.d.ts",
-    "openapi:check": "pnpm run openapi && git diff --exit-code -- packages/frontend/openapi.json packages/frontend/src/lib/api-schema.d.ts"
+    "openapi:check": "pnpm run openapi && git diff --exit-code -- packages/frontend/openapi.json packages/frontend/src/lib/api-schema.d.ts",
+    "api:dev": "pnpm --filter ./packages/api dev"
   },
   "devDependencies": {
     "eslint": "9",
