@@ -19,17 +19,17 @@ const OUT = new URL('../src/map/network.json', import.meta.url);
 const WIDTH = 1200;
 const HEIGHT = 780;
 /** Radius of the rounded bends */
-const BEND = 14;
+const BEND = 20;
 /** Share of each station's spacing that follows real distance rather than even steps */
 const GEO_WEIGHT = 0.5;
 
 /** The Loop: every line starts here */
 const HUB = { x: 958, y: 428, w: 84, h: 74, r: 26 };
 
-/** Lake Michigan */
+/** Lake Michigan; runs well past the layout so it can bleed off the edge of the page */
 const LAKE: ReadonlyArray<Point> = [
-  [WIDTH, 0], [905, 0], [905, 110], [1060, 265], [1060, 400], [1092, 432],
-  [1092, 548], [1160, 616], [WIDTH, 616],
+  [4000, -2000], [905, -2000], [905, 110], [1060, 265], [1060, 400], [1092, 432],
+  [1092, 548], [1160, 616], [4000, 616],
 ];
 
 interface LineLayout {

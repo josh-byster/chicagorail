@@ -150,7 +150,7 @@ describe('time', () => {
     expect(chicagoMidnight('2026-11-01')).toBe('2026-11-01T00:00:00-05:00');
   });
 
-  it('train links carry the service date', () => {
-    expect(trainPath('T 1', '2026-11-27', '?from=A&to=B')).toBe('/train/T%201?from=A&to=B&service_date=2026-11-27');
+  it('train links open the train in place, keeping the query and carrying the service date', () => {
+    expect(trainPath('T 1', '2026-11-27', '?from=A&to=B')).toBe('/?from=A&to=B&train=T+1&service_date=2026-11-27');
   });
 });

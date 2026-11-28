@@ -58,13 +58,15 @@ export function delayColor(realtime: RealtimePrediction): string {
 }
 
 /**
- * Link to a train's page. The service date says which day's run of the train
- * this is; after midnight it is the previous calendar day.
+ * Link that opens a train in place on the home page, keeping the planner's
+ * query. The service date says which day's run of the train this is; after
+ * midnight it is the previous calendar day.
  */
 export function trainPath(tripId: string, serviceDate: string, contextSearch = ''): string {
   const params = new URLSearchParams(contextSearch.startsWith('?') ? contextSearch.slice(1) : contextSearch);
+  params.set('train', tripId);
   params.set('service_date', serviceDate);
-  return `/train/${encodeURIComponent(tripId)}?${params}`;
+  return `/?${params}`;
 }
 
 /** The time a rider should actually plan around */

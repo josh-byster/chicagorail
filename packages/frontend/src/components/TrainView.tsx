@@ -1,5 +1,5 @@
 /**
- * Train detail
+ * One train, shown in place on the home page under the map.
  *
  * Every stop for one train. When Metra's realtime feed reports the train's
  * position, the panel shows where it actually is and how late it is running;
@@ -7,10 +7,9 @@
  */
 
 import { useEffect, useMemo, useState } from 'react';
-import { useParams, useSearchParams } from 'react-router-dom';
+import { X } from 'lucide-react';
 import * as utils from '@/lib/time';
 import type { TripStop } from '@/types/transit';
-import { BackLink } from '@/components/BackLink';
 import { RouteBadge } from '@/components/RouteBadge';
 import { useTripDetails } from '@/hooks/useTripDetails';
 import { useSEO } from '@/hooks/useSEO';
@@ -28,18 +27,29 @@ import {
 import { APP_CONFIG } from '@/config';
 import { format, isSameDay, parse, isValid } from 'date-fns';
 
-export function TrainDetail() {
-  const { tripId } = useParams<{ tripId: string }>();
-  const [searchParams] = useSearchParams();
-  const dateParam = searchParams.get('date') ?? undefined;
-  // Which day's run of this train; after midnight it is the previous calendar day
-  const serviceDate = searchParams.get('service_date') ?? undefined;
+interface TrainViewProps {
+  tripId: string;
+  /** Which day's run of this train; after midnight it is the previous calendar day */
+  serviceDate?: string;
+  /** The planner's date (yyyy-MM-dd), for "Today" vs a dated badge */
+  dateParam?: string;
+  onClose: () => void;
+}
 
-  // The board that linked here passes its query along, so "Home" goes back to it
-  const backParams = new URLSearchParams(searchParams);
-  backParams.delete('service_date');
-  const backSearch = backParams.toString();
-  const backTo = backSearch ? `/?${backSearch}` : '/';
+function CloseButton({ onClose }: { onClose: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClose}
+      aria-label="Close train"
+      className="flex size-8 items-center justify-center self-end rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
+    >
+      <X className="size-4" />
+    </button>
+  );
+}
+
+export function TrainView({ tripId, serviceDate, dateParam, onClose }: TrainViewProps) {
 
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -47,7 +57,7 @@ export function TrainDetail() {
     return () => clearInterval(id);
   }, []);
 
-  const { data: trip, isLoading, error } = useTripDetails(tripId ?? null, serviceDate);
+  const { data: trip, isLoading, error } = useTripDetails(tripId, serviceDate);
 
   const scheduleDate = useMemo(() => {
     if (!dateParam) return new Date();
@@ -56,7 +66,7 @@ export function TrainDetail() {
   }, [dateParam]);
 
   const isToday = isSameDay(scheduleDate, new Date());
-  const number = tripId ? trainNumber(tripId) : null;
+  const number = trainNumber(tripId);
 
   useSEO(
     useMemo(
@@ -74,7 +84,7 @@ export function TrainDetail() {
   if (isLoading) {
     return (
       <Screen>
-        <BackLink to={backTo} />
+        <CloseButton onClose={onClose} />
         <div className="flex flex-col gap-3" role="status" aria-label="Loading train">
           <div className="h-6 w-40 animate-pulse rounded bg-muted" />
           <div className="h-8 w-72 animate-pulse rounded bg-muted" />
@@ -87,7 +97,7 @@ export function TrainDetail() {
   if (error || !trip) {
     return (
       <Screen>
-        <BackLink to={backTo} />
+        <CloseButton onClose={onClose} />
         <Card className="border-destructive/40 p-4 text-sm text-destructive" role="alert">
           {error || 'That train is not in the current schedule.'}
         </Card>
@@ -136,7 +146,7 @@ export function TrainDetail() {
 
   return (
     <Screen>
-      <BackLink to={backTo} />
+      <CloseButton onClose={onClose} />
 
       <div className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center gap-2">
@@ -300,8 +310,8 @@ function StopRow({ stop, routeColor, isFirst, isLast, isPast, isNext }: StopRowP
 
 function Screen({ children }: { children: React.ReactNode }) {
   return (
-    <div className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-4 pt-6 pb-16 sm:px-6 sm:pt-8">
+    <section className="animate-results flex flex-col gap-5" aria-label="Train">
       {children}
-    </div>
+    </section>
   );
 }

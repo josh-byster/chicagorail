@@ -17,6 +17,7 @@ import { ArrivalBoard } from '@/components/ArrivalBoard';
 import { LineFilter } from '@/components/LineFilter';
 import { TripPlanner } from '@/components/TripPlanner';
 import { SystemMap } from '@/components/SystemMap';
+import { TrainView } from '@/components/TrainView';
 import { useVehicles, type Vehicle } from '@/hooks/useVehicles';
 import { network } from '@/map/network';
 import { cn } from '@/lib/utils';
@@ -49,6 +50,9 @@ export function Home() {
     setRoute,
     swap,
     setStops,
+    trainId,
+    serviceDate,
+    setTrain,
   } = useTripParams();
 
   const { vehicles, live } = useVehicles();
@@ -56,12 +60,18 @@ export function Home() {
   const results = useRef<HTMLDivElement>(null);
 
   /** A station tapped on the map: first tap is where you're leaving from, second is where you're going */
+  const showResults = () =>
+    requestAnimationFrame(() => results.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+
   const pickStation = (id: string) => {
     if (!fromId || (fromId && toId)) setStops({ from: id, to: null });
     else if (id !== fromId) setStops({ to: id });
-    if (window.matchMedia('(max-width: 1023px)').matches) {
-      requestAnimationFrame(() => results.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
-    }
+    if (window.matchMedia('(max-width: 1279px)').matches) showResults();
+  };
+
+  const openTrain = (tripId: string, day: string) => {
+    setTrain({ tripId, serviceDate: day });
+    showResults();
   };
 
   const { data: fromStop } = useStop(fromId);
@@ -125,44 +135,65 @@ export function Home() {
 
   return (
     <>
-      <section className="border-b bg-map-ground">
-        <div className="mx-auto grid w-full max-w-6xl gap-x-10 gap-y-5 px-4 py-6 [grid-template-areas:'head''map''plan'] sm:px-6 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] lg:items-center lg:py-12 lg:[grid-template-areas:'head_map''plan_map']">
-          <div className="flex flex-col gap-3 [grid-area:head] lg:self-end">
+      <section className="overflow-hidden border-b bg-map-ground">
+        <div className="relative mx-auto flex w-full max-w-6xl flex-col gap-5 px-4 py-6 sm:px-6 xl:py-10">
+          <div className="relative z-10 flex flex-col gap-3 xl:absolute xl:top-10 xl:left-6">
             <TrainCount count={vehicles.length} live={live} />
-            <h1 className="text-3xl font-semibold tracking-tight text-balance sm:text-4xl">Every Metra train, live.</h1>
+            <h1 className="text-3xl font-semibold tracking-tight text-balance sm:text-4xl xl:max-w-[7em] xl:text-5xl">
+              Every Metra train, live.
+            </h1>
           </div>
 
-          <div className="flex min-w-0 flex-col gap-3 [grid-area:map]">
+          <div className="relative flex flex-col gap-5">
             <SystemMap
               vehicles={vehicles}
               selected={[fromId, toId].filter((id): id is string => id !== null)}
               focusLine={focusLine}
+              activeTrain={trainId}
               onSelectStation={pickStation}
+              onSelectTrain={(v) => openTrain(v.trip.trip_id, v.service_date)}
             />
-            <LineLegend vehicles={vehicles} focusLine={focusLine} onFocusLine={setFocusLine} />
-          </div>
-
-          <div className="[grid-area:plan] lg:self-start">
-            <TripPlanner
-              fromStop={fromStop}
-              toStop={toStop}
-              fromRoutes={routesAtOrigin}
-              selectedDate={selectedDate}
-              isToday={isToday}
-              isTomorrow={isTomorrow}
-              onDateChange={setDate}
-              onClearFrom={() => setFrom(null)}
-              onClearTo={() => setTo(null)}
-              onSwap={swap}
+            <LineLegend
+              vehicles={vehicles}
+              focusLine={focusLine}
+              onFocusLine={setFocusLine}
+              className="xl:absolute xl:top-0 xl:right-0 xl:w-28 xl:flex-col xl:flex-nowrap"
             />
+            <div className="xl:absolute xl:bottom-0 xl:left-0 xl:z-10 xl:w-[21rem]">
+              <TripPlanner
+                fromStop={fromStop}
+                toStop={toStop}
+                fromRoutes={routesAtOrigin}
+                selectedDate={selectedDate}
+                isToday={isToday}
+                isTomorrow={isTomorrow}
+                onDateChange={setDate}
+                onClearFrom={() => setFrom(null)}
+                onClearTo={() => setTo(null)}
+                onSwap={swap}
+              />
+            </div>
           </div>
         </div>
       </section>
 
     <div
       ref={results}
-      className={cn('mx-auto flex w-full max-w-2xl scroll-mt-20 flex-col gap-6 px-4 sm:px-6', (!isEmpty || savedTrips.length > 0) && 'pt-8 pb-16')}
+      className={cn(
+        'mx-auto flex w-full max-w-2xl scroll-mt-20 flex-col gap-6 px-4 sm:px-6',
+        (!isEmpty || savedTrips.length > 0 || trainId) && 'pt-8 pb-16'
+      )}
     >
+      {trainId && (
+        <TrainView
+          key={`${trainId}-${serviceDate ?? ''}`}
+          tripId={trainId}
+          serviceDate={serviceDate ?? undefined}
+          dateParam={dateString}
+          onClose={() => setTrain(null)}
+        />
+      )}
+
 
       {(showDepartures || showArrivals) && (
         // Keyed so the results animate again when the question changes
@@ -270,27 +301,29 @@ export function Home() {
 
 /** "● 29 trains", or nothing when Metra isn't reporting positions */
 function TrainCount({ count, live }: { count: number; live: boolean }) {
-  if (!live || count === 0) return <div className="h-6" />;
+  if (!live || count === 0) return null;
   return (
-    <div className="flex w-fit items-center gap-2 rounded-full border bg-background px-2.5 py-1 text-xs font-medium tabular-nums shadow-xs">
+    <div className="flex items-center gap-2 text-sm font-medium tabular-nums">
       <span className="relative flex size-2">
         <span className="absolute inline-flex size-full animate-ping rounded-full bg-success opacity-60 motion-reduce:hidden" />
         <span className="relative inline-flex size-2 rounded-full bg-success" />
       </span>
-      {count} {count === 1 ? 'train' : 'trains'}
+      {count} {count === 1 ? 'train' : 'trains'} running
     </div>
   );
 }
 
-/** One chip per line with how many of its trains are out; hover or tap to pick the line out on the map */
+/** One swatch per line with how many of its trains are out; hover or tap to pick the line out on the map */
 function LineLegend({
   vehicles,
   focusLine,
   onFocusLine,
+  className,
 }: {
   vehicles: ReadonlyArray<Vehicle>;
   focusLine: string | null;
   onFocusLine: (id: string | null) => void;
+  className?: string;
 }) {
   const counts = useMemo(() => {
     const m = new Map<string, number>();
@@ -298,7 +331,7 @@ function LineLegend({
     return m;
   }, [vehicles]);
   return (
-    <div className="flex flex-wrap gap-1.5" role="group" aria-label="Lines">
+    <div className={cn('flex flex-wrap gap-1', className)} role="group" aria-label="Lines">
       {network.lines.map((line) => {
         const n = counts.get(line.id) ?? 0;
         const on = focusLine === line.id;
@@ -312,14 +345,15 @@ function LineLegend({
             onPointerLeave={(e) => e.pointerType === 'mouse' && onFocusLine(null)}
             onClick={() => onFocusLine(on ? null : line.id)}
             className={cn(
-              'flex h-7 items-center gap-1.5 rounded-md border bg-background px-2 text-xs font-medium shadow-xs transition-[opacity,background-color] hover:bg-accent',
-              focusLine && !on && 'opacity-50',
-              n === 0 && !on && 'text-muted-foreground'
+              'flex h-7 items-center gap-2 rounded-md px-2 text-xs font-semibold transition-[opacity,background-color]',
+              on ? 'bg-map-ink text-map-ground' : 'hover:bg-map-ink/8',
+              focusLine && !on && 'opacity-40',
+              n === 0 && !on && 'opacity-50'
             )}
           >
-            <span className="size-2 rounded-full" style={{ background: line.color, opacity: n === 0 ? 0.45 : 1 }} />
+            <span className="h-3 w-3 rounded-[3px]" style={{ background: line.color }} />
             {line.id}
-            {n > 0 && <span className="tabular-nums text-muted-foreground">{n}</span>}
+            {n > 0 && <span className="ml-auto tabular-nums opacity-60">{n}</span>}
           </button>
         );
       })}

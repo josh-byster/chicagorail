@@ -14,6 +14,8 @@ type ParamUpdates = {
   to?: string | null;
   date?: string | null;
   route?: string | null;
+  train?: string | null;
+  service_date?: string | null;
 };
 
 export interface UseTripParamsResult {
@@ -33,6 +35,11 @@ export interface UseTripParamsResult {
   setDate: (date: Date | undefined) => void;
   setRoute: (routeId: string | undefined) => void;
   swap: () => void;
+  /** The train open under the map, if any */
+  trainId: string | null;
+  serviceDate: string | null;
+  /** Open a train in place (null closes it) */
+  setTrain: (train: { tripId: string; serviceDate: string } | null) => void;
   setStops: (stops: { from?: string | null; to?: string | null }) => void;
 }
 
@@ -44,6 +51,8 @@ export function useTripParams(): UseTripParamsResult {
   const toId = searchParams.get('to');
   const dateParam = searchParams.get('date');
   const routeId = searchParams.get('route') ?? undefined;
+  const trainId = searchParams.get('train');
+  const serviceDate = searchParams.get('service_date');
 
   const selectedDate = useMemo(() => {
     if (!dateParam) return new Date();
@@ -115,7 +124,14 @@ export function useTripParams(): UseTripParamsResult {
 
   /** Set origin and/or destination by id in one URL update (null clears) */
   const setStops = useCallback(
-    (stops: { from?: string | null; to?: string | null }) => updateUrl({ ...stops, route: null }),
+    (stops: { from?: string | null; to?: string | null }) =>
+      updateUrl({ ...stops, route: null, train: null, service_date: null }),
+    [updateUrl]
+  );
+
+  const setTrain = useCallback(
+    (train: { tripId: string; serviceDate: string } | null) =>
+      updateUrl({ train: train?.tripId ?? null, service_date: train?.serviceDate ?? null }),
     [updateUrl]
   );
 
@@ -144,5 +160,8 @@ export function useTripParams(): UseTripParamsResult {
     setRoute,
     swap,
     setStops,
+    trainId,
+    serviceDate,
+    setTrain,
   };
 }

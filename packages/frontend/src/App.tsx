@@ -1,10 +1,18 @@
-import { BrowserRouter, Routes, Route, Navigate, useSearchParams } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, useParams, useSearchParams } from 'react-router-dom';
 import { Header } from './components/Header';
 import { Footer } from './components/Footer';
 import { StationPickerProvider } from './components/StationPicker';
 import { Home } from './pages/Home';
 import { Saved } from './pages/Saved';
-import { TrainDetail } from './pages/TrainDetail';
+
+// Old /train/:tripId links open the train in place on the home page
+function TrainRedirect() {
+  const { tripId } = useParams<{ tripId: string }>();
+  const [searchParams] = useSearchParams();
+  const params = new URLSearchParams(searchParams);
+  if (tripId) params.set('train', tripId);
+  return <Navigate to={`/?${params}`} replace />;
+}
 
 // Redirect from old /departures route to unified home
 function DeparturesRedirect() {
@@ -62,7 +70,7 @@ function App() {
             <Routes>
               <Route path="/" element={<Home />} />
               <Route path="/saved" element={<Saved />} />
-              <Route path="/train/:tripId" element={<TrainDetail />} />
+              <Route path="/train/:tripId" element={<TrainRedirect />} />
               {/* Redirects from old routes for backwards compatibility */}
               <Route path="/departures" element={<DeparturesRedirect />} />
               <Route path="/trip-planner" element={<TripPlannerRedirect />} />

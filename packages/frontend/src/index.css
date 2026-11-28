@@ -11,7 +11,6 @@
   --color-map-ground: var(--map-ground);
   --color-map-station: var(--map-station);
   --color-map-ink: var(--map-ink);
-  --color-map-bead: var(--map-bead);
   --color-warning: var(--warning);
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
@@ -93,11 +92,10 @@
   --hairline-strong: oklch(0.871 0.006 286.286);
   --ink-subtle: oklch(0.442 0.017 285.786);
   --success: oklch(0.596 0.145 163.225);
-  --map-ground: oklch(0.975 0.002 260);
-  --map-water: oklch(0.93 0.03 245);
+  --map-ground: #f3efe6;
+  --map-water: #c9dde6;
   --map-station: #ffffff;
-  --map-ink: oklch(0.21 0.006 285.885);
-  --map-bead: #ffffff;
+  --map-ink: #2b2b2b;
   --warning: oklch(0.666 0.179 58.318);
   --chart-1: oklch(0.646 0.222 41.116);
   --chart-2: oklch(0.6 0.118 184.704);
@@ -137,11 +135,10 @@
   --hairline-strong: oklch(1 0 0 / 16%);
   --ink-subtle: oklch(0.82 0.01 286);
   --success: oklch(0.765 0.177 163.223);
-  --map-ground: oklch(0.17 0.004 285);
-  --map-water: oklch(0.24 0.035 250);
-  --map-station: oklch(0.141 0.005 285.823);
-  --map-ink: oklch(0.92 0.004 286);
-  --map-bead: oklch(0.141 0.005 285.823);
+  --map-ground: #22252c;
+  --map-water: #2d3947;
+  --map-station: #22252c;
+  --map-ink: #efece4;
   --warning: oklch(0.828 0.189 84.429);
   --sidebar: oklch(0.21 0.006 285.885);
 }

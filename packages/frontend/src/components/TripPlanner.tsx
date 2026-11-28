@@ -7,7 +7,7 @@
 
 import { useState } from 'react';
 import { ArrowUpDown, CalendarDays, CircleDot, MapPin, X } from 'lucide-react';
-import { format, isWeekend } from 'date-fns';
+import { format } from 'date-fns';
 import { Calendar } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Card } from '@/components/ui/card';
@@ -105,9 +105,6 @@ export function TripPlanner({
           </Segment>
           <DateSegment selectedDate={selectedDate} isPreset={isToday || isTomorrow} onDateChange={onDateChange} />
         </div>
-        <span className="ml-auto text-xs text-muted-foreground">
-          {isWeekend(selectedDate) ? 'Weekend' : 'Weekday'} schedule
-        </span>
       </div>
     </Card>
   );
