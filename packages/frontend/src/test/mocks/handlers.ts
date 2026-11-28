@@ -1,90 +1,124 @@
 /**
- * MSW request handlers for API mocking
- *
- * These handlers intercept network requests during tests
- * and return mock data.
+ * MSW request handlers that answer like the v1 API, typed by the generated
+ * schema, so tests that use them also exercise lib/api.ts's conversions.
  */
 
 import { http, HttpResponse } from 'msw';
 import { API_CONFIG } from '@/config';
-import { createMockRoute, createMockStop, createMockDeparture } from '../utils/factories';
+import type { components } from '@/lib/api-schema';
 
-const baseUrl = API_CONFIG.baseUrl;
+type Schemas = components['schemas'];
+const base = `${API_CONFIG.origin}/v1`;
+
+export const wireRoute = (route_id: string, long_name: string): Schemas['Route'] => ({
+  route_id,
+  short_name: route_id,
+  long_name,
+  color: '005DAA',
+  text_color: 'FFFFFF',
+  description: null,
+  type: 2,
+  url: null,
+});
+
+export const wireStop = (stop_id: string, name: string, also_known_as: string[] = []): Schemas['Stop'] => ({
+  stop_id,
+  name,
+  also_known_as,
+  description: null,
+  lat: 41.88,
+  lon: -87.64,
+  zone_id: '1',
+  url: null,
+  wheelchair_boarding: 'accessible',
+  route_ids: [],
+});
+
+const scheduled: Schemas['Realtime'] = { state: 'scheduled', delay_seconds: null, predicted: null };
+
+export const wireEvent = (
+  trip_id: string,
+  at: string,
+  overrides: { direction_id?: 0 | 1; route?: Schemas['RouteRef']; realtime?: Schemas['Realtime'] } = {}
+): Schemas['StopEvent'] => ({
+  trip: {
+    trip_id,
+    route_id: overrides.route?.route_id ?? 'UP-N',
+    headsign: overrides.direction_id === 1 ? 'Chicago OTC' : 'Kenosha',
+    short_name: null,
+    direction_id: overrides.direction_id ?? 0,
+    origin: { stop_id: 'OTC', name: 'Chicago OTC' },
+    destination: { stop_id: 'KENOSHA', name: 'Kenosha' },
+  },
+  route: overrides.route ?? wireRoute('UP-N', 'Union Pacific North'),
+  service_date: at.slice(0, 10),
+  stop_sequence: 1,
+  scheduled: at,
+  realtime: overrides.realtime ?? scheduled,
+  pickup: 'regular',
+  drop_off: 'regular',
+});
+
+const stops = [
+  wireStop('OTC', 'Chicago OTC', ['Ogilvie']),
+  wireStop('CUS', 'Chicago Union Station', ['Union Station']),
+  wireStop('MILLENNIUM', 'Millennium Station'),
+  wireStop('LSS', 'LaSalle Street'),
+];
+
+const realtimeStatus: Schemas['RealtimeStatus'] = { configured: true, available: true, fetched_at: '2026-11-27T17:00:00-06:00' };
 
 export const handlers = [
-  // GET /routes
-  http.get(`${baseUrl}/routes`, () => {
-    return HttpResponse.json({
-      routes: [
-        createMockRoute({ route_id: 'UP-N', route_short_name: 'UP-N', route_long_name: 'Union Pacific North' }),
-        createMockRoute({ route_id: 'BNSF', route_short_name: 'BNSF', route_long_name: 'BNSF Railway' }),
-        createMockRoute({ route_id: 'ME', route_short_name: 'ME', route_long_name: 'Metra Electric' }),
+  http.get(`${base}/routes`, () =>
+    HttpResponse.json<Schemas['RoutesResponse']>({
+      routes: [wireRoute('UP-N', 'Union Pacific North'), wireRoute('BNSF', 'BNSF Railway'), wireRoute('ME', 'Metra Electric')],
+    })
+  ),
+
+  http.get(`${base}/stops`, ({ request }) => {
+    const q = new URL(request.url).searchParams.get('q')?.toLowerCase() ?? '';
+    const matches = stops.filter((s) => [s.name, ...s.also_known_as].some((n) => n.toLowerCase().includes(q)));
+    return HttpResponse.json<Schemas['StopsResponse']>({ stops: matches.map((s) => ({ ...s, distance_meters: null })) });
+  }),
+
+  http.get(`${base}/stops/:stopId/departures`, ({ params }) =>
+    HttpResponse.json<Schemas['StopEventsResponse']>({
+      stop: wireStop(String(params.stopId), `${String(params.stopId)} Station`),
+      events: [
+        wireEvent('trip-1', '2026-11-27T08:30:00-06:00'),
+        wireEvent('trip-2', '2026-11-27T09:00:00-06:00', { direction_id: 1, route: wireRoute('BNSF', 'BNSF Railway') }),
       ],
-    });
-  }),
+      window: { after: '2026-11-27T08:00:00-06:00', before: '2026-11-28T08:00:00-06:00' },
+      realtime: realtimeStatus,
+      generated_at: '2026-11-27T08:00:00-06:00',
+    })
+  ),
 
-  // GET /stops/search
-  http.get(`${baseUrl}/stops/search`, ({ request }) => {
+  http.get(`${base}/trips`, ({ request }) => {
     const url = new URL(request.url);
-    const query = url.searchParams.get('q')?.toLowerCase() ?? '';
-
-    const allStops = [
-      createMockStop({ stop_id: 'OGILVIE', stop_name: 'Ogilvie Transportation Center' }),
-      createMockStop({ stop_id: 'CUS', stop_name: 'Chicago Union Station' }),
-      createMockStop({ stop_id: 'MILLENNIUM', stop_name: 'Millennium Station' }),
-      createMockStop({ stop_id: 'LASALLE', stop_name: 'LaSalle Street Station' }),
-    ];
-
-    const filtered = allStops.filter((stop) =>
-      stop.stop_name.toLowerCase().includes(query)
-    );
-
-    return HttpResponse.json({ stops: filtered });
-  }),
-
-  // GET /stops/:stopId/departures
-  http.get(`${baseUrl}/stops/:stopId/departures`, ({ params }) => {
-    const { stopId } = params;
-
-    const stop = createMockStop({
-      stop_id: stopId as string,
-      stop_name: `${stopId} Station`,
-    });
-
-    const departures = [
-      createMockDeparture({
-        trip_id: 'trip-1',
-        departure_time: '2024-01-15T08:30:00',
-        arrival_time: '2024-01-15T09:30:00',
-        trip_headsign: 'Northbound',
-        direction: 'outbound',
-        route: createMockRoute({ route_id: 'UP-N' }),
-      }),
-      createMockDeparture({
-        trip_id: 'trip-2',
-        departure_time: '2024-01-15T09:00:00',
-        arrival_time: '2024-01-15T10:00:00',
-        trip_headsign: 'Southbound',
-        direction: 'inbound',
-        route: createMockRoute({ route_id: 'BNSF' }),
-      }),
-    ];
-
-    return HttpResponse.json({ stop, departures });
-  }),
-
-  // GET /trips/direct
-  http.get(`${baseUrl}/trips/direct`, () => {
-    return HttpResponse.json({
+    return HttpResponse.json<Schemas['DirectTripsResponse']>({
+      origin: wireStop(url.searchParams.get('origin') ?? 'A', 'Origin'),
+      destination: wireStop(url.searchParams.get('destination') ?? 'B', 'Destination'),
       trips: [],
+      window: { after: '2026-11-27T08:00:00-06:00', before: '2026-11-28T08:00:00-06:00' },
+      realtime: realtimeStatus,
+      generated_at: '2026-11-27T08:00:00-06:00',
     });
   }),
 
-  // GET /system
-  http.get(`${baseUrl}/system`, () => {
-    return HttpResponse.json({
-      lastUpdated: new Date().toISOString(),
-      version: '1.0.0',
-    });
-  }),
+  http.get(`${base}/feed`, () =>
+    HttpResponse.json<Schemas['FeedResponse']>({
+      schedule: {
+        version: 'test',
+        agency_name: 'Metra',
+        timezone: 'America/Chicago',
+        valid_from: '2026-01-01',
+        valid_to: '2026-12-31',
+        source: 'bundled',
+        loaded_at: '2026-11-27T06:00:00-06:00',
+        last_refresh_error: null,
+      },
+      realtime: realtimeStatus,
+    })
+  ),
 ];

@@ -1,4 +1,4 @@
-import type { Route } from '@chicagorail/shared';
+import type { Route } from '@/types/transit';
 import { Chip } from './Chip';
 
 interface RouteFilterButtonsProps {

@@ -3,7 +3,7 @@
  */
 
 import { useState, useEffect, useCallback } from 'react';
-import type { Stop } from '@chicagorail/shared';
+import type { Stop } from '@/types/transit';
 import { APP_CONFIG } from '@/config';
 import { logger } from '@/shared/lib';
 

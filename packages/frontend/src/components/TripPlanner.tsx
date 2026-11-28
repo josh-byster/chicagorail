@@ -13,7 +13,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Chip } from '@/components/Chip';
 import { useStationPicker } from '@/hooks/useStationPicker';
 import { APP_CONFIG } from '@/config';
-import type { Route, Stop } from '@chicagorail/shared';
+import type { Route, Stop } from '@/types/transit';
 
 interface TripPlannerProps {
   fromStop: Stop | null;

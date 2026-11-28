@@ -14,7 +14,8 @@ import { server } from './mocks/server';
 
 // Start MSW server before all tests
 beforeAll(() => {
-  server.listen({ onUnhandledRequest: 'warn' });
+  // Tests must never reach the real API
+  server.listen({ onUnhandledRequest: 'error' });
 });
 
 // Reset handlers after each test

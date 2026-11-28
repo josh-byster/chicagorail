@@ -6,7 +6,7 @@ import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { queryKeys, getErrorMessage } from '@/shared/lib';
 import { QUERY_CONFIG, APP_CONFIG } from '@/config';
-import type { DirectTrip } from '@chicagorail/shared';
+import type { DirectTrip } from '@/types/transit';
 
 export interface UseDirectTripsResult {
   data: DirectTrip[];

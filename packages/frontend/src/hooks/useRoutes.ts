@@ -11,7 +11,7 @@ import { useMemo } from 'react';
 import { api } from '@/lib/api';
 import { queryKeys, getErrorMessage } from '@/shared/lib';
 import { QUERY_CONFIG } from '@/config';
-import type { Route, GetDeparturesResponse, GetArrivalsResponse } from '@chicagorail/shared';
+import type { Route, GetDeparturesResponse, GetArrivalsResponse } from '@/types/transit';
 
 export interface UseRoutesResult {
   data: Route[];

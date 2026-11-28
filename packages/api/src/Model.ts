@@ -52,8 +52,8 @@ export const Stop = Schema.Struct({
   name: Schema.String,
   also_known_as: Schema.Array(Schema.String).annotate({ description: "Other names riders use, e.g. Ogilvie" }),
   description: nullable(Schema.String),
-  lat: Schema.Number,
-  lon: Schema.Number,
+  lat: Schema.Finite,
+  lon: Schema.Finite,
   zone_id: nullable(Schema.String).annotate({ description: "Fare zone" }),
   url: nullable(Schema.String),
   wheelchair_boarding: Schema.Literals(["unknown", "accessible", "not_accessible"]),
@@ -62,7 +62,7 @@ export const Stop = Schema.Struct({
 
 export const StopListItem = Schema.Struct({
   ...Stop.fields,
-  distance_meters: nullable(Schema.Number).annotate({
+  distance_meters: nullable(Schema.Finite).annotate({
     description: "Distance from the `near` point, or null when `near` was not given"
   })
 }).annotate({ identifier: "StopListItem" })
@@ -146,9 +146,9 @@ export const TripCall = Schema.Struct({
 }).annotate({ identifier: "TripCall" })
 
 export const VehiclePosition = Schema.Struct({
-  lat: Schema.Number,
-  lon: Schema.Number,
-  bearing: nullable(Schema.Number),
+  lat: Schema.Finite,
+  lon: Schema.Finite,
+  bearing: nullable(Schema.Finite),
   current_stop_sequence: nullable(Schema.Int),
   current_status: nullable(Schema.Literals(["incoming_at", "stopped_at", "in_transit_to"])),
   measured_at: IsoDateTime

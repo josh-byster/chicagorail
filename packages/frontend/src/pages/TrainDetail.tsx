@@ -8,8 +8,8 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
-import { utils } from '@chicagorail/shared';
-import type { TripStop } from '@chicagorail/shared';
+import * as utils from '@/lib/time';
+import type { TripStop } from '@/types/transit';
 import { BackLink } from '@/components/BackLink';
 import { RouteBadge } from '@/components/RouteBadge';
 import { useTripDetails } from '@/hooks/useTripDetails';
@@ -31,9 +31,13 @@ export function TrainDetail() {
   const { tripId } = useParams<{ tripId: string }>();
   const [searchParams] = useSearchParams();
   const dateParam = searchParams.get('date') ?? undefined;
+  // Which day's run of this train; after midnight it is the previous calendar day
+  const serviceDate = searchParams.get('service_date') ?? undefined;
 
   // The board that linked here passes its query along, so "Home" goes back to it
-  const backSearch = searchParams.toString();
+  const backParams = new URLSearchParams(searchParams);
+  backParams.delete('service_date');
+  const backSearch = backParams.toString();
   const backTo = backSearch ? `/?${backSearch}` : '/';
 
   const [now, setNow] = useState(() => Date.now());
@@ -42,7 +46,7 @@ export function TrainDetail() {
     return () => clearInterval(id);
   }, []);
 
-  const { data: trip, isLoading, error } = useTripDetails(tripId ?? null, dateParam);
+  const { data: trip, isLoading, error } = useTripDetails(tripId ?? null, serviceDate);
 
   const scheduleDate = useMemo(() => {
     if (!dateParam) return new Date();
@@ -159,7 +163,13 @@ export function TrainDetail() {
         </p>
       </div>
 
-      {isRunning && nextStop && (
+      {trip.canceled && (
+        <div role="alert" className="rounded-[14px] border border-red-500/40 bg-red-500/10 px-[18px] py-3 text-sm font-medium text-red-500">
+          Metra has canceled this train.
+        </div>
+      )}
+
+      {!trip.canceled && isRunning && nextStop && (
         <div className="flex flex-col gap-3 rounded-[14px] border border-hairline bg-panel px-[18px] py-4">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="flex flex-col gap-0.5">

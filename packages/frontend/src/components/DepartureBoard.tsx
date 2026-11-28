@@ -30,6 +30,7 @@ export function DepartureBoard({
 
   const rows: BoardRow[] = departures.map((departure) => ({
     tripId: departure.trip_id,
+    serviceDate: departure.service_date,
     time: departure.departure_time,
     route: departure.route,
     place: departure.trip_headsign,

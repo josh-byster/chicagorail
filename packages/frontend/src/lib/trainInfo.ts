@@ -2,8 +2,8 @@
  * Values the design shows that GTFS exposes only indirectly.
  */
 
-import { utils } from '@chicagorail/shared';
-import type { RealtimePrediction } from '@chicagorail/shared';
+import * as utils from '@/lib/time';
+import type { RealtimePrediction } from '@/types/transit';
 
 /**
  * Metra encodes the train number in the trip id's second segment,
@@ -45,6 +45,8 @@ export function formatDuration(minutes: number): string {
  * more than a rider needs.
  */
 export function delayLabel(realtime: RealtimePrediction): string {
+  if (realtime.status === 'canceled') return 'Canceled';
+  if (realtime.status === 'skipped') return 'Not stopping';
   if (realtime.status === 'on_time') return 'On time';
   const minutes = Math.max(1, Math.round(Math.abs(realtime.delay_seconds) / 60));
   return `${minutes} min ${realtime.status === 'late' ? 'late' : 'early'}`;
@@ -52,8 +54,19 @@ export function delayLabel(realtime: RealtimePrediction): string {
 
 /** Tailwind text colour for a realtime status */
 export function delayColor(realtime: RealtimePrediction): string {
+  if (realtime.status === 'canceled' || realtime.status === 'skipped') return 'text-red-500';
   if (realtime.status === 'late') return 'text-amber-500';
   return 'text-emerald-500';
+}
+
+/**
+ * Link to a train's page. The service date says which day's run of the train
+ * this is; after midnight it is the previous calendar day.
+ */
+export function trainPath(tripId: string, serviceDate: string, contextSearch = ''): string {
+  const params = new URLSearchParams(contextSearch.startsWith('?') ? contextSearch.slice(1) : contextSearch);
+  params.set('service_date', serviceDate);
+  return `/train/${encodeURIComponent(tripId)}?${params}`;
 }
 
 /** The time a rider should actually plan around */

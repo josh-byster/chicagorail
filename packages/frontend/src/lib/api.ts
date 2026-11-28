@@ -1,219 +1,347 @@
 /**
- * Type-safe API client for Chicago Rail backend
+ * Client for the Chicago Rail v1 API.
  *
- * Features:
- * - Centralized error handling with custom error types
- * - Type-safe request/response handling
- * - Configurable defaults from config module
- * - Logging for debugging
+ * Requests and responses are typed by `api-schema.d.ts`, generated from the
+ * API's OpenAPI document (`pnpm openapi`); nothing here hand-writes a response
+ * type. Each method converts v1 responses into the view models in
+ * `@/types/transit` that the components render.
  */
 
+import createClient from 'openapi-fetch';
+import type { components, paths } from './api-schema';
 import type {
+  Arrival,
+  Departure,
+  Direction,
+  FindDirectTripsResponse,
+  GetArrivalsResponse,
+  GetDeparturesResponse,
   GetRoutesResponse,
   GetStopConnectionsResponse,
-  SearchStopsResponse,
-  GetDeparturesResponse,
-  GetArrivalsResponse,
-  FindDirectTripsResponse,
   GetSystemInfoResponse,
   GetTripDetailsResponse,
-  ApiError as ApiErrorResponse,
-} from '@chicagorail/shared';
+  RealtimePrediction,
+  Route,
+  SearchStopsResponse,
+  Stop,
+} from '@/types/transit';
 import { API_CONFIG } from '@/config';
 import { ApiError, NetworkError, logger } from '@/shared/lib';
+import { addDays, chicagoMidnight, chicagoToday } from './time';
+
+type Schemas = components['schemas'];
 
 interface RequestOptions {
   signal?: AbortSignal;
 }
 
+const client = createClient<paths>({
+  baseUrl: API_CONFIG.origin,
+  headers: { Accept: 'application/json' },
+  // Look fetch up per request (not once at import), so test mocks and polyfills apply
+  fetch: (request) => globalThis.fetch(request),
+});
+
+/** RFC 9457 problem body, as the API returns for every error */
+interface Problem {
+  type?: string;
+  title?: string;
+  status?: number;
+  detail?: string;
+}
+
+/**
+ * Unwraps an openapi-fetch result, turning problems into ApiError and
+ * transport failures into NetworkError.
+ */
+async function call<T>(
+  request: () => Promise<{ data?: T; error?: unknown; response: Response }>
+): Promise<T> {
+  let result: { data?: T; error?: unknown; response: Response };
+  try {
+    result = await request();
+  } catch (error) {
+    if (error instanceof Error && error.name === 'AbortError') throw error;
+    logger.error('Network request failed', error instanceof Error ? error : undefined);
+    throw new NetworkError('Unable to connect to server');
+  }
+  const { data, error, response } = result;
+  if (data !== undefined && response.ok) return data;
+  const problem = (error ?? {}) as Problem;
+  const code = problem.type?.split('/').pop() ?? 'unknown_error';
+  const message = problem.detail ?? problem.title ?? `Request failed with status ${response.status}`;
+  logger.error('API error response', undefined, { status: response.status, code, message });
+  throw new ApiError(message, code, response.status, problem);
+}
+
+// ---------------------------------------------------------------------------
+// v1 → view models
+// ---------------------------------------------------------------------------
+
+const toRoute = (r: Schemas['RouteRef']): Route => ({
+  route_id: r.route_id,
+  route_short_name: r.short_name ?? r.route_id,
+  route_long_name: r.long_name ?? r.short_name ?? r.route_id,
+  route_color: r.color ?? '6B7280',
+  route_text_color: r.text_color ?? 'FFFFFF',
+});
+
+const toStop = (s: Schemas['Stop'] | Schemas['StopListItem']): Stop => ({
+  stop_id: s.stop_id,
+  stop_name: s.name,
+  stop_desc: s.description ?? '',
+  also_known_as: [...s.also_known_as],
+});
+
+const refToStop = (s: Schemas['StopRef']): Stop => ({
+  stop_id: s.stop_id,
+  stop_name: s.name,
+  stop_desc: '',
+  also_known_as: [],
+});
+
+/** Undefined when Metra has no live information ("scheduled") */
+export function toPrediction(rt: Schemas['Realtime']): RealtimePrediction | undefined {
+  switch (rt.state) {
+    case 'scheduled':
+      return undefined;
+    case 'canceled':
+    case 'skipped':
+      return { status: rt.state, delay_seconds: 0 };
+    default:
+      return {
+        status: rt.state,
+        delay_seconds: rt.delay_seconds ?? 0,
+        ...(rt.predicted !== null ? { predicted_time: rt.predicted } : {}),
+      };
+  }
+}
+
+/** Metra's direction_id 1 runs toward downtown Chicago */
+const direction = (trip: Schemas['TripRef']): Direction => (trip.direction_id === 1 ? 'inbound' : 'outbound');
+
+const headsign = (trip: Schemas['TripRef']) => trip.headsign ?? trip.destination.name;
+
+const toDeparture = (e: Schemas['StopEvent']): Departure => ({
+  route: toRoute(e.route),
+  trip_id: e.trip.trip_id,
+  trip_headsign: headsign(e.trip),
+  service_date: e.service_date,
+  departure_time: e.scheduled,
+  arrival_time: e.scheduled,
+  direction: direction(e.trip),
+  realtime: toPrediction(e.realtime),
+});
+
+const toArrival = (e: Schemas['StopEvent']): Arrival => ({
+  ...toDeparture(e),
+  origin_name: e.trip.origin.name,
+});
+
+/**
+ * The window for a calendar date picked in the UI: from now for today, from
+ * midnight Chicago time for any other day.
+ */
+function windowFor(date: string | undefined): { after?: string } {
+  return date === undefined || date === chicagoToday() ? {} : { after: chicagoMidnight(date) };
+}
+
+const clampLimit = (limit: number, max: number) => Math.max(1, Math.min(max, Math.round(limit)));
+
+// ---------------------------------------------------------------------------
+// Client
+// ---------------------------------------------------------------------------
+
 class ApiClient {
-  private readonly baseUrl: string;
-
-  constructor() {
-    this.baseUrl = API_CONFIG.baseUrl;
-  }
-
-  /**
-   * Core fetch wrapper with error handling
-   */
-  private async fetch<T>(endpoint: string, options: RequestOptions = {}): Promise<T> {
-    const url = `${this.baseUrl}${endpoint}`;
-
-    try {
-      const response = await fetch(url, {
-        cache: 'no-store',
-        signal: options.signal,
-        headers: {
-          'Accept': 'application/json',
-        },
-      });
-
-      if (!response.ok) {
-        await this.handleErrorResponse(response);
-      }
-
-      return response.json() as Promise<T>;
-    } catch (error) {
-      // Re-throw our custom errors
-      if (error instanceof ApiError || error instanceof NetworkError) {
-        throw error;
-      }
-
-      // Handle abort
-      if (error instanceof Error && error.name === 'AbortError') {
-        throw error;
-      }
-
-      // Network or other fetch error
-      logger.error('Network request failed', error instanceof Error ? error : undefined, { url });
-      throw new NetworkError('Unable to connect to server');
-    }
-  }
-
-  /**
-   * Parse and throw appropriate error from response
-   */
-  private async handleErrorResponse(response: Response): Promise<never> {
-    let errorData: ApiErrorResponse | null = null;
-
-    try {
-      errorData = await response.json();
-    } catch {
-      // Response body is not JSON
-    }
-
-    const message = errorData?.error ?? `Request failed with status ${response.status}`;
-    const code = errorData?.code ?? 'UNKNOWN_ERROR';
-
-    logger.error('API error response', undefined, {
-      status: response.status,
-      code,
-      message,
-    });
-
-    throw new ApiError(message, code, response.status, errorData);
-  }
-
-  /**
-   * Get all Metra routes
-   */
+  /** All Metra routes */
   async getRoutes(options?: RequestOptions): Promise<GetRoutesResponse> {
-    return this.fetch<GetRoutesResponse>('/routes', options);
+    const data = await call(() => client.GET('/v1/routes', { signal: options?.signal }));
+    return { routes: data.routes.map(toRoute) };
   }
 
-  /**
-   * Search for stations by name
-   */
+  /** Stations matching a name (or alias), best first */
   async searchStops(query: string, options?: RequestOptions): Promise<SearchStopsResponse> {
-    const endpoint = `/stops/search?q=${encodeURIComponent(query)}`;
-    return this.fetch<SearchStopsResponse>(endpoint, options);
-  }
-
-  async getStopConnections(stopId: string, field: 'from' | 'to', date: string, options?: RequestOptions): Promise<GetStopConnectionsResponse> {
-    const params = new URLSearchParams({ field, date });
-    return this.fetch(`/stops/${encodeURIComponent(stopId)}/connections?${params}`, options);
+    const q = query.trim();
+    const data = await call(() =>
+      client.GET('/v1/stops', { params: { query: q === '' ? {} : { q } }, signal: options?.signal })
+    );
+    return { stops: data.stops.map(toStop) };
   }
 
   /**
-   * Get departures from a station
+   * Stations reachable by a direct train on `date`. `field` is the picker
+   * being filled: for 'to', the fixed station is the origin; for 'from', the
+   * destination.
    */
+  async getStopConnections(
+    stopId: string,
+    field: 'from' | 'to',
+    date: string,
+    options?: RequestOptions
+  ): Promise<GetStopConnectionsResponse> {
+    const [all, reachable] = await Promise.all([
+      call(() => client.GET('/v1/stops', { params: { query: {} }, signal: options?.signal })),
+      call(() =>
+        client.GET('/v1/stops/{stop_id}/reachable', {
+          params: {
+            path: { stop_id: stopId },
+            query: { role: field === 'to' ? 'origin' : 'destination', service_date: date },
+          },
+          signal: options?.signal,
+        })
+      ),
+    ]);
+    return {
+      stop: toStop(reachable.stop),
+      stops: all.stops.map(toStop).sort((a, b) => a.stop_name.localeCompare(b.stop_name)),
+      eligibleStopIds: reachable.stops.map((s) => s.stop_id),
+    };
+  }
+
+  /** Trains a rider can board at a station */
   async getDepartures(
     stopId: string,
-    params?: {
-      routeId?: string;
-      date?: string;
-      limit?: number;
-    },
+    params?: { routeId?: string; date?: string; limit?: number },
     options?: RequestOptions
   ): Promise<GetDeparturesResponse> {
-    const searchParams = new URLSearchParams();
-
-    if (params?.routeId) {
-      searchParams.set('routeId', params.routeId);
-    }
-    if (params?.date) {
-      searchParams.set('date', params.date);
-    }
-    searchParams.set('limit', String(params?.limit ?? API_CONFIG.defaults.departuresLimit));
-
-    const endpoint = `/stops/${encodeURIComponent(stopId)}/departures?${searchParams}`;
-    return this.fetch<GetDeparturesResponse>(endpoint, options);
+    const data = await call(() =>
+      client.GET('/v1/stops/{stop_id}/departures', {
+        params: {
+          path: { stop_id: stopId },
+          query: {
+            ...windowFor(params?.date),
+            ...(params?.routeId ? { route_id: params.routeId } : {}),
+            limit: String(clampLimit(params?.limit ?? API_CONFIG.defaults.departuresLimit, 100)),
+          },
+        },
+        signal: options?.signal,
+      })
+    );
+    return { stop: toStop(data.stop), departures: data.events.map(toDeparture), timestamp: data.generated_at };
   }
 
-  /**
-   * Get arrivals into a station
-   */
+  /** Trains a rider can get off at a station */
   async getArrivals(
     stopId: string,
-    params?: {
-      routeId?: string;
-      date?: string;
-      limit?: number;
-    },
+    params?: { routeId?: string; date?: string; limit?: number },
     options?: RequestOptions
   ): Promise<GetArrivalsResponse> {
-    const searchParams = new URLSearchParams();
-
-    if (params?.routeId) {
-      searchParams.set('routeId', params.routeId);
-    }
-    if (params?.date) {
-      searchParams.set('date', params.date);
-    }
-    searchParams.set('limit', String(params?.limit ?? API_CONFIG.defaults.departuresLimit));
-
-    const endpoint = `/stops/${encodeURIComponent(stopId)}/arrivals?${searchParams}`;
-    return this.fetch<GetArrivalsResponse>(endpoint, options);
+    const data = await call(() =>
+      client.GET('/v1/stops/{stop_id}/arrivals', {
+        params: {
+          path: { stop_id: stopId },
+          query: {
+            ...windowFor(params?.date),
+            ...(params?.routeId ? { route_id: params.routeId } : {}),
+            limit: String(clampLimit(params?.limit ?? API_CONFIG.defaults.departuresLimit, 100)),
+          },
+        },
+        signal: options?.signal,
+      })
+    );
+    return { stop: toStop(data.stop), arrivals: data.events.map(toArrival), timestamp: data.generated_at };
   }
 
-  /**
-   * Find direct trips between two stations
-   */
+  /** Direct trains (no transfers) between two stations */
   async findDirectTrips(
     originStopId: string,
     destinationStopId: string,
-    params?: {
-      date?: string;
-      limit?: number;
-    },
+    params?: { date?: string; limit?: number },
     options?: RequestOptions
   ): Promise<FindDirectTripsResponse> {
-    const searchParams = new URLSearchParams({
-      origin: originStopId,
-      destination: destinationStopId,
-      limit: String(params?.limit ?? API_CONFIG.defaults.tripsLimit),
-    });
-
-    if (params?.date) {
-      searchParams.set('date', params.date);
-    }
-
-    return this.fetch<FindDirectTripsResponse>(`/trips/direct?${searchParams}`, options);
+    const data = await call(() =>
+      client.GET('/v1/trips', {
+        params: {
+          query: {
+            origin: originStopId,
+            destination: destinationStopId,
+            ...windowFor(params?.date),
+            limit: String(clampLimit(params?.limit ?? API_CONFIG.defaults.tripsLimit, 50)),
+          },
+        },
+        signal: options?.signal,
+      })
+    );
+    return {
+      origin: toStop(data.origin),
+      destination: toStop(data.destination),
+      trips: data.trips.map((t) => ({
+        route: toRoute(t.route),
+        trip_id: t.trip.trip_id,
+        trip_headsign: headsign(t.trip),
+        service_date: t.service_date,
+        origin_departure: t.departure.scheduled,
+        destination_arrival: t.arrival.scheduled,
+        duration_minutes: Math.round(t.scheduled_duration_seconds / 60),
+        realtime: toPrediction(t.departure.realtime),
+        realtime_arrival: toPrediction(t.arrival.realtime),
+      })),
+    };
   }
 
-  /**
-   * Get system info (last GTFS update, etc.)
-   */
+  /** Which schedule is loaded, and whether live data is flowing */
   async getSystemInfo(options?: RequestOptions): Promise<GetSystemInfoResponse> {
-    return this.fetch<GetSystemInfoResponse>('/system', options);
+    const data = await call(() => client.GET('/v1/feed', { signal: options?.signal }));
+    return {
+      lastUpdated: data.schedule.loaded_at,
+      realtime: {
+        enabled: data.realtime.configured && data.realtime.available,
+        lastUpdated: data.realtime.fetched_at,
+      },
+    };
   }
 
   /**
-   * Get details for a specific trip
+   * One train on one service day. Without a service date, today's service is
+   * tried first, then yesterday's (a train still running after midnight).
    */
-  async getTripDetails(
-    tripId: string,
-    date?: string,
-    options?: RequestOptions
-  ): Promise<GetTripDetailsResponse> {
-    const params = new URLSearchParams();
-    if (date) {
-      params.set('date', date);
+  async getTripDetails(tripId: string, serviceDate?: string, options?: RequestOptions): Promise<GetTripDetailsResponse> {
+    const fetchDay = (service_date: string) =>
+      call(() =>
+        client.GET('/v1/trips/{trip_id}/{service_date}', {
+          params: { path: { trip_id: tripId, service_date } },
+          signal: options?.signal,
+        })
+      );
+    let data: Schemas['TripInstanceResponse'];
+    if (serviceDate !== undefined) {
+      data = await fetchDay(serviceDate);
+    } else {
+      const today = chicagoToday();
+      try {
+        data = await fetchDay(today);
+      } catch (error) {
+        if (!(error instanceof ApiError) || error.status !== 404) throw error;
+        data = await fetchDay(addDays(today, -1));
+      }
     }
-
-    const query = params.toString();
-    const endpoint = `/trips/${encodeURIComponent(tripId)}${query ? `?${query}` : ''}`;
-    return this.fetch<GetTripDetailsResponse>(endpoint, options);
+    const vehicle = data.vehicle;
+    return {
+      trip_id: data.trip.trip_id,
+      route: toRoute(data.route),
+      trip_headsign: headsign(data.trip),
+      service_date: data.service_date,
+      canceled: data.canceled,
+      direction: direction(data.trip),
+      stops: data.calls.map((c) => ({
+        stop: refToStop(c.stop),
+        arrival_time: c.arrival.scheduled,
+        departure_time: c.departure.scheduled,
+        stop_sequence: c.stop_sequence,
+        realtime: toPrediction(c.arrival.realtime),
+      })),
+      ...(vehicle !== null
+        ? {
+            vehicle: {
+              latitude: vehicle.lat,
+              longitude: vehicle.lon,
+              ...(vehicle.current_stop_sequence !== null ? { current_stop_sequence: vehicle.current_stop_sequence } : {}),
+              ...(vehicle.current_status !== null ? { current_status: vehicle.current_status } : {}),
+              timestamp: vehicle.measured_at,
+            },
+          }
+        : {}),
+    };
   }
 }
 

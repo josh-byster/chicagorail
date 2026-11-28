@@ -6,7 +6,7 @@ import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { queryKeys, getErrorMessage } from '@/shared/lib';
 import { QUERY_CONFIG } from '@/config';
-import type { GetTripDetailsResponse } from '@chicagorail/shared';
+import type { GetTripDetailsResponse } from '@/types/transit';
 
 export interface UseTripDetailsResult {
   data: GetTripDetailsResponse | null;
@@ -15,11 +15,11 @@ export interface UseTripDetailsResult {
   error: string | null;
 }
 
-export function useTripDetails(tripId: string | null, date?: string): UseTripDetailsResult {
+export function useTripDetails(tripId: string | null, serviceDate?: string): UseTripDetailsResult {
   const query = useQuery({
     // Query key uses empty string as fallback - query won't execute when disabled
-    queryKey: queryKeys.trips.details(tripId ?? '', date),
-    queryFn: () => api.getTripDetails(tripId!, date),
+    queryKey: queryKeys.trips.details(tripId ?? '', serviceDate),
+    queryFn: () => api.getTripDetails(tripId!, serviceDate),
     enabled: !!tripId,
     // A running train's position and delay change while you watch
     refetchInterval: QUERY_CONFIG.refetchInterval.departures,

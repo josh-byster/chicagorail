@@ -9,7 +9,7 @@ import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { queryKeys, getErrorMessage } from '@/shared/lib';
 import { QUERY_CONFIG } from '@/config';
-import type { Stop, Arrival } from '@chicagorail/shared';
+import type { Stop, Arrival } from '@/types/transit';
 
 export interface UseArrivalsOptions {
   routeId?: string;

@@ -6,7 +6,7 @@ import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { queryKeys, getErrorMessage } from '@/shared/lib';
 import { QUERY_CONFIG } from '@/config';
-import type { RealtimeStatusInfo } from '@chicagorail/shared';
+import type { RealtimeStatusInfo } from '@/types/transit';
 
 export interface UseSystemInfoResult {
   data: {

@@ -6,7 +6,7 @@
 
 import { Link } from 'react-router-dom';
 import { format } from 'date-fns';
-import { utils } from '@chicagorail/shared';
+import * as utils from '@/lib/time';
 import { useDirectTrips } from '@/hooks/useTrips';
 import { APP_CONFIG } from '@/config';
 import { formatClock, formatDuration, relativeDeparture } from '@/lib/trainInfo';

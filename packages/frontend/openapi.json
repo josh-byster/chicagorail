@@ -1,0 +1,2280 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Chicago Rail API",
+    "version": "1.0.0",
+    "description": "Metra schedules and live train predictions. Times are ISO 8601 with the America/Chicago offset; service dates are the agency's calendar days. Errors are RFC 9457 problems (application/problem+json)."
+  },
+  "paths": {
+    "/v1/routes": {
+      "get": {
+        "tags": [
+          "Schedule"
+        ],
+        "operationId": "schedule.listRoutes",
+        "parameters": [],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "RoutesResponse",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoutesResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BadRequestProblemEncoded"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalServerErrorProblemEncoded"
+                }
+              }
+            }
+          }
+        },
+        "summary": "All routes (lines)"
+      }
+    },
+    "/v1/routes/{route_id}": {
+      "get": {
+        "tags": [
+          "Schedule"
+        ],
+        "operationId": "schedule.getRoute",
+        "parameters": [
+          {
+            "name": "route_id",
+            "in": "path",
+            "schema": {
+              "$ref": "#/components/schemas/RouteId"
+            },
+            "required": true
+          }
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "RouteResponse",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RouteResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BadRequestProblemEncoded"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Route not found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RouteNotFoundEncoded"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalServerErrorProblemEncoded"
+                }
+              }
+            }
+          }
+        },
+        "summary": "A route and the stop patterns its trips follow"
+      }
+    },
+    "/v1/stops": {
+      "get": {
+        "tags": [
+          "Schedule"
+        ],
+        "operationId": "schedule.listStops",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Search by name or id; case, punctuation and accents are ignored"
+            },
+            "required": false
+          },
+          {
+            "name": "near",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "description": "A point as `lat,lon`, e.g. 41.8789,-87.6403"
+            },
+            "required": false
+          },
+          {
+            "name": "route_id",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/RouteId_1"
+            },
+            "required": false
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "pattern": "^[+-]?(?:\\d+(?:\\.\\d+)?|\\.\\d+)(?:[Ee][+-]?\\d+)?$"
+            },
+            "required": false
+          }
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "StopsResponse",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StopsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BadRequestProblemEncoded"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Route not found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RouteNotFoundEncoded"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalServerErrorProblemEncoded"
+                }
+              }
+            }
+          }
+        },
+        "description": "Without `q` or `near`, stops are in feed order. With `q`, best matches first. With `near`, nearest first.",
+        "summary": "List or search stops"
+      }
+    },
+    "/v1/stops/{stop_id}": {
+      "get": {
+        "tags": [
+          "Schedule"
+        ],
+        "operationId": "schedule.getStop",
+        "parameters": [
+          {
+            "name": "stop_id",
+            "in": "path",
+            "schema": {
+              "$ref": "#/components/schemas/StopId"
+            },
+            "required": true
+          }
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Stop",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Stop"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BadRequestProblemEncoded"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Stop not found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StopNotFoundEncoded"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalServerErrorProblemEncoded"
+                }
+              }
+            }
+          }
+        },
+        "summary": "A stop"
+      }
+    },
+    "/v1/stops/{stop_id}/reachable": {
+      "get": {
+        "tags": [
+          "Schedule"
+        ],
+        "operationId": "schedule.reachableStops",
+        "parameters": [
+          {
+            "name": "stop_id",
+            "in": "path",
+            "schema": {
+              "$ref": "#/components/schemas/StopId"
+            },
+            "required": true
+          },
+          {
+            "name": "role",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "origin",
+                "destination"
+              ],
+              "description": "origin: stops you can ride to from this stop; destination: stops you can ride from to this stop"
+            },
+            "required": true
+          },
+          {
+            "name": "service_date",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/ServiceDate"
+            },
+            "required": false
+          }
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "ReachableResponse",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReachableResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BadRequestProblemEncoded"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Stop not found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StopNotFoundEncoded"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalServerErrorProblemEncoded"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Stops served directly (one train, no transfer) on a service date"
+      }
+    },
+    "/v1/stops/{stop_id}/departures": {
+      "get": {
+        "tags": [
+          "Service"
+        ],
+        "operationId": "service.departures",
+        "parameters": [
+          {
+            "name": "stop_id",
+            "in": "path",
+            "schema": {
+              "$ref": "#/components/schemas/StopId"
+            },
+            "required": true
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "description": "ISO 8601 date-time with an explicit offset or Z, e.g. 2026-11-27T17:00:00-06:00",
+              "format": "date-time"
+            },
+            "required": false
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "description": "ISO 8601 date-time with an explicit offset or Z, e.g. 2026-11-27T17:00:00-06:00",
+              "format": "date-time"
+            },
+            "required": false
+          },
+          {
+            "name": "route_id",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/RouteId"
+            },
+            "required": false
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "pattern": "^[+-]?(?:\\d+(?:\\.\\d+)?|\\.\\d+)(?:[Ee][+-]?\\d+)?$"
+            },
+            "required": false
+          }
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "StopEventsResponse",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StopEventsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request | Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/InvalidRequestEncoded"
+                    },
+                    {
+                      "$ref": "#/components/schemas/BadRequestProblemEncoded"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Stop not found | Route not found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/StopNotFoundEncoded"
+                    },
+                    {
+                      "$ref": "#/components/schemas/RouteNotFoundEncoded"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalServerErrorProblemEncoded"
+                }
+              }
+            }
+          }
+        },
+        "description": "Ordered by scheduled departure. Excludes trains ending here and stops where pickup is not allowed. Includes trains of the previous service day that run past midnight.",
+        "summary": "Trains a rider can board at a stop"
+      }
+    },
+    "/v1/stops/{stop_id}/arrivals": {
+      "get": {
+        "tags": [
+          "Service"
+        ],
+        "operationId": "service.arrivals",
+        "parameters": [
+          {
+            "name": "stop_id",
+            "in": "path",
+            "schema": {
+              "$ref": "#/components/schemas/StopId"
+            },
+            "required": true
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "description": "ISO 8601 date-time with an explicit offset or Z, e.g. 2026-11-27T17:00:00-06:00",
+              "format": "date-time"
+            },
+            "required": false
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "description": "ISO 8601 date-time with an explicit offset or Z, e.g. 2026-11-27T17:00:00-06:00",
+              "format": "date-time"
+            },
+            "required": false
+          },
+          {
+            "name": "route_id",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/RouteId"
+            },
+            "required": false
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "pattern": "^[+-]?(?:\\d+(?:\\.\\d+)?|\\.\\d+)(?:[Ee][+-]?\\d+)?$"
+            },
+            "required": false
+          }
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "StopEventsResponse",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StopEventsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request | Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/InvalidRequestEncoded"
+                    },
+                    {
+                      "$ref": "#/components/schemas/BadRequestProblemEncoded"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Stop not found | Route not found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/StopNotFoundEncoded"
+                    },
+                    {
+                      "$ref": "#/components/schemas/RouteNotFoundEncoded"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalServerErrorProblemEncoded"
+                }
+              }
+            }
+          }
+        },
+        "description": "Ordered by scheduled arrival. Excludes trains starting here and stops where drop off is not allowed.",
+        "summary": "Trains a rider can get off at a stop"
+      }
+    },
+    "/v1/trips": {
+      "get": {
+        "tags": [
+          "Service"
+        ],
+        "operationId": "service.directTrips",
+        "parameters": [
+          {
+            "name": "origin",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/StopId"
+            },
+            "required": true
+          },
+          {
+            "name": "destination",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/StopId"
+            },
+            "required": true
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "description": "ISO 8601 date-time with an explicit offset or Z, e.g. 2026-11-27T17:00:00-06:00",
+              "format": "date-time"
+            },
+            "required": false
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "description": "ISO 8601 date-time with an explicit offset or Z, e.g. 2026-11-27T17:00:00-06:00",
+              "format": "date-time"
+            },
+            "required": false
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "pattern": "^[+-]?(?:\\d+(?:\\.\\d+)?|\\.\\d+)(?:[Ee][+-]?\\d+)?$"
+            },
+            "required": false
+          }
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "DirectTripsResponse",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DirectTripsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request | Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/InvalidRequestEncoded"
+                    },
+                    {
+                      "$ref": "#/components/schemas/BadRequestProblemEncoded"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Stop not found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StopNotFoundEncoded"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalServerErrorProblemEncoded"
+                }
+              }
+            }
+          }
+        },
+        "description": "One train, no transfers, departing the origin within the window, ordered by departure.",
+        "summary": "Direct trains between two stops"
+      }
+    },
+    "/v1/trips/{trip_id}/{service_date}": {
+      "get": {
+        "tags": [
+          "Service"
+        ],
+        "operationId": "service.getTrip",
+        "parameters": [
+          {
+            "name": "trip_id",
+            "in": "path",
+            "schema": {
+              "$ref": "#/components/schemas/TripId"
+            },
+            "required": true
+          },
+          {
+            "name": "service_date",
+            "in": "path",
+            "schema": {
+              "$ref": "#/components/schemas/ServiceDate_1"
+            },
+            "required": true
+          }
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "TripInstanceResponse",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TripInstanceResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BadRequestProblemEncoded"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Trip not found | Trip does not run on this service date",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/TripNotFoundEncoded"
+                    },
+                    {
+                      "$ref": "#/components/schemas/TripNotRunningEncoded"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalServerErrorProblemEncoded"
+                }
+              }
+            }
+          }
+        },
+        "summary": "One trip on one service date, with every stop and the train's position"
+      }
+    },
+    "/v1/feed": {
+      "get": {
+        "tags": [
+          "System"
+        ],
+        "operationId": "system.feed",
+        "parameters": [],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "FeedResponse",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeedResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BadRequestProblemEncoded"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalServerErrorProblemEncoded"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Which schedule is loaded and whether realtime data is flowing"
+      }
+    },
+    "/health": {
+      "get": {
+        "tags": [
+          "System"
+        ],
+        "operationId": "system.health",
+        "parameters": [],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "HealthResponse",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BadRequestProblemEncoded"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalServerErrorProblemEncoded"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Health check"
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "InternalServerErrorProblemEncoded": {
+        "type": "object",
+        "properties": {
+          "detail": {
+            "type": "string"
+          },
+          "instance": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "about:blank"
+            ]
+          },
+          "status": {
+            "type": "number",
+            "enum": [
+              500
+            ]
+          },
+          "title": {
+            "type": "string",
+            "enum": [
+              "Internal Server Error"
+            ]
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "additionalProperties": false
+      },
+      "BadRequestProblemEncoded": {
+        "type": "object",
+        "properties": {
+          "detail": {
+            "type": "string"
+          },
+          "instance": {
+            "type": "string"
+          },
+          "errors": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "array",
+                  "items": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "string",
+                        "enum": [
+                          "Infinity",
+                          "-Infinity",
+                          "NaN"
+                        ]
+                      }
+                    ]
+                  }
+                },
+                "message": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "path",
+                "message"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "about:blank"
+            ]
+          },
+          "status": {
+            "type": "number",
+            "enum": [
+              400
+            ]
+          },
+          "title": {
+            "type": "string",
+            "enum": [
+              "Bad Request"
+            ]
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "additionalProperties": false
+      },
+      "HealthResponse": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok"
+            ]
+          },
+          "schedule_version": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "schedule_version"
+        ],
+        "additionalProperties": false
+      },
+      "FeedResponse": {
+        "type": "object",
+        "properties": {
+          "schedule": {
+            "type": "object",
+            "properties": {
+              "version": {
+                "type": "string"
+              },
+              "agency_name": {
+                "type": "string"
+              },
+              "timezone": {
+                "type": "string"
+              },
+              "valid_from": {
+                "$ref": "#/components/schemas/ServiceDate_1"
+              },
+              "valid_to": {
+                "$ref": "#/components/schemas/ServiceDate_1"
+              },
+              "source": {
+                "type": "string",
+                "enum": [
+                  "download",
+                  "bundled"
+                ]
+              },
+              "loaded_at": {
+                "type": "string",
+                "description": "ISO 8601 date-time with UTC offset, e.g. 2026-11-27T17:42:00-06:00",
+                "format": "date-time"
+              },
+              "last_refresh_error": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "version",
+              "agency_name",
+              "timezone",
+              "valid_from",
+              "valid_to",
+              "source",
+              "loaded_at",
+              "last_refresh_error"
+            ],
+            "additionalProperties": false
+          },
+          "realtime": {
+            "$ref": "#/components/schemas/RealtimeStatus"
+          }
+        },
+        "required": [
+          "schedule",
+          "realtime"
+        ],
+        "additionalProperties": false
+      },
+      "RealtimeStatus": {
+        "type": "object",
+        "properties": {
+          "configured": {
+            "type": "boolean",
+            "description": "The server has realtime credentials"
+          },
+          "available": {
+            "type": "boolean",
+            "description": "A recent realtime snapshot was used for this response"
+          },
+          "fetched_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "ISO 8601 date-time with UTC offset, e.g. 2026-11-27T17:42:00-06:00",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "configured",
+          "available",
+          "fetched_at"
+        ],
+        "additionalProperties": false
+      },
+      "ServiceDate_1": {
+        "type": "string"
+      },
+      "TripNotRunningEncoded": {
+        "type": "object",
+        "properties": {
+          "detail": {
+            "type": "string"
+          },
+          "instance": {
+            "type": "string"
+          },
+          "trip_id": {
+            "type": "string"
+          },
+          "service_date": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "https://api.chicagorail.app/problems/trip-not-running"
+            ]
+          },
+          "status": {
+            "type": "number",
+            "enum": [
+              404
+            ]
+          },
+          "title": {
+            "type": "string",
+            "enum": [
+              "Trip does not run on this service date"
+            ]
+          }
+        },
+        "required": [
+          "trip_id",
+          "service_date",
+          "type"
+        ],
+        "additionalProperties": false
+      },
+      "TripNotFoundEncoded": {
+        "type": "object",
+        "properties": {
+          "detail": {
+            "type": "string"
+          },
+          "instance": {
+            "type": "string"
+          },
+          "trip_id": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "https://api.chicagorail.app/problems/trip-not-found"
+            ]
+          },
+          "status": {
+            "type": "number",
+            "enum": [
+              404
+            ]
+          },
+          "title": {
+            "type": "string",
+            "enum": [
+              "Trip not found"
+            ]
+          }
+        },
+        "required": [
+          "trip_id",
+          "type"
+        ],
+        "additionalProperties": false
+      },
+      "TripInstanceResponse": {
+        "type": "object",
+        "properties": {
+          "trip": {
+            "$ref": "#/components/schemas/TripRef"
+          },
+          "route": {
+            "$ref": "#/components/schemas/RouteRef"
+          },
+          "service_date": {
+            "$ref": "#/components/schemas/ServiceDate_1"
+          },
+          "canceled": {
+            "type": "boolean"
+          },
+          "calls": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TripCall"
+            }
+          },
+          "vehicle": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VehiclePosition"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "realtime": {
+            "$ref": "#/components/schemas/RealtimeStatus"
+          },
+          "generated_at": {
+            "type": "string",
+            "description": "ISO 8601 date-time with UTC offset, e.g. 2026-11-27T17:42:00-06:00",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "trip",
+          "route",
+          "service_date",
+          "canceled",
+          "calls",
+          "vehicle",
+          "realtime",
+          "generated_at"
+        ],
+        "additionalProperties": false
+      },
+      "VehiclePosition": {
+        "type": "object",
+        "properties": {
+          "lat": {
+            "type": "number"
+          },
+          "lon": {
+            "type": "number"
+          },
+          "bearing": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "current_stop_sequence": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "current_status": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "incoming_at",
+                  "stopped_at",
+                  "in_transit_to"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "measured_at": {
+            "type": "string",
+            "description": "ISO 8601 date-time with UTC offset, e.g. 2026-11-27T17:42:00-06:00",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "lat",
+          "lon",
+          "bearing",
+          "current_stop_sequence",
+          "current_status",
+          "measured_at"
+        ],
+        "additionalProperties": false
+      },
+      "TripCall": {
+        "type": "object",
+        "properties": {
+          "stop": {
+            "$ref": "#/components/schemas/StopRef"
+          },
+          "stop_sequence": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "arrival": {
+            "type": "object",
+            "properties": {
+              "scheduled": {
+                "type": "string",
+                "description": "ISO 8601 date-time with UTC offset, e.g. 2026-11-27T17:42:00-06:00",
+                "format": "date-time"
+              },
+              "realtime": {
+                "$ref": "#/components/schemas/Realtime"
+              }
+            },
+            "required": [
+              "scheduled",
+              "realtime"
+            ],
+            "additionalProperties": false
+          },
+          "departure": {
+            "type": "object",
+            "properties": {
+              "scheduled": {
+                "type": "string",
+                "description": "ISO 8601 date-time with UTC offset, e.g. 2026-11-27T17:42:00-06:00",
+                "format": "date-time"
+              },
+              "realtime": {
+                "$ref": "#/components/schemas/Realtime"
+              }
+            },
+            "required": [
+              "scheduled",
+              "realtime"
+            ],
+            "additionalProperties": false
+          },
+          "pickup": {
+            "$ref": "#/components/schemas/BoardingRule"
+          },
+          "drop_off": {
+            "$ref": "#/components/schemas/BoardingRule"
+          }
+        },
+        "required": [
+          "stop",
+          "stop_sequence",
+          "arrival",
+          "departure",
+          "pickup",
+          "drop_off"
+        ],
+        "additionalProperties": false
+      },
+      "BoardingRule": {
+        "type": "string",
+        "enum": [
+          "regular",
+          "none",
+          "phone_agency",
+          "coordinate_with_driver"
+        ],
+        "description": "GTFS pickup_type / drop_off_type: regular, none (not allowed), phone_agency, or coordinate_with_driver (a flag stop)"
+      },
+      "Realtime": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "scheduled",
+              "on_time",
+              "late",
+              "early",
+              "canceled",
+              "skipped"
+            ],
+            "description": "scheduled: no live information for this event; on_time: within a minute; late / early; canceled: the trip is canceled; skipped: the train won't stop here"
+          },
+          "delay_seconds": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Seconds behind schedule; negative is early"
+          },
+          "predicted": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "ISO 8601 date-time with UTC offset, e.g. 2026-11-27T17:42:00-06:00",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the event is now expected"
+          }
+        },
+        "required": [
+          "state",
+          "delay_seconds",
+          "predicted"
+        ],
+        "additionalProperties": false
+      },
+      "StopRef": {
+        "type": "object",
+        "properties": {
+          "stop_id": {
+            "$ref": "#/components/schemas/StopId"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "stop_id",
+          "name"
+        ],
+        "additionalProperties": false
+      },
+      "StopId": {
+        "type": "string",
+        "minLength": 1,
+        "pattern": "^\\S[\\s\\S]*\\S$|^\\S$|^$",
+        "description": "A stop (station) identifier from the GTFS feed, for example `NAPERVILLE`"
+      },
+      "RouteRef": {
+        "type": "object",
+        "properties": {
+          "route_id": {
+            "$ref": "#/components/schemas/RouteId"
+          },
+          "short_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "long_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "color": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Six hex digits without #, e.g. 2E8B57"
+          },
+          "text_color": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "route_id",
+          "short_name",
+          "long_name",
+          "color",
+          "text_color"
+        ],
+        "additionalProperties": false
+      },
+      "RouteId": {
+        "type": "string",
+        "minLength": 1,
+        "pattern": "^\\S[\\s\\S]*\\S$|^\\S$|^$",
+        "description": "A route (line) identifier from the GTFS feed, for example `BNSF`"
+      },
+      "TripRef": {
+        "type": "object",
+        "properties": {
+          "trip_id": {
+            "$ref": "#/components/schemas/TripId"
+          },
+          "route_id": {
+            "$ref": "#/components/schemas/RouteId"
+          },
+          "headsign": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "short_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Public train number, when the feed has one"
+          },
+          "direction_id": {
+            "anyOf": [
+              {
+                "type": "number",
+                "enum": [
+                  0,
+                  1
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "origin": {
+            "$ref": "#/components/schemas/StopRef"
+          },
+          "destination": {
+            "$ref": "#/components/schemas/StopRef"
+          }
+        },
+        "required": [
+          "trip_id",
+          "route_id",
+          "headsign",
+          "short_name",
+          "direction_id",
+          "origin",
+          "destination"
+        ],
+        "additionalProperties": false
+      },
+      "TripId": {
+        "type": "string",
+        "minLength": 1,
+        "pattern": "^\\S[\\s\\S]*\\S$|^\\S$|^$",
+        "description": "A trip identifier from the GTFS feed"
+      },
+      "InvalidRequestEncoded": {
+        "type": "object",
+        "properties": {
+          "detail": {
+            "type": "string"
+          },
+          "instance": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "https://api.chicagorail.app/problems/invalid-request"
+            ]
+          },
+          "status": {
+            "type": "number",
+            "enum": [
+              400
+            ]
+          },
+          "title": {
+            "type": "string",
+            "enum": [
+              "Invalid request"
+            ]
+          }
+        },
+        "required": [
+          "detail",
+          "type"
+        ],
+        "additionalProperties": false
+      },
+      "StopNotFoundEncoded": {
+        "type": "object",
+        "properties": {
+          "detail": {
+            "type": "string"
+          },
+          "instance": {
+            "type": "string"
+          },
+          "stop_id": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "https://api.chicagorail.app/problems/stop-not-found"
+            ]
+          },
+          "status": {
+            "type": "number",
+            "enum": [
+              404
+            ]
+          },
+          "title": {
+            "type": "string",
+            "enum": [
+              "Stop not found"
+            ]
+          }
+        },
+        "required": [
+          "stop_id",
+          "type"
+        ],
+        "additionalProperties": false
+      },
+      "DirectTripsResponse": {
+        "type": "object",
+        "properties": {
+          "origin": {
+            "$ref": "#/components/schemas/Stop"
+          },
+          "destination": {
+            "$ref": "#/components/schemas/Stop"
+          },
+          "trips": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DirectTrip"
+            }
+          },
+          "window": {
+            "type": "object",
+            "properties": {
+              "after": {
+                "type": "string",
+                "description": "ISO 8601 date-time with UTC offset, e.g. 2026-11-27T17:42:00-06:00",
+                "format": "date-time"
+              },
+              "before": {
+                "type": "string",
+                "description": "ISO 8601 date-time with UTC offset, e.g. 2026-11-27T17:42:00-06:00",
+                "format": "date-time"
+              }
+            },
+            "required": [
+              "after",
+              "before"
+            ],
+            "additionalProperties": false
+          },
+          "realtime": {
+            "$ref": "#/components/schemas/RealtimeStatus"
+          },
+          "generated_at": {
+            "type": "string",
+            "description": "ISO 8601 date-time with UTC offset, e.g. 2026-11-27T17:42:00-06:00",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "origin",
+          "destination",
+          "trips",
+          "window",
+          "realtime",
+          "generated_at"
+        ],
+        "additionalProperties": false
+      },
+      "DirectTrip": {
+        "type": "object",
+        "properties": {
+          "trip": {
+            "$ref": "#/components/schemas/TripRef"
+          },
+          "route": {
+            "$ref": "#/components/schemas/RouteRef"
+          },
+          "service_date": {
+            "$ref": "#/components/schemas/ServiceDate_1"
+          },
+          "departure": {
+            "$ref": "#/components/schemas/TimedCall"
+          },
+          "arrival": {
+            "$ref": "#/components/schemas/TimedCall"
+          },
+          "scheduled_duration_seconds": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "stops_between": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Intermediate stops between origin and destination"
+          }
+        },
+        "required": [
+          "trip",
+          "route",
+          "service_date",
+          "departure",
+          "arrival",
+          "scheduled_duration_seconds",
+          "stops_between"
+        ],
+        "additionalProperties": false
+      },
+      "TimedCall": {
+        "type": "object",
+        "properties": {
+          "stop_sequence": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "scheduled": {
+            "type": "string",
+            "description": "ISO 8601 date-time with UTC offset, e.g. 2026-11-27T17:42:00-06:00",
+            "format": "date-time"
+          },
+          "realtime": {
+            "$ref": "#/components/schemas/Realtime"
+          }
+        },
+        "required": [
+          "stop_sequence",
+          "scheduled",
+          "realtime"
+        ],
+        "additionalProperties": false
+      },
+      "Stop": {
+        "type": "object",
+        "properties": {
+          "stop_id": {
+            "$ref": "#/components/schemas/StopId"
+          },
+          "name": {
+            "type": "string"
+          },
+          "also_known_as": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Other names riders use, e.g. Ogilvie"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "lat": {
+            "type": "number"
+          },
+          "lon": {
+            "type": "number"
+          },
+          "zone_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Fare zone"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "wheelchair_boarding": {
+            "type": "string",
+            "enum": [
+              "unknown",
+              "accessible",
+              "not_accessible"
+            ]
+          },
+          "route_ids": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RouteId"
+            },
+            "description": "Routes with at least one trip calling here"
+          }
+        },
+        "required": [
+          "stop_id",
+          "name",
+          "also_known_as",
+          "description",
+          "lat",
+          "lon",
+          "zone_id",
+          "url",
+          "wheelchair_boarding",
+          "route_ids"
+        ],
+        "additionalProperties": false
+      },
+      "RouteNotFoundEncoded": {
+        "type": "object",
+        "properties": {
+          "detail": {
+            "type": "string"
+          },
+          "instance": {
+            "type": "string"
+          },
+          "route_id": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "https://api.chicagorail.app/problems/route-not-found"
+            ]
+          },
+          "status": {
+            "type": "number",
+            "enum": [
+              404
+            ]
+          },
+          "title": {
+            "type": "string",
+            "enum": [
+              "Route not found"
+            ]
+          }
+        },
+        "required": [
+          "route_id",
+          "type"
+        ],
+        "additionalProperties": false
+      },
+      "StopEventsResponse": {
+        "type": "object",
+        "properties": {
+          "stop": {
+            "$ref": "#/components/schemas/Stop"
+          },
+          "events": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StopEvent"
+            }
+          },
+          "window": {
+            "type": "object",
+            "properties": {
+              "after": {
+                "type": "string",
+                "description": "ISO 8601 date-time with UTC offset, e.g. 2026-11-27T17:42:00-06:00",
+                "format": "date-time"
+              },
+              "before": {
+                "type": "string",
+                "description": "ISO 8601 date-time with UTC offset, e.g. 2026-11-27T17:42:00-06:00",
+                "format": "date-time"
+              }
+            },
+            "required": [
+              "after",
+              "before"
+            ],
+            "additionalProperties": false
+          },
+          "realtime": {
+            "$ref": "#/components/schemas/RealtimeStatus"
+          },
+          "generated_at": {
+            "type": "string",
+            "description": "ISO 8601 date-time with UTC offset, e.g. 2026-11-27T17:42:00-06:00",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "stop",
+          "events",
+          "window",
+          "realtime",
+          "generated_at"
+        ],
+        "additionalProperties": false
+      },
+      "StopEvent": {
+        "type": "object",
+        "properties": {
+          "trip": {
+            "$ref": "#/components/schemas/TripRef"
+          },
+          "route": {
+            "$ref": "#/components/schemas/RouteRef"
+          },
+          "service_date": {
+            "$ref": "#/components/schemas/ServiceDate_1"
+          },
+          "stop_sequence": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "scheduled": {
+            "type": "string",
+            "description": "ISO 8601 date-time with UTC offset, e.g. 2026-11-27T17:42:00-06:00",
+            "format": "date-time"
+          },
+          "realtime": {
+            "$ref": "#/components/schemas/Realtime"
+          },
+          "pickup": {
+            "$ref": "#/components/schemas/BoardingRule"
+          },
+          "drop_off": {
+            "$ref": "#/components/schemas/BoardingRule"
+          }
+        },
+        "required": [
+          "trip",
+          "route",
+          "service_date",
+          "stop_sequence",
+          "scheduled",
+          "realtime",
+          "pickup",
+          "drop_off"
+        ],
+        "additionalProperties": false
+      },
+      "ReachableResponse": {
+        "type": "object",
+        "properties": {
+          "stop": {
+            "$ref": "#/components/schemas/Stop"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "origin",
+              "destination"
+            ]
+          },
+          "service_date": {
+            "$ref": "#/components/schemas/ServiceDate_1"
+          },
+          "stops": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StopRef"
+            }
+          }
+        },
+        "required": [
+          "stop",
+          "role",
+          "service_date",
+          "stops"
+        ],
+        "additionalProperties": false
+      },
+      "ServiceDate": {
+        "type": "string"
+      },
+      "StopsResponse": {
+        "type": "object",
+        "properties": {
+          "stops": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StopListItem"
+            }
+          }
+        },
+        "required": [
+          "stops"
+        ],
+        "additionalProperties": false
+      },
+      "StopListItem": {
+        "type": "object",
+        "properties": {
+          "stop_id": {
+            "$ref": "#/components/schemas/StopId"
+          },
+          "name": {
+            "type": "string"
+          },
+          "also_known_as": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Other names riders use, e.g. Ogilvie"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "lat": {
+            "type": "number"
+          },
+          "lon": {
+            "type": "number"
+          },
+          "zone_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Fare zone"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "wheelchair_boarding": {
+            "type": "string",
+            "enum": [
+              "unknown",
+              "accessible",
+              "not_accessible"
+            ]
+          },
+          "route_ids": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RouteId"
+            },
+            "description": "Routes with at least one trip calling here"
+          },
+          "distance_meters": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Distance from the `near` point, or null when `near` was not given"
+          }
+        },
+        "required": [
+          "stop_id",
+          "name",
+          "also_known_as",
+          "description",
+          "lat",
+          "lon",
+          "zone_id",
+          "url",
+          "wheelchair_boarding",
+          "route_ids",
+          "distance_meters"
+        ],
+        "additionalProperties": false
+      },
+      "RouteId_1": {
+        "type": "string",
+        "minLength": 1,
+        "pattern": "^\\S[\\s\\S]*\\S$|^\\S$|^$",
+        "description": "Only stops served by this route"
+      },
+      "RouteResponse": {
+        "type": "object",
+        "properties": {
+          "route": {
+            "$ref": "#/components/schemas/Route"
+          },
+          "patterns": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Pattern"
+            },
+            "description": "Distinct stop sequences the route's trips follow, most common first within each direction"
+          }
+        },
+        "required": [
+          "route",
+          "patterns"
+        ],
+        "additionalProperties": false
+      },
+      "Pattern": {
+        "type": "object",
+        "properties": {
+          "direction_id": {
+            "anyOf": [
+              {
+                "type": "number",
+                "enum": [
+                  0,
+                  1
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "headsign": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "trip_count": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "stops": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StopRef"
+            }
+          }
+        },
+        "required": [
+          "direction_id",
+          "headsign",
+          "trip_count",
+          "stops"
+        ],
+        "additionalProperties": false
+      },
+      "Route": {
+        "type": "object",
+        "properties": {
+          "route_id": {
+            "$ref": "#/components/schemas/RouteId"
+          },
+          "short_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "long_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "color": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Six hex digits without #, e.g. 2E8B57"
+          },
+          "text_color": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "type": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "GTFS route_type; 2 is rail"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "route_id",
+          "short_name",
+          "long_name",
+          "color",
+          "text_color",
+          "description",
+          "type",
+          "url"
+        ],
+        "additionalProperties": false
+      },
+      "RoutesResponse": {
+        "type": "object",
+        "properties": {
+          "routes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Route"
+            }
+          }
+        },
+        "required": [
+          "routes"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "securitySchemes": {}
+  },
+  "security": [],
+  "tags": [
+    {
+      "name": "Schedule",
+      "description": "Routes and stops from the published schedule"
+    },
+    {
+      "name": "Service",
+      "description": "Scheduled service merged with live predictions"
+    },
+    {
+      "name": "System"
+    }
+  ]
+}

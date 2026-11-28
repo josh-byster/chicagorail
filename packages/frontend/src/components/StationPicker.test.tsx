@@ -7,9 +7,9 @@ import { api } from '@/lib/api';
 import { StationPickerProvider } from './StationPicker';
 import { TripPlanner } from './TripPlanner';
 import { useTripParams } from '@/hooks/useTripParams';
-import type { Stop } from '@chicagorail/shared';
+import type { Stop } from '@/types/transit';
 
-const northbrook: Stop = { stop_id: 'NB', stop_name: 'Northbrook', stop_lat: 0, stop_lon: 0, stop_desc: '', wheelchair_boarding: 1 };
+const northbrook: Stop = { stop_id: 'NB', stop_name: 'Northbrook', stop_desc: '', also_known_as: [] };
 const union: Stop = { ...northbrook, stop_id: 'CUS', stop_name: 'Chicago Union Station' };
 const aurora: Stop = { ...northbrook, stop_id: 'AURORA', stop_name: 'Aurora' };
 function Planner() {

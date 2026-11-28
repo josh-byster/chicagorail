@@ -12,7 +12,7 @@ import { useDeferredValue } from 'react';
 import { api } from '@/lib/api';
 import { queryKeys, getErrorMessage } from '@/shared/lib';
 import { QUERY_CONFIG, APP_CONFIG } from '@/config';
-import type { Stop } from '@chicagorail/shared';
+import type { Stop } from '@/types/transit';
 
 export interface UseStationSearchResult {
   data: Stop[];

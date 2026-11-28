@@ -7,7 +7,7 @@ import { useSearchParams } from 'react-router-dom';
 import { format, parse, isValid, addDays, isSameDay } from 'date-fns';
 import { APP_CONFIG } from '@/config';
 import { useRecentStops } from '@/hooks/useRecent';
-import type { Stop } from '@chicagorail/shared';
+import type { Stop } from '@/types/transit';
 
 type ParamUpdates = {
   from?: string | null;

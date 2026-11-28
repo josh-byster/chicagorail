@@ -7,8 +7,8 @@
 
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import type { DirectTrip, Route, Stop } from '@chicagorail/shared';
-import { utils } from '@chicagorail/shared';
+import type { DirectTrip, Route, Stop } from '@/types/transit';
+import * as utils from '@/lib/time';
 import { RouteFilterButtons } from './RouteFilterButtons';
 import { RouteBadge } from './RouteBadge';
 import { useSavedTrips } from '@/hooks/useSavedTrips';
@@ -20,6 +20,7 @@ import {
   formatDuration,
   relativeDeparture,
   trainNumber,
+  trainPath,
 } from '@/lib/trainInfo';
 
 /** Backups are a fallback, not the answer — only a few earn a row up front */
@@ -113,7 +114,7 @@ export function TripsResults({
           fromStop={fromStop}
           toStop={toStop}
           isToday={isToday}
-          onTrack={() => navigate(`/train/${encodeURIComponent(next.trip_id)}`)}
+          onTrack={() => navigate(trainPath(next.trip_id, next.service_date))}
         />
       )}
 
@@ -133,7 +134,7 @@ export function TripsResults({
               <li key={`${trip.trip_id}-${trip.origin_departure}`}>
                 <button
                   type="button"
-                  onClick={() => navigate(`/train/${encodeURIComponent(trip.trip_id)}${contextSearch}`)}
+                  onClick={() => navigate(trainPath(trip.trip_id, trip.service_date, contextSearch))}
                   className="grid w-full grid-cols-[auto_auto_minmax(0,1fr)_auto] items-center gap-3.5 border-t border-foreground/[.06] py-2.5 text-left transition-opacity hover:opacity-70"
                 >
                   <span className="text-base font-semibold tabular-nums">

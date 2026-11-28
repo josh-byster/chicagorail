@@ -24,7 +24,7 @@ import {
 } from '@/hooks/useStationPicker';
 import { useRecentStops } from '@/hooks/useRecent';
 import { APP_CONFIG } from '@/config';
-import type { Stop } from '@chicagorail/shared';
+import type { Stop } from '@/types/transit';
 
 export function StationPickerProvider({ children }: { children: React.ReactNode }) {
   const [field, setField] = useState<StationField | null>(null);

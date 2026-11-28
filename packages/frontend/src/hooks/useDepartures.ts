@@ -11,7 +11,7 @@ import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { queryKeys, getErrorMessage } from '@/shared/lib';
 import { QUERY_CONFIG } from '@/config';
-import type { Stop, Departure } from '@chicagorail/shared';
+import type { Stop, Departure } from '@/types/transit';
 
 export interface UseDeparturesOptions {
   routeId?: string;

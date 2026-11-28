@@ -29,6 +29,7 @@ export function ArrivalBoard({
 
   const rows: BoardRow[] = arrivals.map((arrival) => ({
     tripId: arrival.trip_id,
+    serviceDate: arrival.service_date,
     time: arrival.arrival_time,
     route: arrival.route,
     place: arrival.origin_name,

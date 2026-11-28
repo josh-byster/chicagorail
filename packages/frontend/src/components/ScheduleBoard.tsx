@@ -7,8 +7,8 @@
 
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { utils } from '@chicagorail/shared';
-import type { RealtimePrediction, Route } from '@chicagorail/shared';
+import * as utils from '@/lib/time';
+import type { RealtimePrediction, Route } from '@/types/transit';
 import { RouteBadge } from './RouteBadge';
 import {
   delayColor,
@@ -16,11 +16,13 @@ import {
   effectiveTime,
   relativeDeparture,
   trainNumber,
+  trainPath,
 } from '@/lib/trainInfo';
 import { APP_CONFIG } from '@/config';
 
 export interface BoardRow {
   tripId: string;
+  serviceDate: string;
   /** Scheduled time at this station */
   time: string;
   route: Route;
@@ -105,7 +107,7 @@ export function ScheduleBoard({
             <button
               type="button"
               onClick={() =>
-                navigate(`/train/${encodeURIComponent(row.tripId)}${contextSearch}`)
+                navigate(trainPath(row.tripId, row.serviceDate, contextSearch))
               }
               className={`${gridClass} w-full border-t border-foreground/[.055] py-3 text-left transition-colors hover:bg-foreground/[.035]`}
             >
