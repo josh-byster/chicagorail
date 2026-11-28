@@ -56,11 +56,12 @@ describe('api', () => {
     expect(res.departures[0]?.realtime).toBeUndefined();
   });
 
-  it('asks for a future date from midnight Chicago time, and today from now', async () => {
-    const seen: Array<string | null> = [];
+  it('asks for one service day: a future date from midnight Chicago time, today from now', async () => {
+    const seen: Array<[string | null, string | null]> = [];
     server.use(
       http.get(`${base}/stops/:stopId/departures`, ({ request }) => {
-        seen.push(new URL(request.url).searchParams.get('after'));
+        const q = new URL(request.url).searchParams;
+        seen.push([q.get('after'), q.get('before')]);
         return HttpResponse.json<Schemas['StopEventsResponse']>({
           stop: wireStop('CUS', 'Chicago Union Station'),
           events: [],
@@ -72,7 +73,28 @@ describe('api', () => {
     );
     await api.getDepartures('CUS', { date: '2030-03-10' });
     await api.getDepartures('CUS');
-    expect(seen).toEqual(['2030-03-10T00:00:00-06:00', null]);
+    expect(seen[0]).toEqual(['2030-03-10T00:00:00-06:00', '2030-03-11T04:00:00-05:00']);
+    expect(seen[1]?.[0]).toBeNull();
+  });
+
+  it("leaves out the next day's trains", async () => {
+    server.use(
+      http.get(`${base}/stops/:stopId/departures`, () =>
+        HttpResponse.json<Schemas['StopEventsResponse']>({
+          stop: wireStop('CUS', 'Chicago Union Station'),
+          events: [
+            wireEvent('tonight', '2026-07-04T23:30:00-05:00'),
+            wireEvent('after-midnight', '2026-07-05T00:40:00-05:00'),
+            { ...wireEvent('tomorrow', '2026-07-05T05:10:00-05:00'), service_date: '2026-07-05' },
+          ].map((e, i) => (i === 1 ? { ...e, service_date: '2026-07-04' } : e)),
+          window: { after: '2026-07-04T00:00:00-05:00', before: '2026-07-05T04:00:00-05:00' },
+          realtime: { configured: true, available: false, fetched_at: null },
+          generated_at: '2026-07-04T00:00:00-05:00',
+        })
+      )
+    );
+    const res = await api.getDepartures('CUS', { date: '2026-07-04' });
+    expect(res.departures.map((d) => d.trip_id)).toEqual(['tonight', 'after-midnight']);
   });
 
   it("finds a train still running after midnight on yesterday's service day", async () => {

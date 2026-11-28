@@ -6,13 +6,15 @@
  */
 
 import { useState } from 'react';
-import { ArrowLeftRight, CalendarDays, Search, X } from 'lucide-react';
+import { ArrowUpDown, CalendarDays, CircleDot, MapPin, X } from 'lucide-react';
 import { format, isWeekend } from 'date-fns';
 import { Calendar } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { Chip } from '@/components/Chip';
+import { Card } from '@/components/ui/card';
+import { RouteDot } from '@/components/RouteBadge';
 import { useStationPicker } from '@/hooks/useStationPicker';
 import { APP_CONFIG } from '@/config';
+import { cn } from '@/lib/utils';
 import type { Route, Stop } from '@/types/transit';
 
 interface TripPlannerProps {
@@ -27,9 +29,6 @@ interface TripPlannerProps {
   onClearTo: () => void;
   onSwap: () => void;
 }
-
-const labelClass =
-  'text-[10.5px] font-semibold uppercase tracking-[.1em] text-muted-foreground';
 
 export function TripPlanner({
   fromStop,
@@ -47,97 +46,55 @@ export function TripPlanner({
   const canSwap = !!fromStop && !!toStop;
 
   return (
-    <div className="overflow-hidden rounded-[14px] border border-hairline-strong bg-surface">
-      <div className="flex items-center pr-4">
-      <button
-        type="button"
-        onClick={() => openPicker('from')}
-        className="grid min-h-[60px] min-w-0 flex-1 grid-cols-[52px_minmax(0,1fr)] items-center gap-3 px-4 py-3.5 text-left transition-colors hover:bg-foreground/[.035]"
-      >
-        <span className={labelClass}>From</span>
-        <span className="flex min-w-0 items-center gap-2.5">
-          <span
-            className={`truncate text-base font-semibold tracking-[-0.02em] ${
-              fromStop ? '' : 'font-medium text-muted-foreground'
-            }`}
-          >
-            {fromStop?.stop_name ?? 'Choose a station'}
-          </span>
-          {fromRoutes.length > 0 && (
-            <span className="flex flex-none gap-[3px]" aria-hidden="true">
-              {fromRoutes.map((route) => (
-                <span
-                  key={route.route_id}
-                  className="h-4 w-[7px] rounded-[3px]"
-                  style={{ backgroundColor: `#${route.route_color}` }}
-                />
-              ))}
-            </span>
-          )}
-        </span>
-      </button>
-      {fromStop && (
-        <button
-          type="button"
-          onClick={onClearFrom}
-          aria-label="Clear origin"
-          className="flex size-8 shrink-0 items-center justify-center rounded-md transition-colors hover:bg-foreground/[.07]"
-        >
-          <X className="size-[14px] text-ink-subtle" />
-        </button>
-      )}
-      </div>
-
-      <div className="relative mx-4 h-px bg-hairline">
+    <Card className="p-3 sm:p-4">
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
+        <div className="flex min-w-0 flex-col gap-2">
+          <StationField
+            label="From"
+            icon={<CircleDot className="size-4 text-muted-foreground" />}
+            stop={fromStop}
+            placeholder="Choose a station"
+            onOpen={() => openPicker('from')}
+            onClear={onClearFrom}
+            clearLabel="Clear origin"
+            trailing={
+              fromRoutes.length > 0 && (
+                <span className="flex shrink-0 gap-1" aria-hidden="true">
+                  {fromRoutes.map((route) => (
+                    <RouteDot key={route.route_id} route={route} />
+                  ))}
+                </span>
+              )
+            }
+          />
+          <StationField
+            label="To"
+            icon={<MapPin className="size-4 text-muted-foreground" />}
+            stop={toStop}
+            placeholder="Anywhere"
+            onOpen={() => openPicker('to')}
+            onClear={onClearTo}
+            clearLabel="Clear destination"
+          />
+        </div>
         <button
           type="button"
           onClick={onSwap}
           disabled={!canSwap}
           aria-label="Swap origin and destination"
-          className="absolute right-0 top-[-15px] flex size-[30px] items-center justify-center rounded-[9px] border border-hairline-strong bg-surface transition-colors hover:bg-surface-raised disabled:opacity-40 disabled:hover:bg-surface"
+          className="flex size-9 items-center justify-center rounded-md border bg-background text-muted-foreground shadow-xs transition-colors hover:bg-accent hover:text-accent-foreground disabled:pointer-events-none disabled:opacity-40 dark:bg-input/30"
         >
-          <ArrowLeftRight className="size-[14px] text-ink-subtle" />
+          <ArrowUpDown className="size-4" />
         </button>
       </div>
 
-      <div className="grid grid-cols-[52px_minmax(0,1fr)_auto] items-center gap-3 px-4 py-3.5">
-        <span className={labelClass}>To</span>
-        <button
-          type="button"
-          onClick={() => openPicker('to')}
-          className="-my-2 flex min-w-0 items-center gap-2.5 py-2 text-left"
-        >
-          <Search className="size-[15px] flex-none text-muted-foreground" />
-          <span
-            className={`truncate text-base ${
-              toStop ? 'font-semibold tracking-[-0.02em]' : 'font-medium text-muted-foreground'
-            }`}
-          >
-            {toStop?.stop_name ?? 'Anywhere'}
-          </span>
-        </button>
-        {toStop && (
-          <button
-            type="button"
-            onClick={onClearTo}
-            aria-label="Clear destination"
-            className="flex size-8 shrink-0 items-center justify-center rounded-md transition-colors hover:bg-foreground/[.07]"
-          >
-            <X className="size-[14px] text-ink-subtle" />
-          </button>
-        )}
-      </div>
-
-      <div className="mx-4 h-px bg-hairline" />
-
-      <div className="grid grid-cols-[52px_minmax(0,1fr)] items-center gap-3 px-4 py-3">
-        <span className={labelClass}>Date</span>
-        <div className="flex flex-wrap items-center gap-1.5">
-          <Chip selected={isToday} onClick={() => onDateChange(new Date())}>
+      <div className="mt-3 flex flex-wrap items-center gap-2 border-t pt-3">
+        <div role="group" aria-label="Date" className="inline-flex h-9 items-center rounded-lg bg-muted p-[3px]">
+          <Segment active={isToday} onClick={() => onDateChange(new Date())}>
             Today
-          </Chip>
-          <Chip
-            selected={isTomorrow}
+          </Segment>
+          <Segment
+            active={isTomorrow}
             onClick={() => {
               const tomorrow = new Date();
               tomorrow.setDate(tomorrow.getDate() + 1);
@@ -145,33 +102,96 @@ export function TripPlanner({
             }}
           >
             Tomorrow
-          </Chip>
-          <DateChip selectedDate={selectedDate} isPreset={isToday || isTomorrow} onDateChange={onDateChange} />
-          <span className="ml-auto self-center text-[11.5px] text-muted-foreground">
-            {isWeekend(selectedDate) ? 'Weekend' : 'Weekday'} schedule
-          </span>
+          </Segment>
+          <DateSegment selectedDate={selectedDate} isPreset={isToday || isTomorrow} onDateChange={onDateChange} />
         </div>
+        <span className="ml-auto text-xs text-muted-foreground">
+          {isWeekend(selectedDate) ? 'Weekend' : 'Weekday'} schedule
+        </span>
       </div>
+    </Card>
+  );
+}
+
+interface StationFieldProps {
+  label: string;
+  icon: React.ReactNode;
+  stop: Stop | null;
+  placeholder: string;
+  onOpen: () => void;
+  onClear: () => void;
+  clearLabel: string;
+  trailing?: React.ReactNode;
+}
+
+/** Looks like an input; opens the station search. */
+function StationField({ label, icon, stop, placeholder, onOpen, onClear, clearLabel, trailing }: StationFieldProps) {
+  return (
+    <div className="relative">
+      <button
+        type="button"
+        onClick={onOpen}
+        className={cn(
+          'flex h-12 w-full items-center gap-3 rounded-lg border bg-background pl-3 text-left shadow-xs transition-[color,box-shadow,background-color] outline-none hover:bg-accent/50 focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:bg-input/30',
+          stop ? 'pr-11' : 'pr-3'
+        )}
+      >
+        {icon}
+        <span className="flex min-w-0 flex-1 flex-col leading-tight">
+          <span className="text-[11px] font-medium text-muted-foreground">{label}</span>
+          <span className={cn('truncate text-sm font-medium', !stop && 'text-muted-foreground')}>
+            {stop?.stop_name ?? placeholder}
+          </span>
+        </span>
+        {trailing}
+      </button>
+      {stop && (
+        <button
+          type="button"
+          onClick={onClear}
+          aria-label={clearLabel}
+          className="absolute top-1/2 right-2 flex size-7 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
+        >
+          <X className="size-4" />
+        </button>
+      )}
     </div>
   );
 }
 
-interface DateChipProps {
+function Segment({ active, className, ...props }: React.ComponentProps<'button'> & { active: boolean }) {
+  return (
+    <button
+      type="button"
+      aria-pressed={active}
+      className={cn(
+        'inline-flex h-full items-center gap-1.5 rounded-md px-3 text-sm font-medium whitespace-nowrap transition-[color,box-shadow] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
+        active
+          ? 'bg-background text-foreground shadow-sm dark:bg-input/40'
+          : 'text-muted-foreground hover:text-foreground',
+        className
+      )}
+      {...props}
+    />
+  );
+}
+
+interface DateSegmentProps {
   selectedDate: Date;
   isPreset: boolean;
   onDateChange: (date: Date | undefined) => void;
 }
 
-function DateChip({ selectedDate, isPreset, onDateChange }: DateChipProps) {
+function DateSegment({ selectedDate, isPreset, onDateChange }: DateSegmentProps) {
   const [open, setOpen] = useState(false);
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <Chip selected={!isPreset}>
-          <CalendarDays className="size-3" />
-          {isPreset ? 'Pick a date' : format(selectedDate, APP_CONFIG.dateFormats.datePicker)}
-        </Chip>
+        <Segment active={!isPreset}>
+          <CalendarDays className="size-3.5" />
+          {isPreset ? 'Date' : format(selectedDate, APP_CONFIG.dateFormats.datePicker)}
+        </Segment>
       </PopoverTrigger>
       <PopoverContent className="w-auto overflow-hidden p-0" align="start">
         <Calendar

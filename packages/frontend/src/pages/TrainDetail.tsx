@@ -14,9 +14,10 @@ import { BackLink } from '@/components/BackLink';
 import { RouteBadge } from '@/components/RouteBadge';
 import { useTripDetails } from '@/hooks/useTripDetails';
 import { useSEO } from '@/hooks/useSEO';
+import { Card } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
+import { StatusBadge } from '@/components/Realtime';
 import {
-  delayColor,
-  delayLabel,
   effectiveTime,
   formatAgo,
   formatClock,
@@ -74,9 +75,11 @@ export function TrainDetail() {
     return (
       <Screen>
         <BackLink to={backTo} />
-        <p className="py-8 text-sm text-muted-foreground" role="status">
-          Loading train&hellip;
-        </p>
+        <div className="flex flex-col gap-3" role="status" aria-label="Loading train">
+          <div className="h-6 w-40 animate-pulse rounded bg-muted" />
+          <div className="h-8 w-72 animate-pulse rounded bg-muted" />
+          <div className="mt-3 h-80 animate-pulse rounded-xl border bg-muted/50" />
+        </div>
       </Screen>
     );
   }
@@ -85,9 +88,9 @@ export function TrainDetail() {
     return (
       <Screen>
         <BackLink to={backTo} />
-        <div className="rounded-[14px] border border-destructive/40 p-4 text-sm text-destructive" role="alert">
+        <Card className="border-destructive/40 p-4 text-sm text-destructive" role="alert">
           {error || 'That train is not in the current schedule.'}
-        </div>
+        </Card>
       </Screen>
     );
   }
@@ -135,94 +138,102 @@ export function TrainDetail() {
     <Screen>
       <BackLink to={backTo} />
 
-      <div className="flex flex-col gap-1.5">
-        <div className="flex items-center gap-2.5">
+      <div className="flex flex-col gap-3">
+        <div className="flex flex-wrap items-center gap-2">
           <RouteBadge route={trip.route} />
-          <span className="text-[13px] tabular-nums text-ink-subtle">
-            {number ? `Train #${number}` : trip.route.route_long_name}
+          <span className="text-sm text-muted-foreground tabular-nums">
+            {number ? `Train ${number}` : trip.route.route_long_name}
           </span>
-          {nextStop?.realtime ? (
-            <span className="ml-auto flex items-center gap-1.5">
-              <span className="size-[5px] animate-livepulse rounded-full bg-emerald-500" />
-              <span className={`text-xs ${delayColor(nextStop.realtime)}`}>
-                {delayLabel(nextStop.realtime)}
-              </span>
-            </span>
-          ) : (
-            <span className="ml-auto text-xs text-muted-foreground">
-              {isToday ? 'Today' : format(scheduleDate, APP_CONFIG.dateFormats.display)}
-            </span>
-          )}
+          <span className="ml-auto flex items-center gap-1.5">
+            {trip.canceled ? (
+              <Badge variant="destructive">Canceled</Badge>
+            ) : nextStop?.realtime ? (
+              <StatusBadge realtime={nextStop.realtime} />
+            ) : (
+              <Badge variant="outline">
+                {isToday ? 'Today' : format(scheduleDate, APP_CONFIG.dateFormats.display)}
+              </Badge>
+            )}
+          </span>
         </div>
-        <h1 className="text-2xl font-bold tracking-[-0.03em]">
-          {origin?.stop.stop_name} &rarr; {trip.trip_headsign}
-        </h1>
-        <p className="text-[13px] tabular-nums text-muted-foreground">
-          {stops.length} stops &middot; departs {utils.formatTime(origin.departure_time)} &middot;{' '}
-          {formatDuration(rideMinutes)}
-        </p>
+        <div className="flex flex-col gap-1">
+          <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
+            {origin?.stop.stop_name} &rarr; {trip.trip_headsign}
+          </h1>
+          <p className="text-sm text-muted-foreground tabular-nums">
+            Departs {utils.formatTime(origin.departure_time)} &middot; {stops.length} stops &middot;{' '}
+            {formatDuration(rideMinutes)}
+          </p>
+        </div>
       </div>
 
       {trip.canceled && (
-        <div role="alert" className="rounded-[14px] border border-red-500/40 bg-red-500/10 px-[18px] py-3 text-sm font-medium text-red-500">
+        <Card role="alert" className="border-destructive/40 bg-destructive/5 px-4 py-3 text-sm font-medium text-destructive sm:px-5">
           Metra has canceled this train.
-        </div>
+        </Card>
       )}
 
       {!trip.canceled && isRunning && nextStop && (
-        <div className="flex flex-col gap-3 rounded-[14px] border border-hairline bg-panel px-[18px] py-4">
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <div className="flex flex-col gap-0.5">
-              <span className="text-[10.5px] font-semibold uppercase tracking-[.1em] text-muted-foreground">
+        <Card className="flex flex-col gap-4 p-4 sm:p-5">
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div className="flex flex-col gap-1">
+              <span className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
+                {isLive && (
+                  <span className="relative flex size-2">
+                    <span className="absolute inline-flex size-full animate-ping rounded-full bg-success opacity-60 motion-reduce:hidden" />
+                    <span className="relative inline-flex size-2 rounded-full bg-success" />
+                  </span>
+                )}
                 {positionLabel}
               </span>
-              <span className="text-[17px] font-semibold">{nextStop.stop.stop_name}</span>
+              <span className="text-lg font-semibold tracking-tight">{nextStop.stop.stop_name}</span>
             </div>
             <div className="text-right">
-              <div className="text-2xl font-bold tracking-[-0.03em] tabular-nums">
-                {formatClock(effectiveTime(nextStop.arrival_time, nextStop.realtime))}
+              <div className="text-2xl font-semibold tracking-tight tabular-nums">
+                {utils.formatTime(effectiveTime(nextStop.arrival_time, nextStop.realtime))}
               </div>
-              <div className="text-[11.5px] text-muted-foreground">
+              <div className="text-xs text-muted-foreground tabular-nums">
                 {vehicle
-                  ? `position ${formatAgo(secondsAgo(new Date(vehicle.timestamp).getTime(), now))}`
+                  ? `Position ${formatAgo(secondsAgo(new Date(vehicle.timestamp).getTime(), now))}`
                   : `${stops.length - nextIndex} stops to go`}
               </div>
             </div>
           </div>
-          <div className="h-1 overflow-hidden rounded-full bg-foreground/10">
+          <div className="h-1.5 overflow-hidden rounded-full bg-muted">
             <div
-              className="h-full"
+              className="h-full rounded-full transition-[width] duration-500"
               style={{
                 width: `${Math.round(progress * 100)}%`,
                 backgroundColor: `#${trip.route.route_color}`,
               }}
             />
           </div>
-          <div className="flex justify-between text-[11.5px] tabular-nums text-muted-foreground">
-            <span>
-              {origin.stop.stop_name} &middot;{' '}
-              {formatClock(effectiveTime(origin.departure_time, origin.realtime))}
+          <div className="flex justify-between gap-4 text-xs text-muted-foreground tabular-nums">
+            <span className="truncate">
+              {origin.stop.stop_name} &middot; {formatClock(effectiveTime(origin.departure_time, origin.realtime))}
             </span>
-            <span>
-              {terminus.stop.stop_name} &middot;{' '}
-              {formatClock(effectiveTime(terminus.arrival_time, terminus.realtime))}
+            <span className="truncate text-right">
+              {terminus.stop.stop_name} &middot; {formatClock(effectiveTime(terminus.arrival_time, terminus.realtime))}
             </span>
           </div>
-        </div>
+        </Card>
       )}
 
-      <ol className="flex flex-col">
-        {stops.map((stop, index) => (
-          <StopRow
-            key={`${stop.stop.stop_id}-${stop.stop_sequence}`}
-            stop={stop}
-            routeColor={trip.route.route_color}
-            isLast={index === stops.length - 1}
-            isPast={isRunning && index < nextIndex}
-            isNext={isRunning && index === nextIndex}
-          />
-        ))}
-      </ol>
+      <Card className="px-4 py-2 sm:px-5">
+        <ol className="flex flex-col">
+          {stops.map((stop, index) => (
+            <StopRow
+              key={`${stop.stop.stop_id}-${stop.stop_sequence}`}
+              stop={stop}
+              routeColor={trip.route.route_color}
+              isFirst={index === 0}
+              isLast={index === stops.length - 1}
+              isPast={isRunning && index < nextIndex}
+              isNext={isRunning && index === nextIndex}
+            />
+          ))}
+        </ol>
+      </Card>
     </Screen>
   );
 }
@@ -230,53 +241,56 @@ export function TrainDetail() {
 interface StopRowProps {
   stop: TripStop;
   routeColor: string;
+  isFirst: boolean;
   isLast: boolean;
   isPast: boolean;
   isNext: boolean;
 }
 
-function StopRow({ stop, routeColor, isLast, isPast, isNext }: StopRowProps) {
+function StopRow({ stop, routeColor, isFirst, isLast, isPast, isNext }: StopRowProps) {
+  const changed = stop.realtime && stop.realtime.status !== 'on_time';
   return (
-    <li className="grid grid-cols-[56px_18px_minmax(0,1fr)] items-center gap-3 py-2.5">
-      <span
-        className={`flex flex-col text-[13.5px] font-semibold tabular-nums ${isPast ? 'text-muted-foreground' : ''}`}
-      >
-        {formatClock(effectiveTime(stop.arrival_time, stop.realtime))}
-        {stop.realtime && stop.realtime.status !== 'on_time' && (
-          <span className="text-[11px] font-normal text-muted-foreground line-through">
-            {formatClock(stop.arrival_time)}
+    <li className="grid grid-cols-[4.75rem_1rem_minmax(0,1fr)] gap-3">
+      <span className={`flex flex-col py-2.5 text-sm font-medium tabular-nums ${isPast ? 'text-muted-foreground' : ''}`}>
+        {utils.formatTime(effectiveTime(stop.arrival_time, stop.realtime))}
+        {changed && (
+          <span className="text-xs font-normal text-muted-foreground line-through">
+            {utils.formatTime(stop.arrival_time)}
           </span>
         )}
       </span>
-      <div className="flex h-full flex-col items-center self-stretch">
-        {isNext ? (
-          <span
-            className="size-[13px] rounded-full"
-            style={{ backgroundColor: `#${routeColor}`, boxShadow: `0 0 0 4px #${routeColor}2e` }}
-          />
-        ) : isPast ? (
-          <span className="size-[9px] rounded-full bg-muted-foreground/60" />
-        ) : (
-          <span className="size-[9px] rounded-full border-2 border-muted-foreground/60" />
-        )}
-        {!isLast && (
-          <span
-            className="mt-0.5 min-h-3.5 w-0.5 flex-1"
-            style={{ backgroundColor: isPast ? `#${routeColor}` : 'var(--hairline-strong)' }}
-          />
-        )}
-      </div>
-      <div className="flex min-w-0 flex-col gap-0.5">
+      <div className="relative flex justify-center">
         <span
-          className={`truncate text-[13.5px] ${isNext ? 'text-[15px] font-semibold' : isPast ? 'text-muted-foreground' : ''}`}
+          className={`absolute w-0.5 ${isFirst ? 'top-1/2' : 'top-0'} ${isLast ? 'bottom-1/2' : 'bottom-0'}`}
+          style={{ backgroundColor: isPast ? `#${routeColor}` : 'var(--border)' }}
+        />
+        <span className="relative mt-[15px] flex size-3 items-center justify-center">
+          {isNext ? (
+            <span
+              className="size-3 rounded-full"
+              style={{ backgroundColor: `#${routeColor}`, boxShadow: `0 0 0 4px #${routeColor}33` }}
+            />
+          ) : (
+            <span
+              className={`size-2.5 rounded-full border-2 bg-card ${isFirst || isLast ? 'size-3' : ''}`}
+              style={{ borderColor: isPast ? `#${routeColor}` : 'var(--hairline-strong)' }}
+            />
+          )}
+        </span>
+      </div>
+      <div className="flex min-w-0 flex-col justify-center gap-1 py-2.5">
+        <span
+          className={`truncate text-sm ${isNext || isFirst || isLast ? 'font-semibold' : ''} ${isPast ? 'text-muted-foreground' : ''}`}
         >
           {stop.stop.stop_name}
         </span>
-        {isNext && (
-          <span
-            className={`text-xs ${stop.realtime ? delayColor(stop.realtime) : 'text-muted-foreground'}`}
-          >
-            {stop.realtime ? delayLabel(stop.realtime) : 'Next, on schedule'}
+        {(isNext || stop.realtime?.status === 'skipped') && (
+          <span className="flex">
+            {stop.realtime ? (
+              <StatusBadge realtime={stop.realtime} />
+            ) : (
+              <span className="text-xs text-muted-foreground">Next stop, on schedule</span>
+            )}
           </span>
         )}
       </div>
@@ -286,7 +300,7 @@ function StopRow({ stop, routeColor, isLast, isPast, isNext }: StopRowProps) {
 
 function Screen({ children }: { children: React.ReactNode }) {
   return (
-    <div className="mx-auto flex w-full max-w-[720px] flex-col gap-[18px] px-5 pb-16 pt-7">
+    <div className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-4 pt-6 pb-16 sm:px-6 sm:pt-8">
       {children}
     </div>
   );

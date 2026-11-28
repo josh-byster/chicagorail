@@ -29,13 +29,12 @@ export function LiveStatus({ updatedAt }: LiveStatusProps) {
   const isLive = realtime.enabled && realtime.lastUpdated !== null;
 
   return (
-    <div className="flex items-center gap-2">
-      <span
-        className={`size-[5px] rounded-full ${
-          isLive ? 'animate-livepulse bg-emerald-500' : 'bg-muted-foreground'
-        }`}
-      />
-      <span className="text-[11.5px] tabular-nums text-muted-foreground">
+    <div className="flex items-center gap-2 text-xs text-muted-foreground tabular-nums">
+      <span className="relative flex size-2">
+        {isLive && <span className="absolute inline-flex size-full animate-ping rounded-full bg-success opacity-60 motion-reduce:hidden" />}
+        <span className={`relative inline-flex size-2 rounded-full ${isLive ? 'bg-success' : 'bg-muted-foreground/50'}`} />
+      </span>
+      <span>
         {isLive ? 'Live' : 'Scheduled'} &middot; updated {formatAgo(secondsAgo(updatedAt, now))}
       </span>
     </div>

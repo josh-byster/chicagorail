@@ -16,22 +16,20 @@ export function Saved() {
   useSEO({ title: 'Saved trips - Chicago Rail' });
 
   return (
-    <div className="mx-auto flex w-full max-w-[720px] flex-col gap-[18px] px-5 pb-16 pt-7">
+    <div className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-4 pt-6 pb-16 sm:px-6 sm:pt-8">
       <BackLink />
 
-      <div className="flex flex-col gap-[3px]">
-        <h1 className="text-2xl font-bold tracking-[-0.03em]">Saved</h1>
-        <p className="text-[13px] text-muted-foreground">Trips and stations you use most</p>
+      <div className="flex flex-col gap-1">
+        <h1 className="text-2xl font-semibold tracking-tight">Saved</h1>
+        <p className="text-sm text-muted-foreground">Trips and stations you use most.</p>
       </div>
 
-      <section className="flex flex-col gap-2">
-        <h2 className="text-[10.5px] font-semibold uppercase tracking-[.1em] text-muted-foreground">
-          Trips
-        </h2>
+      <section className="flex flex-col gap-3">
+        <h2 className="text-sm font-medium text-muted-foreground">Trips</h2>
         {savedTrips.length === 0 ? (
-          <p className="text-[13px] text-muted-foreground">
+          <div className="rounded-xl border border-dashed px-6 py-10 text-center text-sm text-muted-foreground">
             Save a trip from any set of results and it shows up here, with its next train.
-          </p>
+          </div>
         ) : (
           savedTrips.map((trip) => (
             <SavedTripCard
@@ -43,16 +41,14 @@ export function Saved() {
       </section>
 
       {recentStops.length > 0 && (
-        <section className="flex flex-col gap-2">
-          <h2 className="text-[10.5px] font-semibold uppercase tracking-[.1em] text-muted-foreground">
-            Stations
-          </h2>
+        <section className="flex flex-col gap-3">
+          <h2 className="text-sm font-medium text-muted-foreground">Stations</h2>
           <div className="flex flex-wrap gap-1.5">
             {recentStops.map((stop) => (
               <Link
                 key={stop.stop_id}
                 to={`/?from=${encodeURIComponent(stop.stop_id)}`}
-                className="inline-flex h-[30px] items-center rounded-full border border-border px-3.5 text-[13px] font-medium transition-colors hover:bg-foreground/5"
+                className="inline-flex h-8 items-center rounded-md border bg-background px-3 text-sm font-medium shadow-xs transition-colors hover:bg-accent dark:bg-input/30"
               >
                 {stop.stop_name}
               </Link>

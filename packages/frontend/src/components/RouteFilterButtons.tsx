@@ -1,5 +1,6 @@
 import type { Route } from '@/types/transit';
 import { Chip } from './Chip';
+import { RouteDot } from './RouteBadge';
 
 interface RouteFilterButtonsProps {
   routes: Route[];
@@ -33,11 +34,7 @@ export function RouteFilterButtons({
           selected={selectedRoute === route.route_id}
           onClick={() => onFilterChange(route.route_id)}
         >
-          <span
-            className="size-1.5 rounded-[2px]"
-            style={{ backgroundColor: `#${route.route_color}` }}
-            aria-hidden="true"
-          />
+          <RouteDot route={route} />
           {route.route_short_name}
         </Chip>
       ))}

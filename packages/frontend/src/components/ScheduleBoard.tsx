@@ -10,9 +10,10 @@ import { useNavigate } from 'react-router-dom';
 import * as utils from '@/lib/time';
 import type { RealtimePrediction, Route } from '@/types/transit';
 import { RouteBadge } from './RouteBadge';
+import { Card, CardFooter } from './ui/card';
+import { Button } from './ui/button';
+import { RealtimeNote, StatusBadge } from './Realtime';
 import {
-  delayColor,
-  delayLabel,
   effectiveTime,
   relativeDeparture,
   trainNumber,
@@ -48,7 +49,7 @@ interface ScheduleBoardProps {
 }
 
 const gridClass =
-  'grid grid-cols-[auto_auto_minmax(0,1fr)_auto] items-center gap-2.5 px-3 sm:grid-cols-[84px_62px_minmax(0,1fr)_52px] sm:gap-3.5 sm:px-[18px]';
+  'grid grid-cols-[4.5rem_4.25rem_minmax(0,1fr)_auto] items-center gap-3 px-4 sm:grid-cols-[5.5rem_5rem_minmax(0,1fr)_3.5rem] sm:gap-4 sm:px-5';
 
 export function ScheduleBoard({
   rows,
@@ -66,57 +67,60 @@ export function ScheduleBoard({
 
   if (isLoading && rows.length === 0) {
     return (
-      <div className="py-12 text-center" role="status" aria-label={`Loading ${placeHeading}`}>
-        <div className="mx-auto size-7 animate-spin rounded-full border-2 border-hairline-strong border-t-foreground" />
-      </div>
+      <Card className="overflow-hidden" role="status" aria-label={`Loading ${placeHeading}`}>
+        {Array.from({ length: 6 }, (_, i) => (
+          <div key={i} className={`${gridClass} border-t py-3.5 first:border-t-0`}>
+            <div className="h-4 w-14 animate-pulse rounded bg-muted" />
+            <div className="h-5 w-14 animate-pulse rounded bg-muted" />
+            <div className="h-4 w-32 animate-pulse rounded bg-muted" />
+            <div className="h-4 w-8 animate-pulse justify-self-end rounded bg-muted" />
+          </div>
+        ))}
+      </Card>
     );
   }
 
   if (isError) {
     return (
-      <div className="rounded-[14px] border border-destructive/40 p-4 text-sm text-destructive" role="alert">
+      <Card className="border-destructive/40 p-4 text-sm text-destructive" role="alert">
         {error || 'Failed to load. Please try again.'}
-      </div>
+      </Card>
     );
   }
 
   if (rows.length === 0) {
     return (
-      <div className="rounded-[14px] border border-hairline bg-panel py-12 text-center text-sm text-muted-foreground">
-        {emptyMessage}
-      </div>
+      <Card className="px-6 py-12 text-center text-sm text-muted-foreground">{emptyMessage}</Card>
     );
   }
 
   const shown = rows.slice(0, visible);
 
   return (
-    <div className="overflow-hidden rounded-[14px] border border-hairline bg-panel">
-      <div
-        className={`${gridClass} bg-foreground/[.02] py-[11px] text-[10px] font-semibold uppercase tracking-[.1em] text-muted-foreground sm:text-[10.5px]`}
-      >
+    <Card className="overflow-hidden">
+      <div className={`${gridClass} border-b bg-muted/40 py-2.5 text-xs font-medium text-muted-foreground`}>
         <div>{timeHeading}</div>
         <div>Line</div>
         <div>{placeHeading}</div>
         <div className="text-right">Train</div>
       </div>
 
-      <ul aria-label={placeHeading}>
+      <ul aria-label={placeHeading} className="divide-y">
         {shown.map((row) => (
           <li key={`${row.tripId}-${row.time}`}>
             <button
               type="button"
-              onClick={() =>
-                navigate(trainPath(row.tripId, row.serviceDate, contextSearch))
-              }
-              className={`${gridClass} w-full border-t border-foreground/[.055] py-3 text-left transition-colors hover:bg-foreground/[.035]`}
+              onClick={() => navigate(trainPath(row.tripId, row.serviceDate, contextSearch))}
+              className={`${gridClass} w-full py-3 text-left transition-colors hover:bg-muted/50`}
             >
-              <div className="flex flex-col gap-px">
-                <span className="whitespace-nowrap text-base font-semibold tracking-[-0.02em] tabular-nums">
+              <div className="flex flex-col">
+                <span
+                  className={`text-sm font-semibold whitespace-nowrap tabular-nums ${row.realtime?.status === 'canceled' ? 'text-muted-foreground line-through' : ''}`}
+                >
                   {utils.formatTime(effectiveTime(row.time, row.realtime))}
                 </span>
                 {isToday && (
-                  <span className="whitespace-nowrap text-[11px] tabular-nums text-muted-foreground">
+                  <span className="text-xs whitespace-nowrap text-muted-foreground tabular-nums">
                     {relativeDeparture(effectiveTime(row.time, row.realtime))}
                   </span>
                 )}
@@ -124,23 +128,18 @@ export function ScheduleBoard({
               <div>
                 <RouteBadge route={row.route} wide />
               </div>
-              <div className="flex min-w-0 flex-col gap-px">
+              <div className="flex min-w-0 flex-col gap-1">
                 <span className="truncate text-sm font-medium">{row.place}</span>
                 {row.realtime && (
-                  <span
-                    className={`truncate text-[11.5px] tabular-nums ${delayColor(row.realtime)}`}
-                  >
-                    {delayLabel(row.realtime)}
-                    {row.realtime.status !== 'on_time' && (
-                      <span className="text-muted-foreground">
-                        {' · '}
-                        {utils.formatTime(row.time)} scheduled
-                      </span>
-                    )}
+                  <span className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+                    <StatusBadge realtime={row.realtime} />
+                    <span className="truncate">
+                      <RealtimeNote realtime={row.realtime} scheduled={row.time} />
+                    </span>
                   </span>
                 )}
               </div>
-              <div className="text-right text-sm tabular-nums text-ink-subtle">
+              <div className="text-right font-mono text-xs text-muted-foreground tabular-nums">
                 {trainNumber(row.tripId) ?? '—'}
               </div>
             </button>
@@ -148,20 +147,20 @@ export function ScheduleBoard({
         ))}
       </ul>
 
-      <div className="flex items-center justify-between border-t border-hairline bg-foreground/[.02] px-3 py-3 sm:px-[18px]">
-        <span className="text-[12.5px] text-muted-foreground">
+      <CardFooter className="bg-muted/40">
+        <span className="text-xs text-muted-foreground tabular-nums">
           Showing {shown.length} of {rows.length}
         </span>
         {shown.length < rows.length && (
-          <button
-            type="button"
+          <Button
+            variant="ghost"
+            size="sm"
             onClick={() => setVisible((count) => count + APP_CONFIG.limits.departuresPageSize)}
-            className="h-[26px] px-2.5 text-[12.5px] font-medium transition-opacity hover:opacity-80"
           >
             Show more
-          </button>
+          </Button>
         )}
-      </div>
-    </div>
+      </CardFooter>
+    </Card>
   );
 }

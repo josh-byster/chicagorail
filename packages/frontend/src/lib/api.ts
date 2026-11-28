@@ -139,12 +139,21 @@ const toArrival = (e: Schemas['StopEvent']): Arrival => ({
 });
 
 /**
- * The window for a calendar date picked in the UI: from now for today, from
- * midnight Chicago time for any other day.
+ * The window for a service day picked in the UI: from now (today) or midnight
+ * Chicago time (other days) until 4 AM the next morning, which covers the
+ * day's after-midnight trains without reaching into the next day's service.
  */
-function windowFor(date: string | undefined): { after?: string } {
-  return date === undefined || date === chicagoToday() ? {} : { after: chicagoMidnight(date) };
+function windowFor(date: string | undefined): { after?: string; before: string } {
+  const day = date ?? chicagoToday();
+  const before = chicagoMidnight(addDays(day, 1)).replace('T00:00:00', 'T04:00:00');
+  return day === chicagoToday() ? { before } : { after: chicagoMidnight(day), before };
 }
+
+/** Keep the chosen day's service (and, today, last night's trains still to come) */
+const onServiceDay = (date: string | undefined) => {
+  const day = date ?? chicagoToday();
+  return (item: { service_date: string }) => item.service_date <= day;
+};
 
 const clampLimit = (limit: number, max: number) => Math.max(1, Math.min(max, Math.round(limit)));
 
@@ -217,7 +226,11 @@ class ApiClient {
         signal: options?.signal,
       })
     );
-    return { stop: toStop(data.stop), departures: data.events.map(toDeparture), timestamp: data.generated_at };
+    return {
+      stop: toStop(data.stop),
+      departures: data.events.filter(onServiceDay(params?.date)).map(toDeparture),
+      timestamp: data.generated_at,
+    };
   }
 
   /** Trains a rider can get off at a station */
@@ -239,7 +252,11 @@ class ApiClient {
         signal: options?.signal,
       })
     );
-    return { stop: toStop(data.stop), arrivals: data.events.map(toArrival), timestamp: data.generated_at };
+    return {
+      stop: toStop(data.stop),
+      arrivals: data.events.filter(onServiceDay(params?.date)).map(toArrival),
+      timestamp: data.generated_at,
+    };
   }
 
   /** Direct trains (no transfers) between two stations */
@@ -265,7 +282,7 @@ class ApiClient {
     return {
       origin: toStop(data.origin),
       destination: toStop(data.destination),
-      trips: data.trips.map((t) => ({
+      trips: data.trips.filter(onServiceDay(params?.date)).map((t) => ({
         route: toRoute(t.route),
         trip_id: t.trip.trip_id,
         trip_headsign: headsign(t.trip),

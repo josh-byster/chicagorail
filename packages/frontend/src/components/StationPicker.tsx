@@ -14,7 +14,7 @@ import { Command as CommandPrimitive } from 'cmdk';
 import { api } from '@/lib/api';
 import { useTripParams } from '@/hooks/useTripParams';
 import { cn } from '@/lib/utils';
-import { Search, X } from 'lucide-react';
+import { MapPin, Search, X } from 'lucide-react';
 import { Command, CommandEmpty, CommandGroup, CommandItem, CommandList } from '@/components/ui/command';
 import { useStationSearch } from '@/hooks/useStations';
 import {
@@ -62,11 +62,11 @@ export function StationPickerProvider({ children }: { children: React.ReactNode 
       {children}
       <Dialog.Root open={field !== null} onOpenChange={(next) => !next && close()}>
         <Dialog.Portal>
-          <Dialog.Overlay className="fixed inset-0 z-50 bg-black/55 backdrop-blur-[3px]" />
+          <Dialog.Overlay className="fixed inset-0 z-50 bg-black/40 backdrop-blur-[2px] data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=closed]:animate-out data-[state=closed]:fade-out-0" />
           <Dialog.Content
             aria-label={label}
             aria-describedby={undefined}
-            className="fixed inset-x-0 top-[12vh] z-50 mx-auto flex max-h-[76vh] w-[calc(100%-40px)] max-w-[480px] flex-col overflow-hidden rounded-[14px] border border-border bg-popover shadow-[0_30px_80px_-20px_rgba(0,0,0,.55)] dark:shadow-[0_30px_80px_-20px_rgba(0,0,0,.95)]"
+            className="fixed inset-x-0 top-[12vh] z-50 mx-auto flex max-h-[72vh] w-[calc(100%-2rem)] max-w-lg flex-col overflow-hidden rounded-xl border bg-popover text-popover-foreground shadow-lg data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95"
           >
             <Dialog.Title className="sr-only">{label}</Dialog.Title>
             <StationPickerBody
@@ -109,11 +109,11 @@ function StationPickerBody({ field, query, onQueryChange, onSelect, onClose }: S
   ) ?? [];
   const available = matching.filter(stop => eligibleIds.has(stop.stop_id));
   const unavailable = matching.filter(stop => !eligibleIds.has(stop.stop_id));
-  const groupClass = 'p-0 [&_[cmdk-group-heading]]:px-[18px] [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:text-muted-foreground';
+  const groupClass = 'px-2 [&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-muted-foreground';
 
   return (
-    <Command className="bg-transparent" shouldFilter={false}>
-      <div className="flex items-center gap-[11px] border-b border-hairline px-[18px] py-4">
+    <Command className="rounded-none bg-transparent focus-within:ring-0" shouldFilter={false}>
+      <div className="flex h-12 items-center gap-2 border-b px-3">
         <Search className="size-4 shrink-0 text-muted-foreground" />
         <CommandPrimitive.Input
           autoFocus
@@ -121,31 +121,31 @@ function StationPickerBody({ field, query, onQueryChange, onSelect, onClose }: S
           onValueChange={onQueryChange}
           placeholder="Search stations"
           aria-label="Search stations"
-          className="min-w-0 flex-1 bg-transparent text-[15px] font-medium outline-none placeholder:font-normal placeholder:text-muted-foreground"
+          className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
         />
         <button
           type="button"
           onClick={onClose}
           aria-label="Close search"
-          className="ml-auto flex size-8 shrink-0 items-center justify-center rounded-md transition-colors hover:bg-foreground/[.07]"
+          className="ml-auto flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
         >
-          <X className="size-[14px] text-ink-subtle" />
+          <X className="size-4" />
         </button>
       </div>
 
       {connections.data && (
-        <p className="border-b border-hairline px-[18px] py-3 text-xs text-muted-foreground">
+        <p className="border-b bg-muted/40 px-4 py-2.5 text-xs text-muted-foreground">
           Direct trains {field === 'to' ? 'from' : 'to'}{' '}
           <strong className="font-medium text-foreground">{connections.data.stop.stop_name}</strong>
           {' · '}{dateString}. Availability covers the whole day.
         </p>
       )}
-      <CommandList className="max-h-none flex-1 overflow-y-auto py-[10px]">
+      <CommandList className="max-h-none flex-1 overflow-y-auto py-2">
         {fixedId && connections.isPending && (
-          <p role="status" className="px-[18px] py-6 text-center text-sm text-muted-foreground">Checking direct connections…</p>
+          <p role="status" className="px-4 py-6 text-center text-sm text-muted-foreground">Checking direct connections…</p>
         )}
         {fixedId && connections.isError && (
-          <div role="status" className="flex flex-col gap-2 px-[18px] py-3 text-sm text-muted-foreground">
+          <div role="status" className="flex flex-col gap-2 px-4 py-3 text-sm text-muted-foreground">
             <p>Couldn’t check connections. You can still search all stations.</p>
             <button type="button" onClick={() => connections.refetch()} className="self-start underline underline-offset-4">Try again</button>
           </div>
@@ -158,7 +158,7 @@ function StationPickerBody({ field, query, onQueryChange, onSelect, onClose }: S
               </CommandGroup>
             )}
             {available.length === 0 && (
-              <p role="status" className="px-[18px] py-3 text-sm text-muted-foreground">
+              <p role="status" className="px-4 py-3 text-sm text-muted-foreground">
                 {query.trim() ? 'No matching direct connections.' : 'No direct trains on this date. Try another date.'}
               </p>
             )}
@@ -173,8 +173,8 @@ function StationPickerBody({ field, query, onQueryChange, onSelect, onClose }: S
           </>
         ) : (!fixedId || connections.isError) && (
           <>
-            {hasQuery && isLoading && <p role="status" className="px-[18px] py-6 text-sm text-muted-foreground">Searching stations…</p>}
-            {hasQuery && error && <p role="status" className="px-[18px] py-6 text-sm text-destructive">Search failed. Please try again.</p>}
+            {hasQuery && isLoading && <p role="status" className="px-4 py-6 text-sm text-muted-foreground">Searching stations…</p>}
+            {hasQuery && error && <p role="status" className="px-4 py-6 text-sm text-destructive">Search failed. Please try again.</p>}
             {hasQuery && !error && !isLoading && (
               <CommandGroup heading="Stations" className={groupClass}>
                 {stops.map(stop => <StationRow key={stop.stop_id} stop={stop} onSelect={onSelect} />)}
@@ -187,14 +187,16 @@ function StationPickerBody({ field, query, onQueryChange, onSelect, onClose }: S
               </CommandGroup>
             )}
             {!hasQuery && recentStops.length === 0 && (
-              <p className="px-[18px] py-6 text-center text-sm text-muted-foreground">Type at least {APP_CONFIG.search.minQueryLength} characters to search.</p>
+              <p className="px-4 py-6 text-center text-sm text-muted-foreground">Type at least {APP_CONFIG.search.minQueryLength} characters to search.</p>
             )}
           </>
         )}
       </CommandList>
 
-      <div className="flex flex-wrap gap-[14px] border-t border-hairline bg-foreground/[.02] px-[18px] py-[11px] text-[11.5px] text-muted-foreground">
-        <span>Arrow keys to move</span><span>Enter to select</span><span>Esc to close</span>
+      <div className="hidden items-center gap-4 border-t bg-muted/40 px-4 py-2 text-xs text-muted-foreground sm:flex">
+        <span className="flex items-center gap-1.5"><Kbd>↑</Kbd><Kbd>↓</Kbd> to move</span>
+        <span className="flex items-center gap-1.5"><Kbd>↵</Kbd> to select</span>
+        <span className="flex items-center gap-1.5"><Kbd>esc</Kbd> to close</span>
       </div>
     </Command>
   );
@@ -210,8 +212,9 @@ function StationRow({ stop, onSelect, unavailableReason }: {
       value={stop.stop_id}
       disabled={!!unavailableReason}
       onSelect={() => { if (!unavailableReason) onSelect(stop); }}
-      className="cursor-pointer rounded-none px-[18px] py-2.5 data-[selected=true]:bg-foreground/[.045] data-[selected=true]:text-foreground data-[disabled=true]:opacity-100"
+      className="cursor-pointer gap-3 rounded-md px-2 py-2 data-[selected=true]:bg-accent data-[selected=true]:text-accent-foreground data-[disabled=true]:opacity-100"
     >
+      <MapPin className="size-4 shrink-0 text-muted-foreground" />
       <div className="flex min-w-0 flex-col gap-0.5">
         <span className={cn('truncate text-sm font-medium', unavailableReason && 'text-muted-foreground line-through')}>{stop.stop_name}</span>
         {(unavailableReason || stop.stop_desc) && (
@@ -219,5 +222,13 @@ function StationRow({ stop, onSelect, unavailableReason }: {
         )}
       </div>
     </CommandItem>
+  );
+}
+
+function Kbd({ children }: { children: React.ReactNode }) {
+  return (
+    <kbd className="inline-flex h-5 min-w-5 items-center justify-center rounded border bg-background px-1 font-mono text-[10px] font-medium">
+      {children}
+    </kbd>
   );
 }

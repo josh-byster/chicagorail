@@ -16,9 +16,7 @@ export function trainNumber(tripId: string): string | null {
 
 /** "5:21" — the meridiem is dropped where surrounding context already carries it */
 export function formatClock(isoTime: string): string {
-  return new Date(isoTime)
-    .toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true })
-    .replace(/\s?[AP]M$/i, '');
+  return utils.formatTime(isoTime).replace(/\s?[AP]M$/i, '');
 }
 
 export function minutesUntil(isoTime: string, now: Date = new Date()): number {
@@ -54,9 +52,9 @@ export function delayLabel(realtime: RealtimePrediction): string {
 
 /** Tailwind text colour for a realtime status */
 export function delayColor(realtime: RealtimePrediction): string {
-  if (realtime.status === 'canceled' || realtime.status === 'skipped') return 'text-red-500';
-  if (realtime.status === 'late') return 'text-amber-500';
-  return 'text-emerald-500';
+  if (realtime.status === 'canceled' || realtime.status === 'skipped') return 'text-destructive';
+  if (realtime.status === 'late') return 'text-warning';
+  return 'text-success';
 }
 
 /**

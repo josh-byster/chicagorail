@@ -1,23 +1,36 @@
+import { cn } from '@/lib/utils';
 import type { Route } from '@/types/transit';
 
 interface RouteBadgeProps {
   route: Route;
   /** Board rows align badges to a common width */
   wide?: boolean;
+  className?: string;
 }
 
-export function RouteBadge({ route, wide = false }: RouteBadgeProps) {
+/** A line's short name with its colour as a dot: quiet enough to repeat on every row. */
+export function RouteBadge({ route, wide = false, className }: RouteBadgeProps) {
   return (
     <span
-      className={`inline-flex h-5 items-center justify-center rounded-md px-[7px] text-[11px] font-bold ${
-        wide ? 'min-w-11' : ''
-      }`}
-      style={{
-        backgroundColor: `#${route.route_color}`,
-        color: `#${route.route_text_color || 'FFFFFF'}`,
-      }}
+      className={cn(
+        'inline-flex h-6 items-center gap-1.5 rounded-md border bg-background px-2 text-xs font-medium whitespace-nowrap dark:bg-input/30',
+        wide && 'min-w-[4.25rem]',
+        className
+      )}
+      title={route.route_long_name}
     >
+      <RouteDot route={route} />
       {route.route_short_name}
     </span>
+  );
+}
+
+export function RouteDot({ route, className }: { route: Route; className?: string }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={cn('size-2 shrink-0 rounded-full', className)}
+      style={{ backgroundColor: `#${route.route_color}` }}
+    />
   );
 }

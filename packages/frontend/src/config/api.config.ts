@@ -11,7 +11,8 @@ export const API_CONFIG = {
 
   defaults: {
     departuresLimit: 100,
-    tripsLimit: 10,
+    // A whole service day between two stations
+    tripsLimit: 50,
   },
 
   timeout: 30_000, // 30 seconds

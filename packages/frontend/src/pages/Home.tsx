@@ -106,11 +106,11 @@ export function Home() {
   const boardStop = showArrivals ? toStop : fromStop;
 
   return (
-    <div className="mx-auto flex w-full max-w-[720px] flex-col gap-[22px] px-5 pb-16 pt-7">
-      <div className="flex flex-col gap-1.5">
-        <h1 className="text-[28px] font-bold tracking-[-0.03em]">Where are you going?</h1>
+    <div className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-4 pt-8 pb-16 sm:px-6 sm:pt-12">
+      <div className="flex flex-col gap-2">
+        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Where are you going?</h1>
         <p className="text-sm text-muted-foreground">
-          Fill in either end on its own for a whole board, or both for a trip.
+          Pick one station for its live board, or two for the next train between them.
         </p>
       </div>
 
@@ -131,17 +131,17 @@ export function Home() {
         // Keyed so the results animate again when the question changes
         <section
           key={`board-${fromId ?? ''}-${toId ?? ''}-${dateString}`}
-          className="animate-results flex flex-col gap-3.5"
+          className="animate-results flex flex-col gap-3"
           aria-label={showArrivals ? 'Arrivals' : 'Departures'}
         >
-          <div className="flex items-end justify-between gap-4">
-            <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+          <div className="flex items-end justify-between gap-4 pt-2">
+            <div className="flex min-w-0 flex-1 flex-col gap-1">
               {isToday && <LiveStatus updatedAt={board.dataUpdatedAt} />}
-              <h2 className="text-[22px] font-bold tracking-[-0.03em]">
+              <h2 className="truncate text-xl font-semibold tracking-tight">
                 {showArrivals ? 'Arriving into ' : 'Leaving '}
                 {boardStop?.stop_name ?? '…'}
               </h2>
-              <p className="text-[13px] text-muted-foreground">
+              <p className="text-sm text-muted-foreground">
                 {dateLabel}
                 {routesAtOrigin.length > 0 && showDepartures
                   ? ` · ${routesAtOrigin.length} ${routesAtOrigin.length === 1 ? 'line' : 'lines'}`
@@ -152,11 +152,9 @@ export function Home() {
               type="button"
               onClick={() => board.refetch()}
               aria-label="Refresh"
-              className="flex size-8 shrink-0 items-center justify-center rounded-[9px] border border-border transition-colors hover:bg-foreground/5"
+              className="flex size-8 shrink-0 items-center justify-center rounded-md border bg-background text-muted-foreground shadow-xs transition-colors hover:bg-accent hover:text-accent-foreground dark:bg-input/30"
             >
-              <RefreshCw
-                className={`size-[15px] text-ink-subtle ${board.isFetching ? 'animate-spin' : ''}`}
-              />
+              <RefreshCw className={`size-4 ${board.isFetching ? 'animate-spin' : ''}`} />
             </button>
           </div>
 
@@ -216,10 +214,8 @@ export function Home() {
           <SavedTripCard trip={savedTrips[0]} variant="hero" />
 
           {savedTrips.length > 1 && (
-            <section className="flex flex-col gap-2.5 pt-2.5">
-              <h2 className="text-[10.5px] font-semibold uppercase tracking-[.1em] text-muted-foreground">
-                Saved trips
-              </h2>
+            <section className="flex flex-col gap-2 pt-2">
+              <h2 className="text-sm font-medium text-muted-foreground">Saved trips</h2>
               {savedTrips.slice(1).map((trip) => (
                 <SavedTripCard
                   key={`${trip.origin.stop_id}-${trip.destination.stop_id}`}

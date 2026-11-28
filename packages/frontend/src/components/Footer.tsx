@@ -5,10 +5,11 @@
  */
 
 import { useSystemInfo } from '@/hooks/useSystemInfo';
+import { AGENCY_TIME_ZONE } from '@/lib/time';
 
 function formatLastUpdated(isoString: string): string {
-  const date = new Date(isoString);
-  return date.toLocaleString('en-US', {
+  return new Date(isoString).toLocaleString('en-US', {
+    timeZone: AGENCY_TIME_ZONE,
     month: 'short',
     day: 'numeric',
     hour: 'numeric',
@@ -27,8 +28,8 @@ export function Footer() {
 
   return (
     <footer className="mt-auto" role="contentinfo">
-      <div className="mx-auto w-full max-w-[720px] px-5 pb-10">
-        <div className="flex flex-col gap-[3px] border-t border-hairline pt-3.5 text-[11.5px] text-muted-foreground">
+      <div className="mx-auto w-full max-w-2xl px-4 pb-10 sm:px-6">
+        <div className="flex flex-col gap-1 border-t pt-5 text-xs leading-relaxed text-muted-foreground">
           <p>
             Metra GTFS schedule
             {error ? (
@@ -49,7 +50,7 @@ export function Footer() {
               href="https://metra.com"
               target="_blank"
               rel="noopener noreferrer"
-              className="underline underline-offset-2 hover:text-foreground"
+              className="font-medium underline underline-offset-4 hover:text-foreground"
             >
               Metra
             </a>
