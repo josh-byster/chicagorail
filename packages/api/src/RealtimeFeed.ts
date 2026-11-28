@@ -8,7 +8,7 @@
  * they fall back to the schedule and say so in `realtime.available`.
  */
 import { Realtime, Time } from "@chicagorail/transit"
-import { Clock, Config, Context, Duration, Effect, Layer, Option, Redacted, Ref, Schema, Semaphore } from "effect"
+import { Clock, Config, Context, Duration, Effect, Layer, Option, Redacted, Ref, Schedule, Schema, Semaphore } from "effect"
 import { HttpClient, HttpClientError, HttpClientRequest } from "effect/http"
 import * as GtfsRt from "./GtfsRt.ts"
 
@@ -87,18 +87,33 @@ export class RealtimeFeed extends Context.Service<RealtimeFeed, {
           return new Uint8Array(yield* response.arrayBuffer)
         },
         Effect.timeout(FETCH_TIMEOUT),
-        Effect.mapError((e) => e._tag === "RealtimeFetchError" ? e : new RealtimeFetchError({ message: e.message }))
+        Effect.mapError((e) => e._tag === "RealtimeFetchError" ? e : new RealtimeFetchError({ message: e.message })),
+        // Metra's endpoint fails intermittently with 500s; a quick retry usually succeeds
+        Effect.retry({
+          schedule: Schedule.exponential(Duration.millis(200)).pipe(Schedule.jittered),
+          times: 3,
+          while: (e) => e.status === undefined || e.status >= 500
+        })
       )
 
       const refresh = Effect.gen(function*() {
-        const [trips, positions] = yield* Effect.all([fetchFeed("/tripupdates"), fetchFeed("/positions")], {
-          concurrency: 2
-        })
+        // Trip updates are required; vehicle positions are extra, so their failure only drops vehicles
+        const [trips, positions] = yield* Effect.all([
+          fetchFeed("/tripupdates"),
+          fetchFeed("/positions").pipe(
+            Effect.map(Option.some),
+            Effect.catch((e) =>
+              Effect.as(Effect.logWarning("Vehicle positions unavailable", { error: e.message }), Option.none())
+            )
+          )
+        ], { concurrency: 2 })
         const fetchedAt = Time.instantFromMillis(yield* Clock.currentTimeMillis)
         const snapshot: Realtime.Snapshot = {
           fetchedAt,
           tripUpdates: yield* GtfsRt.decodeTripUpdates(trips),
-          vehicles: yield* GtfsRt.decodeVehiclePositions(positions, fetchedAt)
+          vehicles: Option.isSome(positions)
+            ? yield* GtfsRt.decodeVehiclePositions(positions.value, fetchedAt)
+            : new Map()
         }
         yield* Ref.set(state, { snapshot: Option.some(snapshot), retryAfter: 0 })
       }).pipe(
