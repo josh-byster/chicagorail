@@ -14,13 +14,7 @@ interface DepartureBoardProps {
   contextSearch?: string;
 }
 
-export function DepartureBoard({
-  stopId,
-  routeFilter,
-  date,
-  isToday = true,
-  contextSearch,
-}: DepartureBoardProps) {
+export function DepartureBoard({ stopId, routeFilter, date, isToday = true, contextSearch }: DepartureBoardProps) {
   const {
     data: { departures },
     isLoading,
@@ -35,6 +29,7 @@ export function DepartureBoard({
     route: departure.route,
     place: departure.trip_headsign,
     realtime: departure.realtime,
+    inbound: departure.direction === 'inbound',
   }));
 
   return (

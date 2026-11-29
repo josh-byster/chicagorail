@@ -28,6 +28,8 @@ interface TrainViewProps {
   dateParam?: string;
   /** Shows a close button; leave out when something around it already offers a way back */
   onClose?: () => void;
+  /** Tapping a stop opens that station's board */
+  onStationSelect?: (stopId: string) => void;
 }
 
 function CloseButton({ onClose }: { onClose: () => void }) {
@@ -43,7 +45,7 @@ function CloseButton({ onClose }: { onClose: () => void }) {
   );
 }
 
-export function TrainView({ tripId, serviceDate, dateParam, onClose }: TrainViewProps) {
+export function TrainView({ tripId, serviceDate, dateParam, onClose, onStationSelect }: TrainViewProps) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), 30_000);
@@ -186,6 +188,7 @@ export function TrainView({ tripId, serviceDate, dateParam, onClose }: TrainView
               isPast={isRunning && index < nextIndex}
               isNext={isRunning && index === nextIndex}
               ref={isRunning && index === nextIndex ? nextRow : undefined}
+              onSelect={onStationSelect}
             />
           ))}
         </ol>
@@ -202,12 +205,13 @@ interface StopRowProps {
   isLast: boolean;
   isPast: boolean;
   isNext: boolean;
+  onSelect?: (stopId: string) => void;
 }
 
-function StopRow({ ref, stop, routeColor, isFirst, isLast, isPast, isNext }: StopRowProps) {
+function StopRow({ ref, stop, routeColor, isFirst, isLast, isPast, isNext, onSelect }: StopRowProps) {
   const changed = stop.realtime && stop.realtime.status !== 'on_time';
-  return (
-    <li ref={ref} className="grid scroll-my-24 grid-cols-[4.75rem_1rem_minmax(0,1fr)] gap-3">
+  const row = (
+    <>
       <span
         className={`flex flex-col py-2.5 text-sm font-medium tabular-nums ${isPast ? 'text-muted-foreground' : ''}`}
       >
@@ -253,6 +257,23 @@ function StopRow({ ref, stop, routeColor, isFirst, isLast, isPast, isNext }: Sto
           </span>
         )}
       </div>
+    </>
+  );
+  const grid = 'grid w-full grid-cols-[4.75rem_1rem_minmax(0,1fr)] gap-3';
+  return (
+    <li ref={ref} className="scroll-my-24">
+      {onSelect ? (
+        <button
+          type="button"
+          onClick={() => onSelect(stop.stop.stop_id)}
+          title={`${stop.stop.stop_name} departures`}
+          className={`${grid} -mx-2 rounded-lg px-2 text-left transition-colors hover:bg-accent`}
+        >
+          {row}
+        </button>
+      ) : (
+        <div className={grid}>{row}</div>
+      )}
     </li>
   );
 }

@@ -244,12 +244,9 @@ export function TrainRow({ v, active, onSelect }: { v: Vehicle; active: boolean;
             <span className="text-muted-foreground"> to </span>
             <span className="font-medium">{v.trip.headsign ?? v.trip.destination.name}</span>
           </span>
-          {/* Arrival at its last stop, coloured by how it's running */}
+          {/* Arrival at its last stop (predicted when Metra has a prediction) */}
           <span
-            className={cn(
-              'shrink-0 font-heading text-sm font-semibold tabular-nums',
-              status && status.text !== 'On time' ? status.tone : 'text-muted-foreground'
-            )}
+            className="shrink-0 font-heading text-sm font-semibold text-muted-foreground tabular-nums"
             title={status ? `Arrives ${formatClock(arrives)} · ${status.text}` : `Arrives ${formatClock(arrives)}`}
           >
             {formatClock(arrives)}

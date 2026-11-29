@@ -13,6 +13,8 @@ interface LiveStatusProps {
  * Only says "Live" when Metra's realtime feed is actually feeding us; with
  * the schedule alone it says so rather than implying live tracking.
  */
+const STALE_AFTER_SECONDS = 120;
+
 export function LiveStatus({ updatedAt }: LiveStatusProps) {
   const [now, setNow] = useState(() => Date.now());
   const {
@@ -35,7 +37,9 @@ export function LiveStatus({ updatedAt }: LiveStatusProps) {
         <span className={`relative inline-flex size-2 rounded-full ${isLive ? 'bg-success' : 'bg-muted-foreground/50'}`} />
       </span>
       <span>
-        {isLive ? 'Live' : 'Scheduled'} &middot; updated {formatAgo(secondsAgo(updatedAt, now))}
+        {isLive ? 'Live' : 'Scheduled'}
+        {/* Only worth saying when it has gone stale */}
+        {secondsAgo(updatedAt, now) >= STALE_AFTER_SECONDS && <> &middot; updated {formatAgo(secondsAgo(updatedAt, now))}</>}
       </span>
     </div>
   );

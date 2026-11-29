@@ -34,9 +34,10 @@ import { ArrivalBoard } from '@/components/ArrivalBoard';
 import { LineFilter } from '@/components/LineFilter';
 import { DateChooser, TrainRow, TripFields } from '@/components/TripPlanner';
 import { StationSearch } from '@/components/StationPicker';
+import { DirectionSwitch } from '@/components/DirectionSwitch';
 import type { StationField } from '@/hooks/useStationPicker';
 import type { Stop } from '@/types/transit';
-import { byLineAndNumber, trainMatches } from '@/lib/vehicles';
+import { bySoonestArrival, defaultInbound, trainMatches } from '@/lib/vehicles';
 import { TrainView } from '@/components/TrainView';
 import { useVehicles } from '@/hooks/useVehicles';
 import { TripsResults } from '@/components/TripsResults';
@@ -68,6 +69,9 @@ const geo = geoData as unknown as {
   stations: Array<{ id: string; name: string; lines: string[] }>;
 };
 const lineColor = new Map(geo.lines.map((l) => [l.id, l.color]));
+
+/** "Northbrook" → "Northbrook Station"; names already ending in Station stay as they are */
+const stationTitle = (name: string) => (/station$/i.test(name) ? name : `${name} Station`);
 
 export function Home() {
   const {
@@ -240,8 +244,7 @@ export function Home() {
             <div className="flex min-w-0 flex-1 flex-col gap-1">
               {isToday && <LiveStatus updatedAt={board.dataUpdatedAt} />}
               <h2 className="truncate text-xl font-semibold tracking-tight">
-                {showArrivals ? 'Arriving into ' : 'Leaving '}
-                {boardStop?.stop_name ?? '…'}
+                {boardStop ? stationTitle(boardStop.stop_name) : '…'}
               </h2>
               <p className="text-sm text-muted-foreground">
                 {dateLabel}
@@ -326,9 +329,9 @@ export function Home() {
     () => (q.length < 2 ? [] : geo.stations.filter((st) => st.name.toLowerCase().includes(q)).slice(0, 6)),
     [q]
   );
-  const running = useMemo(() => [...vehicles].sort(byLineAndNumber), [vehicles]);
+  const running = useMemo(() => [...vehicles].sort(bySoonestArrival), [vehicles]);
   // Metra's direction_id: 1 heads into Chicago, 0 heads out
-  const [inbound, setInbound] = useState(() => new Date().getHours() < 12);
+  const [inbound, setInbound] = useState(defaultInbound);
   const towardDowntown = useMemo(() => running.filter((v) => v.trip.direction_id === 1), [running]);
   const awayFromDowntown = useMemo(() => running.filter((v) => v.trip.direction_id !== 1), [running]);
   const trainHits = useMemo(
@@ -404,7 +407,7 @@ export function Home() {
           aria-expanded={showRunning}
           className="group -mx-2 -mb-3 flex items-center gap-2 rounded-lg px-2 py-2 text-left transition-colors hover:bg-accent"
         >
-          <span className="font-heading text-lg font-bold tracking-tight">Running now</span>
+          <span className="font-heading text-lg font-bold tracking-tight">Live trains</span>
           <span className="font-heading text-lg font-semibold text-muted-foreground tabular-nums">
             {vehicles.length}
           </span>
@@ -447,29 +450,12 @@ export function Home() {
           {q ? (
             <h2 className={sectionLabel}>Trains</h2>
           ) : (
-            <div className="mx-2 mb-2 grid grid-cols-2 gap-1 rounded-xl bg-muted p-1" role="tablist">
-              {[
-                { on: true, label: 'To downtown', n: towardDowntown.length },
-                { on: false, label: 'From downtown', n: awayFromDowntown.length },
-              ].map((tab) => (
-                <button
-                  key={tab.label}
-                  type="button"
-                  role="tab"
-                  aria-selected={inbound === tab.on}
-                  onClick={() => setInbound(tab.on)}
-                  className={cn(
-                    'flex h-9 items-center justify-center gap-1.5 rounded-lg text-sm font-medium transition-colors',
-                    inbound === tab.on
-                      ? 'bg-background text-foreground shadow-xs dark:bg-input/50'
-                      : 'text-muted-foreground hover:text-foreground'
-                  )}
-                >
-                  {tab.label}
-                  <span className="text-muted-foreground tabular-nums">{tab.n}</span>
-                </button>
-              ))}
-            </div>
+            <DirectionSwitch
+              className="mx-2 mb-2"
+              inbound={inbound}
+              onChange={setInbound}
+              counts={{ inbound: towardDowntown.length, outbound: awayFromDowntown.length }}
+            />
           )}
           {trainHits.map((v) => (
             <TrainRow
@@ -530,6 +516,7 @@ export function Home() {
             tripId={trainId}
             serviceDate={serviceDate ?? undefined}
             dateParam={dateString}
+            onStationSelect={pickStation}
           />
         ) : (
           <>

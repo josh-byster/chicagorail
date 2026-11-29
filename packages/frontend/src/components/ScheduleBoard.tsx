@@ -1,8 +1,8 @@
 /**
  * The dense board shared by departures and arrivals.
  *
- * One row per train: when it goes, which line, where it's headed (or where
- * it came from), and its train number.
+ * One row per train: when it goes, which line, and where it's headed (or where
+ * it came from).
  */
 
 import { useState } from 'react';
@@ -12,14 +12,11 @@ import type { RealtimePrediction, Route } from '@/types/transit';
 import { RouteBadge } from './RouteBadge';
 import { Card, CardFooter } from './ui/card';
 import { Button } from './ui/button';
-import { RealtimeNote, StatusBadge } from './Realtime';
-import {
-  effectiveTime,
-  relativeDeparture,
-  trainNumber,
-  trainPath,
-} from '@/lib/trainInfo';
+import { StatusBadge } from './Realtime';
+import { effectiveTime, relativeDeparture, trainPath } from '@/lib/trainInfo';
 import { APP_CONFIG } from '@/config';
+import { DirectionSwitch } from './DirectionSwitch';
+import { defaultInbound } from '@/lib/vehicles';
 
 export interface BoardRow {
   tripId: string;
@@ -30,6 +27,8 @@ export interface BoardRow {
   /** Headsign for departures, origin station for arrivals */
   place: string;
   realtime?: RealtimePrediction;
+  /** Toward downtown; when given for both directions, the board splits by it */
+  inbound?: boolean;
 }
 
 interface ScheduleBoardProps {
@@ -49,7 +48,7 @@ interface ScheduleBoardProps {
 }
 
 const gridClass =
-  'grid grid-cols-[4.5rem_4.25rem_minmax(0,1fr)_auto] items-center gap-3 px-4 sm:grid-cols-[5.5rem_5rem_minmax(0,1fr)_3.5rem] sm:gap-4 sm:px-5';
+  'grid grid-cols-[6.75rem_4.25rem_minmax(0,1fr)] items-center gap-3 px-4 sm:grid-cols-[10rem_5rem_minmax(0,1fr)] sm:gap-4 sm:px-5';
 
 export function ScheduleBoard({
   rows,
@@ -63,6 +62,7 @@ export function ScheduleBoard({
   contextSearch = '',
 }: ScheduleBoardProps) {
   const [visible, setVisible] = useState<number>(APP_CONFIG.limits.departuresPageSize);
+  const [inbound, setInbound] = useState(defaultInbound);
   const navigate = useNavigate();
 
   if (isLoading && rows.length === 0) {
@@ -73,7 +73,6 @@ export function ScheduleBoard({
             <div className="h-4 w-14 animate-pulse rounded bg-muted" />
             <div className="h-5 w-14 animate-pulse rounded bg-muted" />
             <div className="h-4 w-32 animate-pulse rounded bg-muted" />
-            <div className="h-4 w-8 animate-pulse justify-self-end rounded bg-muted" />
           </div>
         ))}
       </Card>
@@ -89,78 +88,76 @@ export function ScheduleBoard({
   }
 
   if (rows.length === 0) {
-    return (
-      <Card className="px-6 py-12 text-center text-sm text-muted-foreground">{emptyMessage}</Card>
-    );
+    return <Card className="px-6 py-12 text-center text-sm text-muted-foreground">{emptyMessage}</Card>;
   }
 
-  const shown = rows.slice(0, visible);
+  // Split by direction when trains go both ways, as at most stations outside downtown
+  const counts = {
+    inbound: rows.filter((r) => r.inbound === true).length,
+    outbound: rows.filter((r) => r.inbound === false).length,
+  };
+  const split = counts.inbound > 0 && counts.outbound > 0;
+  const pool = split ? rows.filter((r) => r.inbound === inbound) : rows;
+  const shown = pool.slice(0, visible);
 
   return (
-    <Card className="overflow-hidden">
-      <div className={`${gridClass} border-b bg-muted/40 py-2.5 text-xs font-medium text-muted-foreground`}>
-        <div>{timeHeading}</div>
-        <div>Line</div>
-        <div>{placeHeading}</div>
-        <div className="text-right">Train</div>
-      </div>
+    <div className="flex flex-col gap-3">
+      {split && <DirectionSwitch inbound={inbound} onChange={setInbound} counts={counts} />}
+      <Card className="overflow-hidden">
+        <div className={`${gridClass} border-b bg-muted/40 py-2.5 text-xs font-medium text-muted-foreground`}>
+          <div>{timeHeading}</div>
+          <div>Line</div>
+          <div>{placeHeading}</div>
+        </div>
 
-      <ul aria-label={placeHeading} className="divide-y">
-        {shown.map((row) => (
-          <li key={`${row.tripId}-${row.time}`}>
-            <button
-              type="button"
-              onClick={() => navigate(trainPath(row.tripId, row.serviceDate, contextSearch))}
-              className={`${gridClass} w-full py-3 text-left transition-colors hover:bg-muted/50`}
-            >
-              <div className="flex flex-col">
-                <span
-                  className={`font-heading text-[15px] font-bold whitespace-nowrap tabular-nums ${row.realtime?.status === 'canceled' ? 'text-muted-foreground line-through' : ''}`}
-                >
-                  {utils.formatTime(effectiveTime(row.time, row.realtime))}
-                </span>
-                {isToday && (
-                  <span className="text-xs whitespace-nowrap text-muted-foreground tabular-nums">
-                    {relativeDeparture(effectiveTime(row.time, row.realtime))}
-                  </span>
-                )}
-              </div>
-              <div>
-                <RouteBadge route={row.route} wide />
-              </div>
-              <div className="flex min-w-0 flex-col gap-1">
-                <span className="truncate text-sm font-medium">{row.place}</span>
-                {row.realtime && (
-                  <span className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
-                    <StatusBadge realtime={row.realtime} />
-                    <span className="truncate">
-                      <RealtimeNote realtime={row.realtime} scheduled={row.time} />
+        <ul aria-label={placeHeading} className="divide-y">
+          {shown.map((row) => (
+            <li key={`${row.tripId}-${row.time}`}>
+              <button
+                type="button"
+                onClick={() => navigate(trainPath(row.tripId, row.serviceDate, contextSearch))}
+                className={`${gridClass} w-full py-3 text-left transition-colors hover:bg-muted/50`}
+              >
+                <div className="flex flex-col">
+                  {/* The live time, with how far off schedule it is right beside it */}
+                  <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                    <span
+                      className={`font-heading text-[15px] font-bold whitespace-nowrap tabular-nums ${row.realtime?.status === 'canceled' ? 'text-muted-foreground line-through' : ''}`}
+                    >
+                      {utils.formatTime(effectiveTime(row.time, row.realtime))}
                     </span>
+                    {row.realtime && row.realtime.status !== 'on_time' && <StatusBadge realtime={row.realtime} />}
                   </span>
-                )}
-              </div>
-              <div className="text-right font-mono text-xs text-muted-foreground tabular-nums">
-                {trainNumber(row.tripId) ?? '—'}
-              </div>
-            </button>
-          </li>
-        ))}
-      </ul>
+                  {isToday && (
+                    <span className="text-xs whitespace-nowrap text-muted-foreground tabular-nums">
+                      {relativeDeparture(effectiveTime(row.time, row.realtime))}
+                    </span>
+                  )}
+                </div>
+                <div>
+                  <RouteBadge route={row.route} wide />
+                </div>
+                <span className="min-w-0 truncate text-sm font-medium">{row.place}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
 
-      <CardFooter className="bg-muted/40">
-        <span className="text-xs text-muted-foreground tabular-nums">
-          Showing {shown.length} of {rows.length}
-        </span>
-        {shown.length < rows.length && (
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => setVisible((count) => count + APP_CONFIG.limits.departuresPageSize)}
-          >
-            Show more
-          </Button>
-        )}
-      </CardFooter>
-    </Card>
+        <CardFooter className="bg-muted/40">
+          <span className="text-xs text-muted-foreground tabular-nums">
+            Showing {shown.length} of {pool.length}
+          </span>
+          {shown.length < pool.length && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setVisible((count) => count + APP_CONFIG.limits.departuresPageSize)}
+            >
+              Show more
+            </Button>
+          )}
+        </CardFooter>
+      </Card>
+    </div>
   );
 }
