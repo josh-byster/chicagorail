@@ -7,7 +7,7 @@
  */
 
 import * as utils from '@/lib/time';
-import { formatDuration } from '@/lib/trainInfo';
+import { formatDuration, journeyFraction } from '@/lib/trainInfo';
 
 interface JourneyBarProps {
   departScheduled: string;
@@ -34,10 +34,10 @@ export function JourneyBar({
   now,
   running,
 }: JourneyBarProps) {
-  const start = Math.min(ms(departScheduled), ms(departExpected));
-  const end = Math.max(ms(arriveScheduled), ms(arriveExpected));
-  const span = Math.max(1, end - start);
-  const at = (t: number) => Math.min(100, Math.max(0, ((t - start) / span) * 100));
+  // The bar runs from the expected departure to the expected arrival, early or late
+  const start = ms(departExpected);
+  const end = ms(arriveExpected);
+  const at = (t: number) => journeyFraction(start, end, t) * 100;
 
   const late = ms(arriveExpected) - ms(arriveScheduled) >= MATTERS_MS;
   const departShifted = Math.abs(ms(departExpected) - ms(departScheduled)) >= MATTERS_MS;
@@ -47,7 +47,7 @@ export function JourneyBar({
 
   return (
     <div className="flex flex-col gap-2">
-      <div className="relative h-2 rounded-full bg-muted" aria-hidden="true">
+      <div className="relative h-2 rounded-full bg-muted" aria-hidden="true" data-progress={Math.round(progress)}>
         {/* Where it should be by now, then the run still ahead */}
         <span className="absolute inset-y-0 left-0 rounded-full" style={{ width: `${progress}%`, background: color }} />
         {late && (

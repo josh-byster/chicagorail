@@ -168,6 +168,7 @@ export const VehicleInService = Schema.Struct({
     description: "Where `stop` falls among the trip's calls, from 0; with `stop_count`, how far along its run the train is"
   }),
   stop_count: Schema.Int.annotate({ description: "How many stops the trip calls at" }),
+  origin_departure: TimedCall.annotate({ description: "When the train leaves the first stop of its trip" }),
   destination_arrival: TimedCall.annotate({ description: "When the train reaches the last stop of its trip" })
 }).annotate({ identifier: "VehicleInService" })
 

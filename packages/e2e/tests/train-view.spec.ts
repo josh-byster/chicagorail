@@ -103,3 +103,35 @@ test.describe('Map follows the open train', () => {
     await expect(follow).toHaveCount(0);
   });
 });
+
+test.describe('Progress agrees everywhere', () => {
+  const listProgress = async (page: Page, train: string) =>
+    Number(
+      await page
+        .getByRole('button', { name: new RegExp(`${train} to`) })
+        .locator('[data-progress]')
+        .getAttribute('data-progress')
+    );
+  const viewProgress = async (page: Page) =>
+    Number(await page.locator('main [data-progress]').first().getAttribute('data-progress'));
+
+  for (const [scenario, train, trip, expected] of [
+    // Left 4:20, due 5:34 (22 late): 40 of 74 minutes
+    ['live', '1299', 'BNSF_BN1299_V1_A', 54],
+    // Left 4:40, due 5:30 (2 early, not 5:32): 20 of 50 minutes
+    ['edge', '1301', 'BNSF_BN1301_V1_A', 40],
+  ] as const) {
+    test(`train ${train}: the live list and the train view show the same progress, by time`, async ({ page }) => {
+      await at(page, undefined, scenario);
+      await page.goto('/');
+      await page.getByRole('button', { name: /^Live trains/ }).click();
+      const inList = await listProgress(page, train);
+      expect(inList).toBeGreaterThanOrEqual(expected - 1);
+      expect(inList).toBeLessThanOrEqual(expected + 1);
+      await page.goto(`/?train=${trip}&service_date=2026-11-27`);
+      await expect(page.getByRole('heading', { name: 'Chicago Union Station → Aurora' })).toBeVisible();
+      const inView = await viewProgress(page);
+      expect(Math.abs(inView - inList)).toBeLessThanOrEqual(1);
+    });
+  }
+});

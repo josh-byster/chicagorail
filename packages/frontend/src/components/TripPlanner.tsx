@@ -13,7 +13,7 @@ import { useStationPicker, type StationField } from '@/hooks/useStationPicker';
 import { APP_CONFIG } from '@/config';
 import { cn } from '@/lib/utils';
 import { numberOf } from '@/lib/vehicles';
-import { formatClock, minutesUntil } from '@/lib/trainInfo';
+import { formatClock, journeyFraction, minutesUntil } from '@/lib/trainInfo';
 import type { Route, Stop } from '@/types/transit';
 import type { Vehicle } from '@/hooks/useVehicles';
 
@@ -219,8 +219,12 @@ export function TrainRow({ v, active, onSelect }: { v: Vehicle; active: boolean;
   const nextAt = v.stop_arrival ? (v.stop_arrival.realtime.predicted ?? v.stop_arrival.scheduled) : null;
   const nextIn = nextAt === null ? null : minutesUntil(nextAt);
   // Where along its run: just short of the stop it's heading to
-  const progress =
-    v.stop_index === null || v.stop_count < 2 ? null : Math.max(0, (v.stop_index - 0.5) / (v.stop_count - 1));
+  // By time, the same way as the train view's bar
+  // origin_departure is new in the API: an older server without it gets an empty bar rather than a crash
+  const origin = (v as Partial<Vehicle>).origin_departure;
+  const departs = origin ? Date.parse(origin.realtime.predicted ?? origin.scheduled) : Date.parse(arrives);
+  // Rows re-render with each vehicles refresh, which moves the bar along
+  const progress = journeyFraction(departs, Date.parse(arrives));
   return (
     <button
       type="button"
@@ -260,18 +264,20 @@ export function TrainRow({ v, active, onSelect }: { v: Vehicle; active: boolean;
             {status && <span className="sr-only">, {status.text}</span>}
           </span>
         </span>
-        {progress !== null && (
-          <span className="relative h-1 rounded-full bg-muted" aria-hidden="true">
-            <span
-              className="absolute inset-y-0 left-0 rounded-full bg-foreground/35"
-              style={{ width: `${progress * 100}%` }}
-            />
-            <span
-              className="absolute top-1/2 size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-foreground ring-2 ring-card"
-              style={{ left: `${progress * 100}%` }}
-            />
-          </span>
-        )}
+        <span
+          className="relative h-1 rounded-full bg-muted"
+          aria-hidden="true"
+          data-progress={Math.round(progress * 100)}
+        >
+          <span
+            className="absolute inset-y-0 left-0 rounded-full bg-foreground/35"
+            style={{ width: `${progress * 100}%` }}
+          />
+          <span
+            className="absolute top-1/2 size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-foreground ring-2 ring-card"
+            style={{ left: `${progress * 100}%` }}
+          />
+        </span>
         <span className="truncate text-[13px] text-muted-foreground">
           {v.stop && (
             <>

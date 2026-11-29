@@ -316,10 +316,11 @@ export interface components {
             stop_index: number | null;
             /** @description How many stops the trip calls at */
             stop_count: number;
-            destination_arrival: components["schemas"]["TimedCall_1"];
+            origin_departure: components["schemas"]["TimedCall_1"];
+            destination_arrival: components["schemas"]["TimedCall_2"];
         };
         /** @description When the train reaches the last stop of its trip */
-        TimedCall_1: {
+        TimedCall_2: {
             stop_sequence: number;
             /**
              * Format: date-time
@@ -338,6 +339,16 @@ export interface components {
             delay_seconds: number | null;
             /** @description When the event is now expected */
             predicted: string | null;
+        };
+        /** @description When the train leaves the first stop of its trip */
+        TimedCall_1: {
+            stop_sequence: number;
+            /**
+             * Format: date-time
+             * @description ISO 8601 date-time with UTC offset, e.g. 2026-11-27T17:42:00-06:00
+             */
+            scheduled: string;
+            realtime: components["schemas"]["Realtime"];
         };
         TimedCall: {
             stop_sequence: number;

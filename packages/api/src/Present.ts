@@ -165,14 +165,15 @@ export const vehicleInService = (
 ): Wire<typeof Model.VehicleInService> => {
   const st = v.stopIndex === undefined ? undefined : v.trip.stopTimes[v.stopIndex]
   const lastIndex = v.trip.stopTimes.length - 1
-  const arrivalAt = (index: number) => {
+  const callAt = (index: number, kind: "arrival" | "departure") => {
     const call = v.trip.stopTimes[index] as F.StopTime
     return {
       stop_sequence: call.sequence,
-      scheduled: Time.formatInstant(Time.instantOf(v.serviceDate, call.arrival, feed.timeZone), feed.timeZone),
-      realtime: realtime(Realtime.predict(feed, live.snapshot, v.trip, v.serviceDate, index, "arrival"), feed)
+      scheduled: Time.formatInstant(Time.instantOf(v.serviceDate, call[kind], feed.timeZone), feed.timeZone),
+      realtime: realtime(Realtime.predict(feed, live.snapshot, v.trip, v.serviceDate, index, kind), feed)
     }
   }
+  const arrivalAt = (index: number) => callAt(index, "arrival")
   return {
     trip: tripRef(feed, v.trip),
     route: routeRef(routeOf(feed, v.trip)),
@@ -195,6 +196,7 @@ export const vehicleInService = (
     stop_arrival: v.stopIndex === undefined ? null : arrivalAt(v.stopIndex),
     stop_index: nullable(v.stopIndex),
     stop_count: v.trip.stopTimes.length,
+    origin_departure: callAt(0, "departure"),
     destination_arrival: arrivalAt(lastIndex)
   }
 }
