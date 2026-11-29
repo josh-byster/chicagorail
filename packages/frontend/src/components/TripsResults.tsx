@@ -116,7 +116,7 @@ export function TripsResults({
           fromStop={fromStop}
           toStop={toStop}
           isToday={isToday}
-          onOpen={() => navigate(trainPath(next.trip_id, next.service_date, contextSearch))}
+          onOpen={() => navigate(trainPath(next.trip_id, next.service_date, contextSearch), { viewTransition: true })}
         />
       )}
 
@@ -135,7 +135,7 @@ export function TripsResults({
               <li key={`${trip.trip_id}-${trip.origin_departure}`}>
                 <button
                   type="button"
-                  onClick={() => navigate(trainPath(trip.trip_id, trip.service_date, contextSearch))}
+                  onClick={() => navigate(trainPath(trip.trip_id, trip.service_date, contextSearch), { viewTransition: true })}
                   className="group grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-muted/50 sm:px-5"
                 >
                   <span className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">

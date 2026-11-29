@@ -10,7 +10,8 @@
     "./Errors": "./src/Errors.ts",
     "./Handlers": "./src/Handlers.ts",
     "./ScheduleFeed": "./src/ScheduleFeed.ts",
-    "./RealtimeFeed": "./src/RealtimeFeed.ts"
+    "./RealtimeFeed": "./src/RealtimeFeed.ts",
+    "./Server": "./src/Server.ts"
   },
   "scripts": {
     "dev": "SCHEDULE_DIR=../../schedule node --watch src/main.ts",

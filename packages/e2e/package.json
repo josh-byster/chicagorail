@@ -1,0 +1,25 @@
+{
+  "name": "@chicagorail/e2e",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "End-to-end tests: the website against the real Effect API, a synthetic feed and scripted realtime",
+  "scripts": {
+    "server": "node src/server.ts",
+    "test": "playwright test",
+    "test:ui": "playwright test --ui",
+    "typecheck": "effect-tsgo tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@chicagorail/api": "workspace:*",
+    "@chicagorail/transit": "workspace:*",
+    "@effect/platform-node": "4.1.7",
+    "effect": "4.1.7"
+  },
+  "devDependencies": {
+    "@effect/tsgo": "0.74.1",
+    "@playwright/test": "1.65.1",
+    "@types/node": "^22.19.0",
+    "typescript": "7.0.2"
+  }
+}

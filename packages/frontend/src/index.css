@@ -223,3 +223,42 @@
   bottom: var(--map-hidden, 0px);
   transition: bottom 500ms ease-in-out;
 }
+/* Moving between screens: the pane slides its contents in; the map and page stay put */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+}
+
+::view-transition-group(pane) {
+  animation-duration: 0.32s;
+  animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+::view-transition-old(pane) {
+  animation: pane-out 0.14s ease-in both;
+}
+
+::view-transition-new(pane) {
+  animation: pane-in 0.32s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes pane-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes pane-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}

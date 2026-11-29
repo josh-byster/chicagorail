@@ -13,6 +13,8 @@ export interface UseTripDetailsResult {
   isLoading: boolean;
   isError: boolean;
   error: string | null;
+  /** When the data was last fetched (ms) */
+  updatedAt: number;
 }
 
 export function useTripDetails(tripId: string | null, serviceDate?: string): UseTripDetailsResult {
@@ -31,5 +33,6 @@ export function useTripDetails(tripId: string | null, serviceDate?: string): Use
     isLoading: query.isLoading,
     isError: query.isError,
     error: query.error ? getErrorMessage(query.error) : null,
+    updatedAt: query.dataUpdatedAt,
   };
 }

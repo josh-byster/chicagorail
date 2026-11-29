@@ -21,6 +21,7 @@ import { useDark } from '@/lib/theme';
 import type { Vehicle } from '@/hooks/useVehicles';
 import { trainNumber } from '@/lib/trainInfo';
 import { cn } from '@/lib/utils';
+import { LocateFixed } from 'lucide-react';
 
 interface Geo {
   lines: Array<{ id: string; name: string; color: string; shapes: Array<Array<[number, number]>> }>;
@@ -42,6 +43,8 @@ interface LiveMapProps {
   style?: React.CSSProperties;
   /** Plain scrolling moves the map rather than the page */
   freeScroll?: boolean;
+  /** The open train's stops, those it has passed filled in */
+  tripStops?: ReadonlyArray<{ id: string; passed: boolean }>;
   onSelectStation?: (stopId: string) => void;
   onSelectTrain?: (v: Vehicle) => void;
   className?: string;
@@ -183,6 +186,7 @@ export default function LiveMap({
   vehicles,
   selected = [],
   activeTrain = null,
+  tripStops = [],
   inset = { left: 0, top: 0 },
   style,
   freeScroll = false,
@@ -205,6 +209,10 @@ export default function LiveMap({
   /** Where each train is drawn right now, for gliding from */
   const shown = useRef(new Map<string, [number, number]>());
   const glide = useRef(0);
+  /** The camera rides along with the open train until someone drags the map */
+  const followRef = useRef(false);
+  /** Someone dragged the map away from the open train: offer to follow it again */
+  const [detached, setDetached] = useState(false);
 
   // Create the map once
   useEffect(() => {
@@ -225,6 +233,12 @@ export default function LiveMap({
     map.keyboard.disableRotation();
     map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'bottom-right');
     mapRef.current = map;
+
+    map.on('dragstart', () => {
+      if (!followRef.current) return;
+      followRef.current = false;
+      setDetached(true);
+    });
 
     const trainAt = (point: maplibregl.PointLike) => {
       const f = map.queryRenderedFeatures(point, { layers: ['metra-trains'] })[0];
@@ -305,6 +319,7 @@ export default function LiveMap({
         },
       });
       map.addSource('metra-trains', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+      map.addSource('metra-trip', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
 
       flatten(map, theme);
       // Lines and stations go under the basemap's place names; trains and our own labels on top
@@ -384,6 +399,17 @@ export default function LiveMap({
         source: 'metra-stations',
         filter: ['in', ['get', 'id'], ['literal', []]],
         paint: { 'circle-radius': 7, 'circle-color': ground, 'circle-stroke-color': ink, 'circle-stroke-width': 3.5 },
+      });
+      map.addLayer({
+        id: 'metra-trip-stops',
+        type: 'circle',
+        source: 'metra-trip',
+        paint: {
+          'circle-radius': width(3.5, 7),
+          'circle-color': ['case', ['get', 'passed'], ['get', 'color'], ground],
+          'circle-stroke-color': ['get', 'color'],
+          'circle-stroke-width': width(2, 3),
+        },
       });
       map.addLayer({
         id: 'metra-train-pulse',
@@ -488,6 +514,7 @@ export default function LiveMap({
       rotate: (v.position.bearing ?? trackBearing(v.route.route_id, v.position.lon, v.position.lat)) - 90,
     }));
     const from = new Map(shown.current);
+    const activeKey = targets.find(({ v }) => v.trip.trip_id === activeTrain)?.key;
     const start = performance.now();
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const frame = (now: number) => {
@@ -518,6 +545,9 @@ export default function LiveMap({
         }),
       });
       shown.current = next;
+      // Keep the open train centred as it glides, unless the camera is already on its way somewhere
+      const riding = activeKey ? next.get(activeKey) : undefined;
+      if (riding && followRef.current && !map.isMoving()) map.jumpTo({ center: riding });
       if (t < 1) glide.current = requestAnimationFrame(frame);
     };
     cancelAnimationFrame(glide.current);
@@ -539,10 +569,14 @@ export default function LiveMap({
         if (framedTrain.current === activeTrain) return;
         framedTrain.current = activeTrain;
         const [lon, lat] = trainFix.split(',').map(Number);
-        map.easeTo({ center: [lon, lat], zoom: Math.max(map.getZoom(), 11), padding, duration: 800 });
+        map.flyTo({ center: [lon, lat], zoom: Math.max(map.getZoom(), 12.5), padding, duration: 1400 });
+        followRef.current = true;
+        setDetached(false);
         return;
       }
       framedTrain.current = null;
+      followRef.current = false;
+      setDetached(false);
       const points = ids.flatMap((id) => {
         const s = stationById.get(id);
         return s ? [[s.lon, s.lat] as [number, number]] : [];
@@ -562,6 +596,39 @@ export default function LiveMap({
     return () => clearTimeout(timer);
   }, [inset.left, inset.top, inset.bottom, freeScroll, selectedKey, activeTrain, trainFix]);
 
+  // The open train's stops: passed ones filled in its colour
+  const tripColor = activeVehicle ? `#${activeVehicle.route.color ?? '71717A'}` : '#71717A';
+  const tripKey = tripStops.map((st) => `${st.id}${st.passed ? '+' : ''}`).join(',');
+  useEffect(() => {
+    const source = mapRef.current?.getSource('metra-trip') as GeoJSONSource | undefined;
+    if (!source) return;
+    source.setData({
+      type: 'FeatureCollection',
+      features: tripStops.flatMap((st) => {
+        const station = stationById.get(st.id);
+        return station
+          ? [
+              {
+                type: 'Feature' as const,
+                properties: { passed: st.passed, color: tripColor },
+                geometry: { type: 'Point' as const, coordinates: [station.lon, station.lat] },
+              },
+            ]
+          : [];
+      }),
+    });
+    // tripStops is summarised by tripKey
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, tripKey, tripColor]);
+
+  const followAgain = () => {
+    const at = activeVehicle && shown.current.get(keyOf(activeVehicle));
+    if (!at) return;
+    followRef.current = true;
+    setDetached(false);
+    mapRef.current?.easeTo({ center: at, zoom: Math.max(mapRef.current.getZoom(), 12.5), duration: 700 });
+  };
+
   return (
     <div
       className={cn('relative', className)}
@@ -570,6 +637,17 @@ export default function LiveMap({
       onPointerLeave={() => setTip(null)}
     >
       <div ref={box} className="size-full" role="region" aria-label="Map of Metra's lines and trains" />
+      {activeVehicle && detached && (
+        <button
+          type="button"
+          onClick={followAgain}
+          aria-label="Follow train"
+          title="Follow train"
+          className="absolute right-2.5 bottom-[calc(var(--map-hidden)+5.75rem)] z-10 flex size-[29px] items-center justify-center rounded-md bg-white text-zinc-700 shadow-[0_0_0_2px_rgba(0,0,0,0.1)] transition-colors hover:bg-zinc-100"
+        >
+          <LocateFixed className="size-4" />
+        </button>
+      )}
       {tip && (
         <div
           className="pointer-events-none absolute z-20 -translate-x-1/2 -translate-y-[calc(100%+14px)] rounded-md bg-map-ink px-2.5 py-1.5 text-map-ground shadow-sm"

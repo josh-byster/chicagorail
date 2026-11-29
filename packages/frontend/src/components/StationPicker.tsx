@@ -50,7 +50,7 @@ export function StationPickerProvider({ children }: { children: React.ReactNode 
       params.delete('route');
 
       close();
-      navigate({ pathname: '/', search: params.toString() });
+      navigate({ pathname: '/', search: params.toString() }, { viewTransition: true });
     },
     [field, addRecentStop, searchParams, navigate, close]
   );

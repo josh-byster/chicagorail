@@ -115,7 +115,7 @@ export function ScheduleBoard({
             <li key={`${row.tripId}-${row.time}`}>
               <button
                 type="button"
-                onClick={() => navigate(trainPath(row.tripId, row.serviceDate, contextSearch))}
+                onClick={() => navigate(trainPath(row.tripId, row.serviceDate, contextSearch), { viewTransition: true })}
                 className={`${gridClass} w-full py-3 text-left transition-colors hover:bg-muted/50`}
               >
                 <div className="flex flex-col">

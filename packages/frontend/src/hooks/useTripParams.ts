@@ -91,7 +91,7 @@ export function useTripParams(): UseTripParamsResult {
         }
 
         return params;
-      }, { replace });
+      }, { replace, viewTransition: true });
     },
     [setSearchParams]
   );
@@ -147,7 +147,10 @@ export function useTripParams(): UseTripParamsResult {
   }, [searchParams]);
 
   /** Back to the start: no stations, train, line filter or date (so it's today again) */
-  const reset = useCallback(() => setSearchParams(new URLSearchParams()), [setSearchParams]);
+  const reset = useCallback(
+    () => setSearchParams(new URLSearchParams(), { viewTransition: true }),
+    [setSearchParams]
+  );
 
   return {
     reset,

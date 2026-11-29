@@ -12,7 +12,8 @@
     "lint:effect": "eslint -c eslint.effect.config.mjs packages/transit packages/api packages/mcp",
     "openapi": "node packages/api/scripts/openapi.ts > packages/frontend/openapi.json && pnpm --filter ./packages/frontend exec openapi-typescript openapi.json -o src/lib/api-schema.d.ts",
     "openapi:check": "pnpm run openapi && git diff --exit-code -- packages/frontend/openapi.json packages/frontend/src/lib/api-schema.d.ts",
-    "api:dev": "pnpm --filter ./packages/api dev"
+    "api:dev": "pnpm --filter ./packages/api dev",
+    "e2e": "pnpm --filter @chicagorail/e2e test"
   },
   "devDependencies": {
     "eslint": "9",

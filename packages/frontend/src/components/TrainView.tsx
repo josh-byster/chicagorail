@@ -16,7 +16,8 @@ import { useSEO } from '@/hooks/useSEO';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { StatusBadge } from '@/components/Realtime';
-import { effectiveTime, formatDuration, trainNumber } from '@/lib/trainInfo';
+import { effectiveTime, trainNumber, tripProgress } from '@/lib/trainInfo';
+import { JourneyBar } from '@/components/JourneyBar';
 import { APP_CONFIG } from '@/config';
 import { format, isSameDay, parse, isValid } from 'date-fns';
 
@@ -113,24 +114,8 @@ export function TrainView({ tripId, serviceDate, dateParam, onClose, onStationSe
   const stops = trip.stops;
   const origin = stops[0];
   const terminus = stops[stops.length - 1];
-  const startMs = origin ? new Date(origin.departure_time).getTime() : 0;
-  const endMs = terminus ? new Date(terminus.arrival_time).getTime() : 0;
-  const rideMinutes = Math.round((endMs - startMs) / 60000);
 
-  // The train reported its own position, so trust that over the clock
-  const vehicle = trip.vehicle;
-  const reportedIndex = vehicle?.current_stop_sequence
-    ? stops.findIndex((stop) => stop.stop_sequence === vehicle.current_stop_sequence)
-    : -1;
-  const isLive = reportedIndex >= 0;
-
-  // Otherwise fall back to where the schedule says it should be
-  const scheduledIndex = stops.findIndex(
-    (stop) => new Date(effectiveTime(stop.arrival_time, stop.realtime)).getTime() >= now
-  );
-  const nextIndex = isLive ? reportedIndex : scheduledIndex;
-  // Stop times are exact instants, so this holds past midnight too
-  const isRunning = isLive || (now >= startMs && now <= endMs && nextIndex !== -1);
+  const { nextIndex, isRunning } = tripProgress(trip, now);
 
   const nextStop = nextIndex >= 0 ? stops[nextIndex] : undefined;
 
@@ -160,11 +145,18 @@ export function TrainView({ tripId, serviceDate, dateParam, onClose, onStationSe
           <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
             {origin?.stop.stop_name} &rarr; {trip.trip_headsign}
           </h1>
-          <p className="text-sm text-muted-foreground tabular-nums">
-            Departs {utils.formatTime(origin.departure_time)} &middot; {stops.length} stops &middot;{' '}
-            {formatDuration(rideMinutes)}
-          </p>
         </div>
+        {origin && terminus && !trip.canceled && (
+          <JourneyBar
+            departScheduled={origin.departure_time}
+            departExpected={effectiveTime(origin.departure_time, origin.realtime)}
+            arriveScheduled={terminus.arrival_time}
+            arriveExpected={effectiveTime(terminus.arrival_time, terminus.realtime)}
+            color={`#${trip.route.route_color}`}
+            now={now}
+            running={isRunning}
+          />
+        )}
       </div>
 
       {trip.canceled && (
@@ -209,7 +201,8 @@ interface StopRowProps {
 }
 
 function StopRow({ ref, stop, routeColor, isFirst, isLast, isPast, isNext, onSelect }: StopRowProps) {
-  const changed = stop.realtime && stop.realtime.status !== 'on_time';
+  // Cross out the scheduled time only when there's a different one to show instead
+  const changed = effectiveTime(stop.arrival_time, stop.realtime) !== stop.arrival_time;
   const row = (
     <>
       <span

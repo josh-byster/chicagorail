@@ -3,7 +3,7 @@
  */
 
 import * as utils from '@/lib/time';
-import type { RealtimePrediction } from '@/types/transit';
+import type { GetTripDetailsResponse, RealtimePrediction } from '@/types/transit';
 
 /**
  * Metra encodes the train number in the trip id's second segment,
@@ -82,4 +82,27 @@ export function secondsAgo(timestamp: number, now: number = Date.now()): number 
 export function formatAgo(seconds: number): string {
   if (seconds < 60) return `${seconds}s ago`;
   return `${Math.floor(seconds / 60)}m ago`;
+}
+
+/**
+ * Where a train is along its run: the index of the stop it's at or heading to,
+ * and whether it's running at all. Its own reported position wins over the clock.
+ */
+export function tripProgress(trip: GetTripDetailsResponse, now: number): { nextIndex: number; isRunning: boolean } {
+  const stops = trip.stops;
+  const origin = stops[0];
+  const terminus = stops[stops.length - 1];
+  if (!origin || !terminus) return { nextIndex: -1, isRunning: false };
+  const vehicle = trip.vehicle;
+  const reportedIndex = vehicle?.current_stop_sequence
+    ? stops.findIndex((stop) => stop.stop_sequence === vehicle.current_stop_sequence)
+    : -1;
+  if (reportedIndex >= 0) return { nextIndex: reportedIndex, isRunning: true };
+  const nextIndex = stops.findIndex(
+    (stop) => new Date(effectiveTime(stop.arrival_time, stop.realtime)).getTime() >= now
+  );
+  // Stop times are exact instants, so this holds past midnight too
+  const startMs = new Date(origin.departure_time).getTime();
+  const endMs = new Date(terminus.arrival_time).getTime();
+  return { nextIndex, isRunning: now >= startMs && now <= endMs && nextIndex !== -1 };
 }

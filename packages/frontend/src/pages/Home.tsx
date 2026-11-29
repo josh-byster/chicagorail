@@ -39,6 +39,8 @@ import type { StationField } from '@/hooks/useStationPicker';
 import type { Stop } from '@/types/transit';
 import { bySoonestArrival, defaultInbound, trainMatches } from '@/lib/vehicles';
 import { TrainView } from '@/components/TrainView';
+import { useTripDetails } from '@/hooks/useTripDetails';
+import { tripProgress } from '@/lib/trainInfo';
 import { useVehicles } from '@/hooks/useVehicles';
 import { TripsResults } from '@/components/TripsResults';
 import { LiveStatus } from '@/components/LiveStatus';
@@ -576,6 +578,14 @@ export function Home() {
   const pane = exploring ? start : detail;
   const selected = [fromId, toId].filter((id): id is string => id !== null);
 
+  // The open train's stops for the map, those behind it filled in (shared with the train view's query)
+  const { data: openTrip, updatedAt: tripUpdatedAt } = useTripDetails(trainId, serviceDate ?? undefined);
+  const tripStops = useMemo(() => {
+    if (!openTrip) return [];
+    const { nextIndex, isRunning } = tripProgress(openTrip, tripUpdatedAt);
+    return openTrip.stops.map((stop, index) => ({ id: stop.stop.stop_id, passed: isRunning && index < nextIndex }));
+  }, [openTrip, tripUpdatedAt]);
+
   if (large) {
     // Desktop: the map is the page; the pane shows one thing at a time over it
     return (
@@ -585,6 +595,7 @@ export function Home() {
             vehicles={vehicles}
             selected={selected}
             activeTrain={trainId}
+            tripStops={tripStops}
             inset={inset}
             freeScroll
             onSelectStation={pickStation}
@@ -594,7 +605,7 @@ export function Home() {
         </Suspense>
         <div className="pointer-events-none absolute inset-0 z-10 mx-auto flex w-full max-w-6xl px-6 py-6">
           <div ref={paneEl} className="pointer-events-auto flex max-h-full w-[30rem] flex-col">
-            <Card className="max-h-full gap-0 overflow-y-auto overscroll-contain rounded-2xl p-0 shadow-lg shadow-black/5">
+            <Card className="[view-transition-name:pane] max-h-full gap-0 overflow-y-auto overscroll-contain rounded-2xl p-0 shadow-lg shadow-black/5">
               {pane}
             </Card>
           </div>
@@ -615,6 +626,7 @@ export function Home() {
             vehicles={vehicles}
             selected={selected}
             activeTrain={trainId}
+            tripStops={tripStops}
             inset={inset}
             freeScroll={exploring}
             onSelectStation={pickStation}
@@ -625,7 +637,7 @@ export function Home() {
         </Suspense>
       </section>
       <div className="mx-auto w-full max-w-2xl scroll-mt-4 px-4 pt-4 pb-16">
-        <Card className="gap-0 rounded-2xl p-0">{pane}</Card>
+        <Card className="[view-transition-name:pane] gap-0 rounded-2xl p-0">{pane}</Card>
       </div>
     </>
   );
