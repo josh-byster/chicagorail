@@ -3,18 +3,15 @@ import type { Route } from '@/types/transit';
 
 interface RouteBadgeProps {
   route: Route;
-  /** Board rows align badges to a common width */
-  wide?: boolean;
   className?: string;
 }
 
 /** A line's short name with its colour as a dot: quiet enough to repeat on every row. */
-export function RouteBadge({ route, wide = false, className }: RouteBadgeProps) {
+export function RouteBadge({ route, className }: RouteBadgeProps) {
   return (
     <span
       className={cn(
         'inline-flex h-6 items-center gap-1.5 rounded-md border bg-background px-2 text-xs font-medium whitespace-nowrap dark:bg-input/30',
-        wide && 'min-w-[4.25rem]',
         className
       )}
       title={route.route_long_name}

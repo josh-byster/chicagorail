@@ -85,6 +85,16 @@ test.describe('Station board', () => {
     await expect(page.getByRole('button', { name: 'Show more' })).toHaveCount(0);
   });
 
+  test('shows which line only where more than one line stops', async ({ page }) => {
+    await at(page);
+    await page.goto('/?from=NBROOK');
+    await expect(boardRows(page).first()).toContainText('Fox Lake');
+    await expect(boardRows(page).first()).not.toContainText('MD-N');
+    await page.goto('/?from=CUS');
+    await expect(boardRows(page).filter({ hasText: 'Fox Lake' }).first()).toContainText('MD-N');
+    await expect(boardRows(page).filter({ hasText: 'Aurora' }).first()).toContainText('BNSF');
+  });
+
   test('filters by line', async ({ page }) => {
     await at(page);
     await page.goto('/?from=CUS');

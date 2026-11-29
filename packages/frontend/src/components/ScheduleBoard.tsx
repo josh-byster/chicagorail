@@ -47,8 +47,9 @@ interface ScheduleBoardProps {
   contextSearch?: string;
 }
 
+/** Time, line (as wide as the longest line name on the board; none when there's one line), destination */
 const gridClass =
-  'grid grid-cols-[6.75rem_4.25rem_minmax(0,1fr)] items-center gap-3 px-4 sm:grid-cols-[10rem_5rem_minmax(0,1fr)] sm:gap-4 sm:px-5';
+  'grid grid-cols-[6.75rem_var(--line-col)_minmax(0,1fr)] items-center gap-3 px-4 sm:grid-cols-[10rem_var(--line-col)_minmax(0,1fr)] sm:gap-4 sm:px-5';
 
 export function ScheduleBoard({
   rows,
@@ -67,7 +68,12 @@ export function ScheduleBoard({
 
   if (isLoading && rows.length === 0) {
     return (
-      <Card className="overflow-hidden" role="status" aria-label={`Loading ${placeHeading}`}>
+      <Card
+        className="overflow-hidden"
+        role="status"
+        aria-label={`Loading ${placeHeading}`}
+        style={{ ['--line-col' as string]: '4.4rem' }}
+      >
         {Array.from({ length: 6 }, (_, i) => (
           <div key={i} className={`${gridClass} border-t py-3.5 first:border-t-0`}>
             <div className="h-4 w-14 animate-pulse rounded bg-muted" />
@@ -100,14 +106,18 @@ export function ScheduleBoard({
   const split = counts.inbound > 0 && counts.outbound > 0;
   const pool = split ? rows.filter((r) => r.inbound === inbound) : rows;
   const shown = pool.slice(0, visible);
+  // Every train on one line: the filter above already says which, so no Line column
+  const oneLine = new Set(rows.map((r) => r.route.route_id)).size === 1;
+  const longestLine = Math.max(...rows.map((r) => r.route.route_short_name.length));
+  const lineCol = oneLine ? '0px' : `calc(1.9rem + ${longestLine} * 0.5rem)`;
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-3" style={{ ['--line-col' as string]: lineCol }}>
       {split && <DirectionSwitch inbound={inbound} onChange={setInbound} counts={counts} />}
       <Card className="overflow-hidden">
         <div className={`${gridClass} border-b bg-muted/40 py-2.5 text-xs font-medium text-muted-foreground`}>
           <div>{timeHeading}</div>
-          <div>Line</div>
+          <div className={oneLine ? 'sr-only' : ''}>Line</div>
           <div>{placeHeading}</div>
         </div>
 
@@ -137,9 +147,7 @@ export function ScheduleBoard({
                     </span>
                   )}
                 </div>
-                <div>
-                  <RouteBadge route={row.route} wide />
-                </div>
+                <div>{!oneLine && <RouteBadge route={row.route} />}</div>
                 <span className="min-w-0 truncate text-sm font-medium">{row.place}</span>
               </button>
             </li>

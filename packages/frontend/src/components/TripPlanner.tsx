@@ -215,7 +215,6 @@ function lateness(v: Vehicle): { text: string; tone: string } | null {
 /** A running train: its line, number, destination, next stop and how it's running */
 export function TrainRow({ v, active, onSelect }: { v: Vehicle; active: boolean; onSelect: (v: Vehicle) => void }) {
   const status = lateness(v);
-  const color = `#${v.route.color ?? '71717A'}`;
   const arrives = v.destination_arrival.realtime.predicted ?? v.destination_arrival.scheduled;
   const nextAt = v.stop_arrival ? (v.stop_arrival.realtime.predicted ?? v.stop_arrival.scheduled) : null;
   const nextIn = nextAt === null ? null : minutesUntil(nextAt);
@@ -231,11 +230,19 @@ export function TrainRow({ v, active, onSelect }: { v: Vehicle; active: boolean;
         active && 'bg-accent'
       )}
     >
-      <span
-        className="mt-0.5 w-14 shrink-0 rounded-md py-1 text-center text-[11px] font-bold tracking-wide"
-        style={{ background: color, color: `#${v.route.text_color ?? 'FFFFFF'}` }}
-      >
-        {v.route.route_id}
+      {/* The line's colour appears once, as the badge's dot; the rest of the row stays neutral */}
+      <span className="w-[4.5rem] shrink-0">
+        <span
+          className="inline-flex h-6 items-center gap-1.5 rounded-md border bg-background px-2 text-xs font-medium whitespace-nowrap dark:bg-input/30"
+          title={v.route.long_name ?? undefined}
+        >
+          <span
+            aria-hidden="true"
+            className="size-2 shrink-0 rounded-full"
+            style={{ backgroundColor: `#${v.route.color ?? '71717A'}` }}
+          />
+          {v.route.short_name ?? v.route.route_id}
+        </span>
       </span>
       <span className="flex min-w-0 flex-1 flex-col gap-1.5 leading-tight">
         <span className="flex items-baseline gap-3">
@@ -256,12 +263,12 @@ export function TrainRow({ v, active, onSelect }: { v: Vehicle; active: boolean;
         {progress !== null && (
           <span className="relative h-1 rounded-full bg-muted" aria-hidden="true">
             <span
-              className="absolute inset-y-0 left-0 rounded-full"
-              style={{ width: `${progress * 100}%`, background: color }}
+              className="absolute inset-y-0 left-0 rounded-full bg-foreground/35"
+              style={{ width: `${progress * 100}%` }}
             />
             <span
-              className="absolute top-1/2 size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full ring-2 ring-card"
-              style={{ left: `${progress * 100}%`, background: color }}
+              className="absolute top-1/2 size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-foreground ring-2 ring-card"
+              style={{ left: `${progress * 100}%` }}
             />
           </span>
         )}
