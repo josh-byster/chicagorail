@@ -244,7 +244,7 @@ export function Home() {
         >
           <div className="flex items-end justify-between gap-4 pt-2">
             <div className="flex min-w-0 flex-1 flex-col gap-1">
-              {isToday && <LiveStatus updatedAt={board.dataUpdatedAt} />}
+              {isToday && <LiveStatus updatedAt={board.dataUpdatedAt} live={board.realtimeAvailable} />}
               <h2 className="truncate text-xl font-semibold tracking-tight">
                 {boardStop ? stationTitle(boardStop.stop_name) : '…'}
               </h2>
@@ -333,9 +333,13 @@ export function Home() {
   );
   const running = useMemo(() => [...vehicles].sort(bySoonestArrival), [vehicles]);
   // Metra's direction_id: 1 heads into Chicago, 0 heads out
-  const [inbound, setInbound] = useState(defaultInbound);
   const towardDowntown = useMemo(() => running.filter((v) => v.trip.direction_id === 1), [running]);
   const awayFromDowntown = useMemo(() => running.filter((v) => v.trip.direction_id !== 1), [running]);
+  // Mornings open on trains into the city, evenings on trains out, unless that side has none
+  const [chosenInbound, setInbound] = useState<boolean | null>(null);
+  const preferInbound = defaultInbound();
+  const inbound =
+    chosenInbound ?? ((preferInbound ? towardDowntown : awayFromDowntown).length > 0 ? preferInbound : !preferInbound);
   const trainHits = useMemo(
     () => (q ? running.filter((v) => trainMatches(v, q)) : inbound ? towardDowntown : awayFromDowntown),
     [running, q, inbound, towardDowntown, awayFromDowntown]

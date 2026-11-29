@@ -2,102 +2,104 @@
  * One train: the journey bar, stop list, cancellations, stops that open their
  * station, the way back, and the map following the train.
  */
-import type { Page } from '@playwright/test'
-import { at, expect, test } from './support.ts'
+import type { Page } from '@playwright/test';
+import { at, expect, test } from './support.ts';
 
-const open = (page: Page, trip: string) => page.goto(`/?train=${trip}&service_date=2026-11-27`)
+const open = (page: Page, trip: string) => page.goto(`/?train=${trip}&service_date=2026-11-27`);
 /** The train's stop list: an ordered list of buttons, each opening that station */
-const stops = (page: Page) => page.locator('main ol')
+const stops = (page: Page) => page.locator('main ol');
 const stop = (page: Page, name: string) =>
-  stops(page).getByRole('button').filter({ has: page.getByText(name, { exact: true }) })
+  stops(page)
+    .getByRole('button')
+    .filter({ has: page.getByText(name, { exact: true }) });
 
 test.describe('Train view', () => {
   test('a late train: delay, journey bar with the scheduled arrival crossed out', async ({ page }) => {
-    await at(page)
-    await open(page, 'BNSF_BN1299_V1_A')
-    await expect(page.getByRole('heading', { name: 'Chicago Union Station → Aurora' })).toBeVisible()
-    await expect(page.getByText('Train 1299')).toBeVisible()
-    await expect(page.getByText('22 min late').first()).toBeVisible()
+    await at(page);
+    await open(page, 'BNSF_BN1299_V1_A');
+    await expect(page.getByRole('heading', { name: 'Chicago Union Station → Aurora' })).toBeVisible();
+    await expect(page.getByText('Train 1299')).toBeVisible();
+    await expect(page.getByText('22 min late').first()).toBeVisible();
     // Departed 4:20, now due at Aurora 5:34 instead of 5:12
-    const bar = page.locator('main').getByText('1 hr 14 min').locator('..')
-    await expect(bar).toContainText('4:20 PM')
-    await expect(bar).toContainText('5:34 PM')
-    await expect(bar.locator('.line-through')).toHaveText('5:12 PM')
-  })
+    const bar = page.locator('main').getByText('1 hr 14 min').locator('..');
+    await expect(bar).toContainText('4:20 PM');
+    await expect(bar).toContainText('5:34 PM');
+    await expect(bar.locator('.line-through')).toHaveText('5:12 PM');
+  });
 
   test('lists every stop with its live time, the scheduled one crossed out', async ({ page }) => {
-    await at(page)
-    await open(page, 'BNSF_BN1299_V1_A')
-    await expect(stops(page).getByRole('listitem')).toHaveCount(6)
-    const naperville = stop(page, 'Naperville')
-    await expect(naperville).toContainText('5:20 PM')
-    await expect(naperville.locator('.line-through')).toHaveText('4:58 PM')
+    await at(page);
+    await open(page, 'BNSF_BN1299_V1_A');
+    await expect(stops(page).getByRole('listitem')).toHaveCount(6);
+    const naperville = stop(page, 'Naperville');
+    await expect(naperville).toContainText('5:20 PM');
+    await expect(naperville.locator('.line-through')).toHaveText('4:58 PM');
     // Stops already passed keep their scheduled time only
-    await expect(stop(page, 'Western Avenue').locator('.line-through')).toHaveCount(0)
-  })
+    await expect(stop(page, 'Western Avenue').locator('.line-through')).toHaveCount(0);
+  });
 
   test('an on-time train shows each time once', async ({ page }) => {
-    await at(page)
-    await open(page, 'BNSF_BN1301_V1_A')
-    await expect(stop(page, 'Lisle')).toContainText('5:10 PM')
-    await expect(page.locator('main .line-through')).toHaveCount(0)
-  })
+    await at(page);
+    await open(page, 'BNSF_BN1301_V1_A');
+    await expect(stop(page, 'Lisle')).toContainText('5:10 PM');
+    await expect(page.locator('main .line-through')).toHaveCount(0);
+  });
 
   test('a canceled train says so, with no journey bar and no doubled times', async ({ page }) => {
-    await at(page)
-    await open(page, 'BNSF_BN1303_V1_A')
-    await expect(page.getByText('Metra has canceled this train.')).toBeVisible()
-    await expect(page.getByText('Canceled').first()).toBeVisible()
-    await expect(stop(page, 'Naperville')).toHaveText(/^6:08 PM\s*Naperville$/)
-  })
+    await at(page);
+    await open(page, 'BNSF_BN1303_V1_A');
+    await expect(page.getByText('Metra has canceled this train.')).toBeVisible();
+    await expect(page.getByText('Canceled').first()).toBeVisible();
+    await expect(stop(page, 'Naperville')).toHaveText(/^6:08 PM\s*Naperville$/);
+  });
 
   test('a train that has not left yet runs on its schedule', async ({ page }) => {
-    await at(page)
-    await open(page, 'BNSF_BN1305_V1_A')
-    await expect(page.getByRole('heading', { name: 'Chicago Union Station → Aurora' })).toBeVisible()
-    await expect(page.getByText('6:00 PM').first()).toBeVisible()
-    await expect(page.getByText('52 min')).toBeVisible()
-  })
+    await at(page);
+    await open(page, 'BNSF_BN1305_V1_A');
+    await expect(page.getByRole('heading', { name: 'Chicago Union Station → Aurora' })).toBeVisible();
+    await expect(page.getByText('6:00 PM').first()).toBeVisible();
+    await expect(page.getByText('52 min')).toBeVisible();
+  });
 
   test('tapping a stop opens that station', async ({ page }) => {
-    await at(page)
-    await open(page, 'BNSF_BN1299_V1_A')
-    await stop(page, 'Naperville').click()
-    await expect(page).toHaveURL(/from=NAPERVILLE/)
-    await expect(page).not.toHaveURL(/train=/)
-    await expect(page.getByRole('heading', { name: 'Naperville Station' })).toBeVisible()
-  })
+    await at(page);
+    await open(page, 'BNSF_BN1299_V1_A');
+    await stop(page, 'Naperville').click();
+    await expect(page).toHaveURL(/from=NAPERVILLE/);
+    await expect(page).not.toHaveURL(/train=/);
+    await expect(page.getByRole('heading', { name: 'Naperville Station' })).toBeVisible();
+  });
 
   test('opened from the start screen, Back goes home', async ({ page }) => {
-    await at(page)
-    await open(page, 'BNSF_BN1299_V1_A')
-    await page.getByRole('button', { name: /Back/ }).click()
-    await expect(page).toHaveURL(/\/$/)
-    await expect(page.getByRole('heading', { name: /Good/ })).toBeVisible()
-  })
+    await at(page);
+    await open(page, 'BNSF_BN1299_V1_A');
+    await page.getByRole('button', { name: /Back/ }).click();
+    await expect(page).toHaveURL(/\/$/);
+    await expect(page.getByRole('heading', { name: /Good/ })).toBeVisible();
+  });
 
   test('an unknown train says it is not in the schedule', async ({ page }) => {
-    await at(page)
-    await open(page, 'NOPE_123')
-    await expect(page.getByRole('alert')).toBeVisible()
-  })
-})
+    await at(page);
+    await open(page, 'NOPE_123');
+    await expect(page.getByRole('alert')).toBeVisible();
+  });
+});
 
 test.describe('Map follows the open train', () => {
   test('dragging the map stops following; the locate button picks the train back up', async ({ page }) => {
-    await at(page)
-    await open(page, 'BNSF_BN1299_V1_A')
-    const follow = page.getByRole('button', { name: 'Follow train' })
-    await expect(page.getByRole('heading', { name: 'Chicago Union Station → Aurora' })).toBeVisible()
+    await at(page);
+    await open(page, 'BNSF_BN1299_V1_A');
+    const follow = page.getByRole('button', { name: 'Follow train' });
+    await expect(page.getByRole('heading', { name: 'Chicago Union Station → Aurora' })).toBeVisible();
     // Let the camera arrive, then drag the map well clear of the pane
-    await page.waitForTimeout(1800)
-    await expect(follow).toHaveCount(0)
-    await page.mouse.move(1100, 450)
-    await page.mouse.down()
-    await page.mouse.move(1000, 400, { steps: 8 })
-    await page.mouse.up()
-    await expect(follow).toBeVisible()
-    await follow.click()
-    await expect(follow).toHaveCount(0)
-  })
-})
+    await page.waitForTimeout(1800);
+    await expect(follow).toHaveCount(0);
+    await page.mouse.move(1100, 450);
+    await page.mouse.down();
+    await page.mouse.move(1000, 400, { steps: 8 });
+    await page.mouse.up();
+    await expect(follow).toBeVisible();
+    await follow.click();
+    await expect(follow).toHaveCount(0);
+  });
+});

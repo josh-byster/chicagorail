@@ -79,7 +79,8 @@ export function ScheduleBoard({
     );
   }
 
-  if (isError) {
+  // A failed refresh keeps the last board (its age shows above); only an empty one is an error
+  if (isError && rows.length === 0) {
     return (
       <Card className="border-destructive/40 p-4 text-sm text-destructive" role="alert">
         {error || 'Failed to load. Please try again.'}
@@ -115,7 +116,9 @@ export function ScheduleBoard({
             <li key={`${row.tripId}-${row.time}`}>
               <button
                 type="button"
-                onClick={() => navigate(trainPath(row.tripId, row.serviceDate, contextSearch), { viewTransition: true })}
+                onClick={() =>
+                  navigate(trainPath(row.tripId, row.serviceDate, contextSearch), { viewTransition: true })
+                }
                 className={`${gridClass} w-full py-3 text-left transition-colors hover:bg-muted/50`}
               >
                 <div className="flex flex-col">
@@ -128,7 +131,7 @@ export function ScheduleBoard({
                     </span>
                     {row.realtime && row.realtime.status !== 'on_time' && <StatusBadge realtime={row.realtime} />}
                   </span>
-                  {isToday && (
+                  {isToday && row.realtime?.status !== 'canceled' && row.realtime?.status !== 'skipped' && (
                     <span className="text-xs whitespace-nowrap text-muted-foreground tabular-nums">
                       {relativeDeparture(effectiveTime(row.time, row.realtime))}
                     </span>

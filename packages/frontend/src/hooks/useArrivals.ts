@@ -27,13 +27,12 @@ export interface UseArrivalsResult {
   error: string | null;
   /** Epoch ms of the last successful fetch, for the "updated Ns ago" line */
   dataUpdatedAt: number;
+  /** The last answer was fed by Metra's realtime */
+  realtimeAvailable: boolean;
   refetch: () => void;
 }
 
-export function useArrivals(
-  stopId: string | null,
-  options?: UseArrivalsOptions
-): UseArrivalsResult {
+export function useArrivals(stopId: string | null, options?: UseArrivalsOptions): UseArrivalsResult {
   const query = useQuery({
     // Query key uses empty string as fallback - query won't execute when disabled
     queryKey: queryKeys.arrivals.byStop(stopId ?? '', {
@@ -58,6 +57,7 @@ export function useArrivals(
     isLoading: query.isLoading,
     isFetching: query.isFetching,
     dataUpdatedAt: query.dataUpdatedAt,
+    realtimeAvailable: query.data?.realtimeAvailable ?? false,
     isError: query.isError,
     error: query.error ? getErrorMessage(query.error) : null,
     refetch: query.refetch,

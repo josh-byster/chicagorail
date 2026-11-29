@@ -29,6 +29,8 @@ export interface UseDeparturesResult {
   error: string | null;
   /** Epoch ms of the last successful fetch, for the "updated Ns ago" line */
   dataUpdatedAt: number;
+  /** The last answer was fed by Metra's realtime */
+  realtimeAvailable: boolean;
   refetch: () => void;
 }
 
@@ -41,10 +43,7 @@ export interface UseDeparturesResult {
  * @example
  * const { data, isLoading, error } = useDepartures('OGILVIE', { date: '2024-01-15' });
  */
-export function useDepartures(
-  stopId: string | null,
-  options?: UseDeparturesOptions
-): UseDeparturesResult {
+export function useDepartures(stopId: string | null, options?: UseDeparturesOptions): UseDeparturesResult {
   const query = useQuery({
     // Query key uses empty string as fallback - query won't execute when disabled
     queryKey: queryKeys.departures.byStop(stopId ?? '', {
@@ -69,6 +68,7 @@ export function useDepartures(
     isLoading: query.isLoading,
     isFetching: query.isFetching,
     dataUpdatedAt: query.dataUpdatedAt,
+    realtimeAvailable: query.data?.realtimeAvailable ?? false,
     isError: query.isError,
     error: query.error ? getErrorMessage(query.error) : null,
     refetch: query.refetch,

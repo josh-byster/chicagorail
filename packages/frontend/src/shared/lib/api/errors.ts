@@ -58,10 +58,8 @@ export function getErrorMessage(error: unknown): string {
   if (isNetworkError(error)) {
     return 'Unable to connect. Please check your internet connection.';
   }
-  if (error instanceof Error) {
-    return error.message;
-  }
-  return 'An unexpected error occurred';
+  // Anything else is a bug or an answer we couldn't read: don't show its internals
+  return 'Something went wrong loading this. Try again in a moment.';
 }
 
 /**

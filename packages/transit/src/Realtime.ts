@@ -345,6 +345,14 @@ const finishedLongAgo = (feed: Feed, trip: Trip, serviceDate: ServiceDate, snaps
  * reported date, older than `maxAgeMs`, or still reporting under a trip that
  * reached its last stop long ago (by Metra's prediction, else the schedule) are left out.
  */
+/** The first stop from `index` on that the train will actually make: Metra may say it is skipping some */
+const nextCall = (feed: Feed, snapshot: Snapshot, trip: Trip, serviceDate: ServiceDate, index: number): number => {
+  const calling = trip.stopTimes.findIndex(
+    (_, i) => i >= index && predict(feed, snapshot, trip, serviceDate, i, "arrival").state !== "skipped"
+  )
+  return calling === -1 ? index : calling
+}
+
 export const vehiclesInService = (
   feed: Feed,
   snapshot: Snapshot,
@@ -358,7 +366,8 @@ export const vehiclesInService = (
       const serviceDate = vehicle.startDate ?? inferServiceDate(feed, trip, snapshot.fetchedAt)
       if (serviceDate === undefined || !runsOn(feed, trip, serviceDate)) return []
       if (finishedLongAgo(feed, trip, serviceDate, snapshot, vehicle.timestamp)) return []
-      return [{ vehicle, trip, serviceDate, stopIndex: stopIndexOf(feed, trip, serviceDate, vehicle) }]
+      const heading = stopIndexOf(feed, trip, serviceDate, vehicle)
+      return [{ vehicle, trip, serviceDate, stopIndex: heading === undefined ? undefined : nextCall(feed, snapshot, trip, serviceDate, heading) }]
     })
   })
 

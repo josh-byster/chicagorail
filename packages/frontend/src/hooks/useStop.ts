@@ -55,13 +55,13 @@ export function useStop(stopId: string | null): UseStopResult {
   const query = useQuery({
     // Query key uses empty string as fallback - query won't execute when disabled
     queryKey: queryKeys.stops.detail(stopId ?? ''),
-    queryFn: () => api.getDepartures(stopId!, { limit: 1 }),
+    queryFn: () => api.getStop(stopId!),
     enabled: !!stopId && !cachedStop,
     staleTime: QUERY_CONFIG.staleTime.stops,
   });
 
   return {
-    data: cachedStop ?? query.data?.stop ?? null,
+    data: cachedStop ?? query.data ?? null,
     isLoading: !cachedStop && query.isLoading,
     isError: query.isError,
     error: query.error ? getErrorMessage(query.error) : null,

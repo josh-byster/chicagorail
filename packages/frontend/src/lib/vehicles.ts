@@ -22,8 +22,11 @@ export const byLineAndNumber = (a: Vehicle, b: Vehicle) =>
   a.route.route_id.localeCompare(b.route.route_id) ||
   numberOf(a).localeCompare(numberOf(b), undefined, { numeric: true });
 
-/** Mornings lean toward downtown, evenings away from it */
-export const defaultInbound = () => new Date().getHours() < 12;
+/** Mornings (4 AM to noon) lean toward downtown; afternoons, evenings and late night away from it */
+export const defaultInbound = () => {
+  const hour = new Date().getHours();
+  return hour >= 4 && hour < 12;
+};
 
 /** Soonest to reach its last stop first, by Metra's prediction else the schedule */
 export const bySoonestArrival = (a: Vehicle, b: Vehicle): number => {

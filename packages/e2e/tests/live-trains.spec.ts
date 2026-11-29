@@ -6,125 +6,130 @@
  *   away:            1301 (on time), 1299 (22 min late), 2101 (3 min late)
  * plus 1297, which Metra still reports parked at Aurora long after it arrived.
  */
-import { chicago, at, expect, test } from './support.ts'
+import { chicago, at, expect, test } from './support.ts';
 
-const liveTrains = (page: import('@playwright/test').Page) => page.getByRole('button', { name: /^Live trains/ })
+const liveTrains = (page: import('@playwright/test').Page) => page.getByRole('button', { name: /^Live trains/ });
 const rows = (page: import('@playwright/test').Page) =>
-  page.locator('section').filter({ has: page.getByRole('tablist') }).getByRole('button').filter({ hasText: / to / })
+  page
+    .locator('section')
+    .filter({ has: page.getByRole('tablist') })
+    .getByRole('button')
+    .filter({ hasText: / to / });
 
 test.describe('Live trains', () => {
   test('counts trains in service, leaving out one parked long after its last stop', async ({ page }) => {
-    await at(page)
-    await page.goto('/')
-    await expect(liveTrains(page)).toHaveAccessibleName(/Live trains\s*5/)
-    await expect(liveTrains(page)).toHaveAttribute('aria-expanded', 'false')
-  })
+    await at(page);
+    await page.goto('/');
+    await expect(liveTrains(page)).toHaveAccessibleName(/Live trains\s*5/);
+    await expect(liveTrains(page)).toHaveAttribute('aria-expanded', 'false');
+  });
 
   test('opens to trains leaving downtown in the evening, split by direction with counts', async ({ page }) => {
-    await at(page)
-    await page.goto('/')
-    await liveTrains(page).click()
-    await expect(page.getByRole('tab', { name: /From downtown\s*3/ })).toHaveAttribute('aria-selected', 'true')
-    await expect(page.getByRole('tab', { name: /To downtown\s*2/ })).toHaveAttribute('aria-selected', 'false')
-    await expect(rows(page)).toHaveCount(3)
-  })
+    await at(page);
+    await page.goto('/');
+    await liveTrains(page).click();
+    await expect(page.getByRole('tab', { name: /From downtown\s*3/ })).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByRole('tab', { name: /To downtown\s*2/ })).toHaveAttribute('aria-selected', 'false');
+    await expect(rows(page)).toHaveCount(3);
+  });
 
   test('opens to trains heading downtown in the morning', async ({ page }) => {
-    await at(page, chicago('2026-11-27', '09:00'))
-    await page.goto('/')
-    await liveTrains(page).click()
-    await expect(page.getByRole('tab', { name: /To downtown/ })).toHaveAttribute('aria-selected', 'true')
-  })
+    await at(page, chicago('2026-11-27', '09:00'));
+    await page.goto('/');
+    await liveTrains(page).click();
+    await expect(page.getByRole('tab', { name: /To downtown/ })).toHaveAttribute('aria-selected', 'true');
+  });
 
   test('lists trains soonest to arrive first, with arrival time and next stop', async ({ page }) => {
-    await at(page)
-    await page.goto('/')
-    await liveTrains(page).click()
+    await at(page);
+    await page.goto('/');
+    await liveTrains(page).click();
     // Arrivals at the last stop: 1301 5:32, 1299 5:34 (5:12 + 22 late), 2101 6:23 (6:20 + 3 late)
     await expect(rows(page)).toHaveText([
       /1301 to Aurora.*5:32.*Lisle in 10 min/,
       /1299 to Aurora.*5:34.*Lisle in 12 min/,
       /2101 to Fox Lake.*6:23.*Glenview in 23 min/,
-    ])
-  })
+    ]);
+  });
 
   test('switching direction shows the other trains, also soonest first', async ({ page }) => {
-    await at(page)
-    await page.goto('/')
-    await liveTrains(page).click()
-    await page.getByRole('tab', { name: /To downtown/ }).click()
+    await at(page);
+    await page.goto('/');
+    await liveTrains(page).click();
+    await page.getByRole('tab', { name: /To downtown/ }).click();
     // 1200 reaches Union Station 5:28 (5:22 + 6), 2100 at 5:30
-    await expect(rows(page)).toHaveText([/1200 to Chicago Union Station.*5:28/, /2100 to Chicago Union Station.*5:30/])
-  })
+    await expect(rows(page)).toHaveText([/1200 to Chicago Union Station.*5:28/, /2100 to Chicago Union Station.*5:30/]);
+  });
 
   test('says "Arriving" rather than repeating the destination for a train on its last leg', async ({ page }) => {
-    await at(page)
-    await page.goto('/')
-    await liveTrains(page).click()
-    await page.getByRole('tab', { name: /To downtown/ }).click()
+    await at(page);
+    await page.goto('/');
+    await liveTrains(page).click();
+    await page.getByRole('tab', { name: /To downtown/ }).click();
     // 1200 is between Western Avenue and Union Station, due 5:28
-    await expect(rows(page).filter({ hasText: '1200' })).toContainText('Arriving in 28 min')
-    await expect(rows(page).filter({ hasText: '1200' })).not.toContainText('Chicago Union Station in')
-  })
+    await expect(rows(page).filter({ hasText: '1200' })).toContainText('Arriving in 28 min');
+    await expect(rows(page).filter({ hasText: '1200' })).not.toContainText('Chicago Union Station in');
+  });
 
   test('collapses again', async ({ page }) => {
-    await at(page)
-    await page.goto('/')
-    await liveTrains(page).click()
-    await expect(page.getByRole('tablist')).toBeVisible()
-    await liveTrains(page).click()
-    await expect(page.getByRole('tablist')).toBeHidden()
-  })
+    await at(page);
+    await page.goto('/');
+    await liveTrains(page).click();
+    await expect(page.getByRole('tablist')).toBeVisible();
+    await liveTrains(page).click();
+    await expect(page.getByRole('tablist')).toBeHidden();
+  });
 
   test('a train row opens that train', async ({ page }) => {
-    await at(page)
-    await page.goto('/')
-    await liveTrains(page).click()
-    await rows(page).filter({ hasText: '1299' }).click()
-    await expect(page).toHaveURL(/train=BNSF_BN1299_V1_A/)
-    await expect(page.getByRole('heading', { name: 'Chicago Union Station → Aurora' })).toBeVisible()
-  })
+    await at(page);
+    await page.goto('/');
+    await liveTrains(page).click();
+    await rows(page).filter({ hasText: '1299' }).click();
+    await expect(page).toHaveURL(/train=BNSF_BN1299_V1_A/);
+    await expect(page.getByRole('heading', { name: 'Chicago Union Station → Aurora' })).toBeVisible();
+  });
 
   test('without realtime there are no live trains to show', async ({ page }) => {
-    await at(page, undefined, 'schedule')
-    await page.goto('/')
-    await expect(page.getByRole('heading', { name: /Good (morning|afternoon|evening)/ })).toBeVisible()
-    await expect(liveTrains(page)).toHaveCount(0)
-  })
+    await at(page, undefined, 'schedule');
+    await page.goto('/');
+    await expect(page.getByRole('heading', { name: /Good (morning|afternoon|evening)/ })).toBeVisible();
+    await expect(liveTrains(page)).toHaveCount(0);
+  });
 
   test('with realtime but nothing running, there is no list either', async ({ page }) => {
-    await at(page, undefined, 'empty')
-    await page.goto('/')
-    await expect(page.getByRole('textbox', { name: 'Search stations, trains or lines' })).toBeVisible()
-    await expect(liveTrains(page)).toHaveCount(0)
-  })
-})
+    await at(page, undefined, 'empty');
+    await page.goto('/');
+    await expect(page.getByRole('textbox', { name: 'Search stations, trains or lines' })).toBeVisible();
+    await expect(liveTrains(page)).toHaveCount(0);
+  });
+});
 
 test.describe('Search', () => {
-  const search = (page: import('@playwright/test').Page) => page.getByRole('textbox', { name: 'Search stations, trains or lines' })
+  const search = (page: import('@playwright/test').Page) =>
+    page.getByRole('textbox', { name: 'Search stations, trains or lines' });
 
   test('finds stations by name and opens one', async ({ page }) => {
-    await at(page)
-    await page.goto('/')
-    await search(page).fill('north')
-    await page.getByRole('button', { name: 'Northbrook' }).click()
-    await expect(page).toHaveURL(/from=NBROOK/)
-    await expect(page.getByRole('heading', { name: 'Northbrook Station' })).toBeVisible()
-  })
+    await at(page);
+    await page.goto('/');
+    await search(page).fill('north');
+    await page.getByRole('button', { name: 'Northbrook' }).click();
+    await expect(page).toHaveURL(/from=NBROOK/);
+    await expect(page.getByRole('heading', { name: 'Northbrook Station' })).toBeVisible();
+  });
 
   test('finds a running train by its number', async ({ page }) => {
-    await at(page)
-    await page.goto('/')
-    await search(page).fill('2101')
-    await expect(page.getByRole('heading', { name: 'Trains' })).toBeVisible()
-    await expect(page.getByRole('button', { name: /2101 to Fox Lake/ })).toBeVisible()
-    await expect(page.getByRole('button', { name: /1299 to Aurora/ })).toHaveCount(0)
-  })
+    await at(page);
+    await page.goto('/');
+    await search(page).fill('2101');
+    await expect(page.getByRole('heading', { name: 'Trains' })).toBeVisible();
+    await expect(page.getByRole('button', { name: /2101 to Fox Lake/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: /1299 to Aurora/ })).toHaveCount(0);
+  });
 
   test('says when nothing matches', async ({ page }) => {
-    await at(page)
-    await page.goto('/')
-    await search(page).fill('zzzz')
-    await expect(page.getByText('Nothing matches “zzzz”.')).toBeVisible()
-  })
-})
+    await at(page);
+    await page.goto('/');
+    await search(page).fill('zzzz');
+    await expect(page.getByText('Nothing matches “zzzz”.')).toBeVisible();
+  });
+});

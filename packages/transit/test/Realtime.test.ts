@@ -169,6 +169,18 @@ describe("vehiclesInService", () => {
     assert.deepStrictEqual(summary(parked), [])
   })
 
+  it("heads for the next stop the train will make, past stops Metra says it will skip", () => {
+    const heading = position({ startDate: friday, currentStopSequence: 2 })
+    const skipping: R.Snapshot = {
+      ...withVehicles([heading]),
+      tripUpdates: new Map([
+        [trip("T1"), [update({ stopTimeUpdates: [{ stopSequence: 2, relationship: "skipped" }] })]]
+      ])
+    }
+    assert.deepStrictEqual(summary(withVehicles([heading])), ["T1 2026-11-27 1"])
+    assert.deepStrictEqual(summary(skipping), ["T1 2026-11-27 2"])
+  })
+
   it("works out the next stop from the position when Metra doesn't say", () => {
     // Between Naperville (B) and Western Ave (C), nearer Naperville
     const s = withVehicles([position({ startDate: friday, latitude: 41.79, longitude: -88.05 })])

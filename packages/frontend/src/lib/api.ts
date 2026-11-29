@@ -54,9 +54,7 @@ interface Problem {
  * Unwraps an openapi-fetch result, turning problems into ApiError and
  * transport failures into NetworkError.
  */
-async function call<T>(
-  request: () => Promise<{ data?: T; error?: unknown; response: Response }>
-): Promise<T> {
+async function call<T>(request: () => Promise<{ data?: T; error?: unknown; response: Response }>): Promise<T> {
   let result: { data?: T; error?: unknown; response: Response };
   try {
     result = await request();
@@ -207,6 +205,14 @@ class ApiClient {
     };
   }
 
+  /** One station */
+  async getStop(stopId: string, options?: RequestOptions): Promise<Stop> {
+    const data = await call(() =>
+      client.GET('/v1/stops/{stop_id}', { params: { path: { stop_id: stopId } }, signal: options?.signal })
+    );
+    return toStop(data);
+  }
+
   /** Trains a rider can board at a station */
   async getDepartures(
     stopId: string,
@@ -230,6 +236,7 @@ class ApiClient {
       stop: toStop(data.stop),
       departures: data.events.filter(onServiceDay(params?.date)).map(toDeparture),
       timestamp: data.generated_at,
+      realtimeAvailable: data.realtime.available,
     };
   }
 
@@ -256,6 +263,7 @@ class ApiClient {
       stop: toStop(data.stop),
       arrivals: data.events.filter(onServiceDay(params?.date)).map(toArrival),
       timestamp: data.generated_at,
+      realtimeAvailable: data.realtime.available,
     };
   }
 
@@ -317,7 +325,11 @@ class ApiClient {
    * One train on one service day. Without a service date, today's service is
    * tried first, then yesterday's (a train still running after midnight).
    */
-  async getTripDetails(tripId: string, serviceDate?: string, options?: RequestOptions): Promise<GetTripDetailsResponse> {
+  async getTripDetails(
+    tripId: string,
+    serviceDate?: string,
+    options?: RequestOptions
+  ): Promise<GetTripDetailsResponse> {
     const fetchDay = (service_date: string) =>
       call(() =>
         client.GET('/v1/trips/{trip_id}/{service_date}', {
@@ -357,7 +369,9 @@ class ApiClient {
             vehicle: {
               latitude: vehicle.lat,
               longitude: vehicle.lon,
-              ...(vehicle.current_stop_sequence !== null ? { current_stop_sequence: vehicle.current_stop_sequence } : {}),
+              ...(vehicle.current_stop_sequence !== null
+                ? { current_stop_sequence: vehicle.current_stop_sequence }
+                : {}),
               ...(vehicle.current_status !== null ? { current_status: vehicle.current_status } : {}),
               timestamp: vehicle.measured_at,
             },

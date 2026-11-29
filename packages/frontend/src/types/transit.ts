@@ -97,12 +97,16 @@ export interface GetDeparturesResponse {
   stop: Stop;
   departures: Departure[];
   timestamp: string;
+  /** Metra's realtime fed this answer; false means times are the schedule alone */
+  realtimeAvailable: boolean;
 }
 
 export interface GetArrivalsResponse {
   stop: Stop;
   arrivals: Arrival[];
   timestamp: string;
+  /** Metra's realtime fed this answer; false means times are the schedule alone */
+  realtimeAvailable: boolean;
 }
 
 export interface FindDirectTripsResponse {
