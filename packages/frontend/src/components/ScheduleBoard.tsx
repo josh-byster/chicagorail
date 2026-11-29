@@ -115,7 +115,7 @@ export function ScheduleBoard({
             >
               <div className="flex flex-col">
                 <span
-                  className={`text-sm font-semibold whitespace-nowrap tabular-nums ${row.realtime?.status === 'canceled' ? 'text-muted-foreground line-through' : ''}`}
+                  className={`font-heading text-[15px] font-bold whitespace-nowrap tabular-nums ${row.realtime?.status === 'canceled' ? 'text-muted-foreground line-through' : ''}`}
                 >
                   {utils.formatTime(effectiveTime(row.time, row.realtime))}
                 </span>

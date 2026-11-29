@@ -69,7 +69,7 @@ export function StationPickerProvider({ children }: { children: React.ReactNode 
             className="fixed inset-x-0 top-[12vh] z-50 mx-auto flex max-h-[72vh] w-[calc(100%-2rem)] max-w-lg flex-col overflow-hidden rounded-xl border bg-popover text-popover-foreground shadow-lg data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95"
           >
             <Dialog.Title className="sr-only">{label}</Dialog.Title>
-            <StationPickerBody
+            <StationSearch
               field={field ?? 'from'}
               query={query}
               onQueryChange={setQuery}
@@ -83,15 +83,31 @@ export function StationPickerProvider({ children }: { children: React.ReactNode 
   );
 }
 
-interface StationPickerBodyProps {
+interface StationSearchProps {
   field: StationField;
   query: string;
   onQueryChange: (value: string) => void;
   onSelect: (stop: Stop) => void;
   onClose: () => void;
+  /** `inline`: the field itself turns into the search, with results right under it */
+  variant?: 'dialog' | 'inline';
+  /** Shown above the input in the inline variant, like the field it replaces */
+  label?: string;
+  icon?: React.ReactNode;
 }
 
-function StationPickerBody({ field, query, onQueryChange, onSelect, onClose }: StationPickerBodyProps) {
+/** Station search: the ⌘K dialog's body, or inline in place of a From / To field */
+export function StationSearch({
+  field,
+  query,
+  onQueryChange,
+  onSelect,
+  onClose,
+  variant = 'dialog',
+  label,
+  icon,
+}: StationSearchProps) {
+  const inline = variant === 'inline';
   const { fromId, toId, dateString } = useTripParams();
   const fixedId = field === 'to' ? fromId : toId;
   const connections = useQuery({
@@ -112,8 +128,40 @@ function StationPickerBody({ field, query, onQueryChange, onSelect, onClose }: S
   const groupClass = 'px-2 [&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-muted-foreground';
 
   return (
-    <Command className="rounded-none bg-transparent focus-within:ring-0" shouldFilter={false}>
-      <div className="flex h-12 items-center gap-2 border-b px-3">
+    <Command className={cn('rounded-none bg-transparent focus-within:ring-0', inline && 'overflow-visible')} shouldFilter={false}>
+      {inline ? (
+        <div className="sticky top-[57px] z-[5] -mx-1 -mt-1 bg-card px-1 pt-1 pb-2">
+        <div className="flex h-16 items-center gap-3.5 rounded-xl border border-ring bg-background pr-2 pl-4 shadow-xs ring-[3px] ring-ring/30 dark:bg-input/30">
+          {icon ?? <Search className="size-5 shrink-0 text-muted-foreground" />}
+          <span className="flex min-w-0 flex-1 flex-col leading-tight">
+            {label && <span className="text-xs font-medium text-muted-foreground">{label}</span>}
+            <CommandPrimitive.Input
+              autoFocus
+              value={query}
+              onValueChange={onQueryChange}
+              onKeyDown={(e) => {
+                if (e.key === 'Escape') {
+                  e.preventDefault();
+                  onClose();
+                }
+              }}
+              placeholder="Search stations"
+              aria-label={label ? `${label}: search stations` : 'Search stations'}
+              className="min-w-0 bg-transparent text-base font-medium outline-none placeholder:text-muted-foreground"
+            />
+          </span>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Cancel"
+            className="flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
+          >
+            <X className="size-4" />
+          </button>
+        </div>
+        </div>
+      ) : (
+        <div className="flex h-12 items-center gap-2 border-b px-3">
         <Search className="size-4 shrink-0 text-muted-foreground" />
         <CommandPrimitive.Input
           autoFocus
@@ -132,15 +180,16 @@ function StationPickerBody({ field, query, onQueryChange, onSelect, onClose }: S
           <X className="size-4" />
         </button>
       </div>
+      )}
 
-      {connections.data && (
+      {connections.data && !inline && (
         <p className="border-b bg-muted/40 px-4 py-2.5 text-xs text-muted-foreground">
           Direct trains {field === 'to' ? 'from' : 'to'}{' '}
           <strong className="font-medium text-foreground">{connections.data.stop.stop_name}</strong>
           {' · '}{dateString}. Availability covers the whole day.
         </p>
       )}
-      <CommandList className="max-h-none flex-1 overflow-y-auto py-2">
+      <CommandList className={cn('max-h-none flex-1 py-2', inline ? '-mx-2 mt-1 overflow-visible' : 'overflow-y-auto')}>
         {fixedId && connections.isPending && (
           <p role="status" className="px-4 py-6 text-center text-sm text-muted-foreground">Checking direct connections…</p>
         )}
@@ -162,11 +211,11 @@ function StationPickerBody({ field, query, onQueryChange, onSelect, onClose }: S
                 {query.trim() ? 'No matching direct connections.' : 'No direct trains on this date. Try another date.'}
               </p>
             )}
-            {unavailable.length > 0 && (
-              <CommandGroup heading="Unavailable for this trip" className={groupClass}>
+            {unavailable.length > 0 && (!inline || query.trim()) && (
+              <CommandGroup heading={inline ? 'No direct train' : 'Unavailable for this trip'} className={groupClass}>
                 {unavailable.map(stop => (
                   <StationRow key={stop.stop_id} stop={stop} onSelect={onSelect}
-                    unavailableReason={stop.stop_id === fixedId ? 'Same station' : 'No direct train on this date'} />
+                    unavailableReason={inline ? '' : stop.stop_id === fixedId ? 'Same station' : 'No direct train on this date'} unavailable />
                 ))}
               </CommandGroup>
             )}
@@ -193,7 +242,7 @@ function StationPickerBody({ field, query, onQueryChange, onSelect, onClose }: S
         )}
       </CommandList>
 
-      <div className="hidden items-center gap-4 border-t bg-muted/40 px-4 py-2 text-xs text-muted-foreground sm:flex">
+      <div className={cn('hidden items-center gap-4 border-t bg-muted/40 px-4 py-2 text-xs text-muted-foreground', !inline && 'sm:flex')}>
         <span className="flex items-center gap-1.5"><Kbd>↑</Kbd><Kbd>↓</Kbd> to move</span>
         <span className="flex items-center gap-1.5"><Kbd>↵</Kbd> to select</span>
         <span className="flex items-center gap-1.5"><Kbd>esc</Kbd> to close</span>
@@ -202,21 +251,23 @@ function StationPickerBody({ field, query, onQueryChange, onSelect, onClose }: S
   );
 }
 
-function StationRow({ stop, onSelect, unavailableReason }: {
+function StationRow({ stop, onSelect, unavailableReason, unavailable }: {
   stop: Stop;
   onSelect: (stop: Stop) => void;
   unavailableReason?: string;
+  unavailable?: boolean;
 }) {
+  const off = unavailable || !!unavailableReason;
   return (
     <CommandItem
       value={stop.stop_id}
-      disabled={!!unavailableReason}
-      onSelect={() => { if (!unavailableReason) onSelect(stop); }}
+      disabled={off}
+      onSelect={() => { if (!off) onSelect(stop); }}
       className="cursor-pointer gap-3 rounded-md px-2 py-2 data-[selected=true]:bg-accent data-[selected=true]:text-accent-foreground data-[disabled=true]:opacity-100"
     >
       <MapPin className="size-4 shrink-0 text-muted-foreground" />
       <div className="flex min-w-0 flex-col gap-0.5">
-        <span className={cn('truncate text-sm font-medium', unavailableReason && 'text-muted-foreground line-through')}>{stop.stop_name}</span>
+        <span className={cn('truncate text-sm font-medium', off && 'text-muted-foreground line-through')}>{stop.stop_name}</span>
         {(unavailableReason || stop.stop_desc) && (
           <span className="text-xs text-muted-foreground">{unavailableReason || stop.stop_desc}</span>
         )}

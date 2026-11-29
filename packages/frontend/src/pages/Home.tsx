@@ -16,6 +16,7 @@ import {
   ArrowRight,
   ChevronDown,
   Bookmark,
+  CircleDot,
   MapPin,
   Moon,
   RefreshCw,
@@ -32,6 +33,9 @@ import { DepartureBoard } from '@/components/DepartureBoard';
 import { ArrivalBoard } from '@/components/ArrivalBoard';
 import { LineFilter } from '@/components/LineFilter';
 import { DateChooser, TrainRow, TripFields } from '@/components/TripPlanner';
+import { StationSearch } from '@/components/StationPicker';
+import type { StationField } from '@/hooks/useStationPicker';
+import type { Stop } from '@/types/transit';
 import { byLineAndNumber, trainMatches } from '@/lib/vehicles';
 import { TrainView } from '@/components/TrainView';
 import { useVehicles } from '@/hooks/useVehicles';
@@ -323,7 +327,14 @@ export function Home() {
     [q]
   );
   const running = useMemo(() => [...vehicles].sort(byLineAndNumber), [vehicles]);
-  const trainHits = useMemo(() => running.filter((v) => trainMatches(v, q)), [running, q]);
+  // Metra's direction_id: 1 heads into Chicago, 0 heads out
+  const [inbound, setInbound] = useState(() => new Date().getHours() < 12);
+  const towardDowntown = useMemo(() => running.filter((v) => v.trip.direction_id === 1), [running]);
+  const awayFromDowntown = useMemo(() => running.filter((v) => v.trip.direction_id !== 1), [running]);
+  const trainHits = useMemo(
+    () => (q ? running.filter((v) => trainMatches(v, q)) : inbound ? towardDowntown : awayFromDowntown),
+    [running, q, inbound, towardDowntown, awayFromDowntown]
+  );
   const sectionLabel = 'px-2 pb-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase';
 
   const start = (
@@ -344,7 +355,7 @@ export function Home() {
         </button>
       </div>
       <div>
-        <h1 className="text-4xl font-semibold tracking-tight">{greeting}.</h1>
+        <h1 className="text-4xl font-bold tracking-tight">{greeting}.</h1>
       </div>
 
       <label className="flex h-14 items-center gap-3.5 rounded-xl border bg-background px-4 shadow-xs focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50 dark:bg-input/30">
@@ -391,12 +402,17 @@ export function Home() {
           type="button"
           onClick={() => setShowRunning((open) => !open)}
           aria-expanded={showRunning}
-          className="inline-flex h-10 w-fit items-center gap-2 rounded-xl border bg-background px-3.5 text-sm font-medium shadow-xs transition-colors hover:bg-accent dark:bg-input/30"
+          className="group -mx-2 -mb-3 flex items-center gap-2 rounded-lg px-2 py-2 text-left transition-colors hover:bg-accent"
         >
-          <TrainFront className="size-4 text-muted-foreground" />
-          {vehicles.length} trains running
+          <span className="font-heading text-lg font-bold tracking-tight">Running now</span>
+          <span className="font-heading text-lg font-semibold text-muted-foreground tabular-nums">
+            {vehicles.length}
+          </span>
           <ChevronDown
-            className={cn('size-4 text-muted-foreground transition-transform', showRunning && 'rotate-180')}
+            className={cn(
+              'ml-auto size-5 text-muted-foreground transition-transform group-hover:text-foreground',
+              showRunning && 'rotate-180'
+            )}
           />
         </button>
       )}
@@ -428,7 +444,33 @@ export function Home() {
 
       {(q ? trainHits.length > 0 : showRunning && vehicles.length > 0) && (
         <section className="-mx-2 flex flex-col">
-          {q && <h2 className={sectionLabel}>Trains</h2>}
+          {q ? (
+            <h2 className={sectionLabel}>Trains</h2>
+          ) : (
+            <div className="mx-2 mb-2 grid grid-cols-2 gap-1 rounded-xl bg-muted p-1" role="tablist">
+              {[
+                { on: true, label: 'To downtown', n: towardDowntown.length },
+                { on: false, label: 'From downtown', n: awayFromDowntown.length },
+              ].map((tab) => (
+                <button
+                  key={tab.label}
+                  type="button"
+                  role="tab"
+                  aria-selected={inbound === tab.on}
+                  onClick={() => setInbound(tab.on)}
+                  className={cn(
+                    'flex h-9 items-center justify-center gap-1.5 rounded-lg text-sm font-medium transition-colors',
+                    inbound === tab.on
+                      ? 'bg-background text-foreground shadow-xs dark:bg-input/50'
+                      : 'text-muted-foreground hover:text-foreground'
+                  )}
+                >
+                  {tab.label}
+                  <span className="text-muted-foreground tabular-nums">{tab.n}</span>
+                </button>
+              ))}
+            </div>
+          )}
           {trainHits.map((v) => (
             <TrainRow
               key={`${v.trip.trip_id}-${v.service_date}`}
@@ -452,6 +494,16 @@ export function Home() {
       </p>
     </div>
   );
+
+  // Tapping From or To turns that field into the search, right where it is
+  const [editing, setEditing] = useState<StationField | null>(null);
+  const pickInline = (stop: Stop) => {
+    if (editing === 'to') setTo(stop);
+    else setFrom(stop);
+    setEditing(null);
+    setStationQuery('');
+  };
+  const [stationQuery, setStationQuery] = useState('');
 
   /** Everything past the start: a back arrow, then the question and its answer */
   const detail = (
@@ -481,25 +533,53 @@ export function Home() {
           />
         ) : (
           <>
-            <div className="flex flex-col gap-4">
-              <TripFields
-                fromStop={fromStop}
-                toStop={toStop}
-                fromRoutes={routesAtOrigin}
-                onClearFrom={() => setFrom(null)}
-                onClearTo={() => setTo(null)}
-                onSwap={swap}
+            {editing ? (
+              <StationSearch
+                variant="inline"
+                field={editing}
+                label={editing === 'to' ? 'To' : 'From'}
+                icon={
+                  editing === 'to' ? (
+                    <MapPin className="size-5 shrink-0 text-muted-foreground" />
+                  ) : (
+                    <CircleDot className="size-5 shrink-0 text-muted-foreground" />
+                  )
+                }
+                query={stationQuery}
+                onQueryChange={setStationQuery}
+                onSelect={pickInline}
+                onClose={() => {
+                  setEditing(null);
+                  setStationQuery('');
+                }}
               />
-              <div>
-                <DateChooser
-                  selectedDate={selectedDate}
-                  isToday={isToday}
-                  isTomorrow={isTomorrow}
-                  onDateChange={setDate}
-                />
-              </div>
-            </div>
-            {answers}
+            ) : (
+              <>
+                <div className="flex flex-col gap-4">
+                  <TripFields
+                    onEdit={(field) => {
+                      setStationQuery('');
+                      setEditing(field);
+                    }}
+                    fromStop={fromStop}
+                    toStop={toStop}
+                    fromRoutes={routesAtOrigin}
+                    onClearFrom={() => setFrom(null)}
+                    onClearTo={() => setTo(null)}
+                    onSwap={swap}
+                  />
+                  <div>
+                    <DateChooser
+                      selectedDate={selectedDate}
+                      isToday={isToday}
+                      isTomorrow={isTomorrow}
+                      onDateChange={setDate}
+                    />
+                  </div>
+                </div>
+                {answers}
+              </>
+            )}
           </>
         )}
       </div>

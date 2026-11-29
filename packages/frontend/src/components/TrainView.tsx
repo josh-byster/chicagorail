@@ -155,7 +155,7 @@ export function TrainView({ tripId, serviceDate, dateParam, onClose }: TrainView
           </span>
         </div>
         <div className="flex flex-col gap-1">
-          <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
+          <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
             {origin?.stop.stop_name} &rarr; {trip.trip_headsign}
           </h1>
           <p className="text-sm text-muted-foreground tabular-nums">

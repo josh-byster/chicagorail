@@ -5,11 +5,11 @@
 
 import { useState } from 'react';
 import { ArrowUpDown, CalendarDays, CircleDot, MapPin, X } from 'lucide-react';
-import { format } from 'date-fns';
+import { format, startOfToday } from 'date-fns';
 import { Calendar } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { RouteDot } from '@/components/RouteBadge';
-import { useStationPicker } from '@/hooks/useStationPicker';
+import { useStationPicker, type StationField } from '@/hooks/useStationPicker';
 import { APP_CONFIG } from '@/config';
 import { cn } from '@/lib/utils';
 import { numberOf } from '@/lib/vehicles';
@@ -24,11 +24,14 @@ interface TripFieldsProps {
   onClearFrom: () => void;
   onClearTo: () => void;
   onSwap: () => void;
+  /** Edit a field in place; without it the ⌘K station search opens */
+  onEdit?: (field: StationField) => void;
 }
 
 /** From and To, each opening the station search, with a swap between them */
-export function TripFields({ fromStop, toStop, fromRoutes, onClearFrom, onClearTo, onSwap }: TripFieldsProps) {
-  const openPicker = useStationPicker();
+export function TripFields({ fromStop, toStop, fromRoutes, onClearFrom, onClearTo, onSwap, onEdit }: TripFieldsProps) {
+  const picker = useStationPicker();
+  const openPicker = onEdit ?? picker;
   const canSwap = !!fromStop && !!toStop;
   return (
     <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
@@ -188,6 +191,8 @@ function DateSegment({ selectedDate, isPreset, onDateChange }: DateSegmentProps)
           mode="single"
           selected={selectedDate}
           captionLayout="dropdown"
+          disabled={{ before: startOfToday() }}
+          startMonth={startOfToday()}
           onSelect={(date) => {
             onDateChange(date);
             setOpen(false);
@@ -235,12 +240,20 @@ export function TrainRow({ v, active, onSelect }: { v: Vehicle; active: boolean;
       <span className="flex min-w-0 flex-1 flex-col gap-1.5 leading-tight">
         <span className="flex items-baseline gap-3">
           <span className="min-w-0 flex-1 truncate text-[15px]">
-            <span className="font-semibold tabular-nums">{numberOf(v)}</span>
+            <span className="font-heading font-bold tabular-nums">{numberOf(v)}</span>
             <span className="text-muted-foreground"> to </span>
             <span className="font-medium">{v.trip.headsign ?? v.trip.destination.name}</span>
           </span>
-          <span className="shrink-0 text-[13px] text-muted-foreground tabular-nums" title="Arrives">
+          {/* Arrival at its last stop, coloured by how it's running */}
+          <span
+            className={cn(
+              'shrink-0 font-heading text-sm font-semibold tabular-nums',
+              status && status.text !== 'On time' ? status.tone : 'text-muted-foreground'
+            )}
+            title={status ? `Arrives ${formatClock(arrives)} · ${status.text}` : `Arrives ${formatClock(arrives)}`}
+          >
             {formatClock(arrives)}
+            {status && <span className="sr-only">, {status.text}</span>}
           </span>
         </span>
         {progress !== null && (
@@ -258,12 +271,10 @@ export function TrainRow({ v, active, onSelect }: { v: Vehicle; active: boolean;
         <span className="truncate text-[13px] text-muted-foreground">
           {v.stop && (
             <>
-              {v.stop.name}
+              {v.stop.stop_id === v.trip.destination.stop_id ? 'Arriving' : v.stop.name}
               {nextIn !== null && (nextIn <= 0 ? ' now' : ` in ${nextIn} min`)}
             </>
           )}
-          {v.stop && status && ' · '}
-          {status && <span className={status.tone}>{status.text}</span>}
         </span>
       </span>
     </button>

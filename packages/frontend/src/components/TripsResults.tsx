@@ -98,24 +98,17 @@ export function TripsResults({
 
   const [next, ...later] = filteredTrips;
   const lastTrip = filteredTrips[filteredTrips.length - 1];
-  const onlyRoute = tripRoutes.length === 1 ? tripRoutes[0] : null;
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        {tripRoutes.length > 1 && (
-          <RouteFilterButtons
-            routes={tripRoutes}
-            selectedRoute={selectedRoute}
-            onFilterChange={onRouteFilterChange}
-            allLabel="All lines"
-          />
-        )}
-        <span className="text-sm text-muted-foreground sm:ml-auto">
-          {filteredTrips.length} direct {filteredTrips.length === 1 ? 'train' : 'trains'}
-          {onlyRoute ? ` on ${onlyRoute.route_short_name}` : ''}
-        </span>
-      </div>
+      {tripRoutes.length > 1 && (
+        <RouteFilterButtons
+          routes={tripRoutes}
+          selectedRoute={selectedRoute}
+          onFilterChange={onRouteFilterChange}
+          allLabel="All lines"
+        />
+      )}
 
       {next && (
         <NextTrainCard
@@ -146,7 +139,7 @@ export function TripsResults({
                   className="group grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-muted/50 sm:px-5"
                 >
                   <span className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
-                    <span className="text-sm font-semibold tabular-nums">
+                    <span className="font-heading text-[15px] font-bold tabular-nums">
                       {utils.formatTime(effectiveTime(trip.origin_departure, trip.realtime))}
                     </span>
                     <ArrowRight className="size-3.5 text-muted-foreground" />
@@ -271,7 +264,7 @@ function TimeBlock({
     <div className="flex min-w-0 flex-col gap-1">
       <span className="text-xs font-medium text-muted-foreground">{label}</span>
       <span
-        className={`text-3xl font-semibold tracking-tight tabular-nums sm:text-4xl ${muted ? 'text-foreground/70' : ''} ${canceled ? 'text-muted-foreground line-through' : ''}`}
+        className={`font-heading text-3xl font-bold tracking-tight tabular-nums sm:text-4xl ${muted ? 'text-foreground/70' : ''} ${canceled ? 'text-muted-foreground line-through' : ''}`}
       >
         {utils.formatTime(time)}
       </span>
