@@ -161,6 +161,12 @@ describe("vehiclesInService", () => {
       tripUpdates: new Map([[trip("T1"), [{ tripId: trip("T1"), startDate: friday, canceled: false, delay: 2700, stopTimeUpdates: [] }]]])
     }
     assert.deepStrictEqual(summary(explained).length, 1)
+    // Metra keeps sending an update for a train parked at its last stop; with no delay in it, it's done
+    const parked: R.Snapshot = {
+      ...s,
+      tripUpdates: new Map([[trip("T1"), [{ tripId: trip("T1"), startDate: friday, canceled: false, stopTimeUpdates: [] }]]])
+    }
+    assert.deepStrictEqual(summary(parked), [])
   })
 
   it("works out the next stop from the position when Metra doesn't say", () => {

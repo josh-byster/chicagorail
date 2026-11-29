@@ -329,17 +329,21 @@ const stopIndexOf = (feed: Feed, trip: Trip, serviceDate: ServiceDate, vehicle: 
  */
 export const FINISHED_TRIP_GRACE_MS = 30 * 60 * 1000
 
+/** Past its expected arrival at the last stop (Metra's prediction, else the schedule) by more than the grace */
 const finishedLongAgo = (feed: Feed, trip: Trip, serviceDate: ServiceDate, snapshot: Snapshot, at: Instant): boolean => {
-  const last = trip.stopTimes.at(-1)
-  if (last === undefined || snapshot.tripUpdates.has(trip.id)) return false
-  return at - Time.instantOf(serviceDate, last.arrival, feed.timeZone) > FINISHED_TRIP_GRACE_MS
+  const lastIndex = trip.stopTimes.length - 1
+  const last = trip.stopTimes[lastIndex]
+  if (last === undefined) return false
+  const scheduled = Time.instantOf(serviceDate, last.arrival, feed.timeZone)
+  const expected = expectedAt(predict(feed, snapshot, trip, serviceDate, lastIndex, "arrival"), scheduled)
+  return at - expected > FINISHED_TRIP_GRACE_MS
 }
 
 /**
  * Every train with a fresh position in the snapshot, matched to its trip and
  * service date. Positions for unknown trips, for trips that do not run on the
  * reported date, older than `maxAgeMs`, or still reporting under a trip that
- * finished on schedule long ago without a trip update are left out.
+ * reached its last stop long ago (by Metra's prediction, else the schedule) are left out.
  */
 export const vehiclesInService = (
   feed: Feed,
