@@ -44,6 +44,7 @@ import { tripProgress } from '@/lib/trainInfo';
 import { useVehicles } from '@/hooks/useVehicles';
 import { TripsResults } from '@/components/TripsResults';
 import { LiveStatus } from '@/components/LiveStatus';
+import { BottomSheet, type BottomSheetHandle } from '@/components/BottomSheet';
 import { useStop } from '@/hooks/useStop';
 import { useDepartures } from '@/hooks/useDepartures';
 import { useArrivals } from '@/hooks/useArrivals';
@@ -116,10 +117,12 @@ export function Home() {
     };
   }, [large]);
   const results = useRef<HTMLDivElement>(null);
+  /** Phones: the sheet over the map, and how tall it has settled */
+  const sheet = useRef<BottomSheetHandle>(null);
+  const [sheetHeight, setSheetHeight] = useState(0);
 
-  /** A station tapped on the map opens that station; a destination is picked in the pane */
-  const showResults = () =>
-    requestAnimationFrame(() => results.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+  /** An answer opened from the map: make sure the sheet is up far enough to see it */
+  const showResults = () => sheet.current?.reveal(1);
 
   const pickStation = (id: string) => {
     setStops({ from: id, to: null });
@@ -216,21 +219,10 @@ export function Home() {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [exploring]);
-  /**
-   * The map is always drawn at its full-screen size and the hero crops it, so
-   * the canvas never resizes while the hero grows or shrinks; `bottom` is how
-   * much of it the hero hides.
-   */
-  const [viewportHeight, setViewportHeight] = useState(() => window.innerHeight);
-  useEffect(() => {
-    const on = () => setViewportHeight(window.innerHeight);
-    window.addEventListener('resize', on);
-    return () => window.removeEventListener('resize', on);
-  }, []);
-  const fullHeight = viewportHeight * 0.6;
-  const heroHeight = viewportHeight * 0.36;
-  const hidden = large || exploring ? 0 : Math.round(fullHeight - heroHeight);
-  const inset = useMemo(() => ({ left: large ? paneRight : 0, top: 0, bottom: hidden }), [large, paneRight, hidden]);
+  const inset = useMemo(
+    () => ({ left: large ? paneRight : 0, top: 0, bottom: large ? 0 : sheetHeight }),
+    [large, paneRight, sheetHeight]
+  );
 
   /** The answer to what's been asked: a train, a board, or trips between two stations */
   const answers = (
@@ -618,31 +610,25 @@ export function Home() {
     );
   }
 
-  // Phones and tablets: the map on top, the pane below it
+  // Phones and tablets: the map fills the screen, the pane is a sheet over it
   return (
-    <>
-      <section
-        className="relative overflow-hidden border-b bg-map-ground transition-[height] duration-500 ease-in-out motion-reduce:transition-none"
-        style={{ height: exploring ? fullHeight : heroHeight }}
-      >
-        <Suspense fallback={null}>
-          <LiveMap
-            vehicles={vehicles}
-            selected={selected}
-            activeTrain={trainId}
-            tripStops={tripStops}
-            inset={inset}
-            freeScroll={exploring}
-            onSelectStation={pickStation}
-            onSelectTrain={(v) => openTrain(v.trip.trip_id, v.service_date)}
-            className="absolute inset-x-0 top-0"
-            style={{ height: fullHeight }}
-          />
-        </Suspense>
-      </section>
-      <div className="mx-auto w-full max-w-2xl scroll-mt-4 px-4 pt-4 pb-16">
-        <Card className="[view-transition-name:pane] gap-0 rounded-2xl p-0">{pane}</Card>
-      </div>
-    </>
+    <section className="fixed inset-0 overflow-hidden bg-map-ground">
+      <Suspense fallback={null}>
+        <LiveMap
+          vehicles={vehicles}
+          selected={selected}
+          activeTrain={trainId}
+          tripStops={tripStops}
+          inset={inset}
+          freeScroll
+          onSelectStation={pickStation}
+          onSelectTrain={(v) => openTrain(v.trip.trip_id, v.service_date)}
+          className="absolute inset-0"
+        />
+      </Suspense>
+      <BottomSheet ref={sheet} onHeightChange={setSheetHeight}>
+        <div className="[view-transition-name:pane]">{pane}</div>
+      </BottomSheet>
+    </section>
   );
 }

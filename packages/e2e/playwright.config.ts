@@ -1,7 +1,7 @@
-import { defineConfig, devices } from '@playwright/test'
+import { defineConfig, devices } from '@playwright/test';
 
-const API = 'http://127.0.0.1:3190'
-const WEB = 'http://127.0.0.1:5190'
+const API = 'http://127.0.0.1:3190';
+const WEB = 'http://127.0.0.1:5190';
 
 export default defineConfig({
   testDir: './tests',
@@ -21,7 +21,11 @@ export default defineConfig({
     screenshot: 'only-on-failure',
   },
   projects: [
-    { name: 'desktop', use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } } },
+    {
+      name: 'desktop',
+      use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } },
+      grepInvert: /@phone-only/,
+    },
     { name: 'phone', use: { ...devices['Pixel 7'] }, grep: /@phone/ },
   ],
   webServer: [
@@ -40,6 +44,6 @@ export default defineConfig({
       stdout: 'ignore',
     },
   ],
-})
+});
 
-export { API, WEB }
+export { API, WEB };

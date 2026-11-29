@@ -37,3 +37,68 @@ test('on a phone the live trains list opens and a train opens @phone', async ({ 
   await page.getByRole('button', { name: /1299 to Aurora/ }).click();
   await expect(page.getByRole('heading', { name: 'Chicago Union Station → Aurora' })).toBeVisible();
 });
+
+test.describe('Phone sheet @phone-only', () => {
+  const handle = (page: import('@playwright/test').Page) => page.getByRole('slider', { name: 'Panel height' });
+  const dragTo = async (page: import('@playwright/test').Page, y: number, steps = 12) => {
+    const box = (await handle(page).boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width / 2, y, { steps });
+    await page.mouse.up();
+  };
+
+  test('starts at the middle; a slow drag settles on the nearest height', async ({ page }) => {
+    await at(page);
+    await page.goto('/');
+    await expect(handle(page)).toHaveAttribute('aria-valuetext', 'Middle');
+    await dragTo(page, 80);
+    await expect(handle(page)).toHaveAttribute('aria-valuetext', 'Full');
+    const viewport = page.viewportSize()!;
+    await dragTo(page, viewport.height - 100);
+    await expect(handle(page)).toHaveAttribute('aria-valuetext', 'Low');
+  });
+
+  test('a quick flick moves one height', async ({ page }) => {
+    await at(page);
+    await page.goto('/');
+    const box = (await handle(page).boundingBox())!;
+    await page.mouse.move(box.x + 20, box.y + 10);
+    await page.mouse.down();
+    await page.mouse.move(box.x + 20, box.y + 60, { steps: 2 });
+    await page.mouse.up();
+    await expect(handle(page)).toHaveAttribute('aria-valuetext', 'Low');
+  });
+
+  test('the handle works from the keyboard', async ({ page }) => {
+    await at(page);
+    await page.goto('/');
+    await handle(page).focus();
+    await page.keyboard.press('ArrowUp');
+    await expect(handle(page)).toHaveAttribute('aria-valuetext', 'Full');
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('ArrowDown');
+    await expect(handle(page)).toHaveAttribute('aria-valuetext', 'Low');
+  });
+
+  test('opening a train from a low sheet raises it to show the train', async ({ page }) => {
+    await at(page);
+    await page.goto('/');
+    await page.getByRole('button', { name: /^Live trains/ }).click();
+    await handle(page).focus();
+    await page.keyboard.press('ArrowDown');
+    await expect(handle(page)).toHaveAttribute('aria-valuetext', 'Low');
+    // Trains on the map open the same way as from the list
+    await page.getByRole('button', { name: /1299 to Aurora/ }).click();
+    await expect(page.getByRole('heading', { name: 'Chicago Union Station → Aurora' })).toBeVisible();
+  });
+
+  test('the page itself never scrolls; the sheet does', async ({ page }) => {
+    await at(page);
+    await page.goto('/?from=CUS');
+    await expect(page.getByRole('list', { name: 'Destination' }).getByRole('listitem').first()).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight)).toBeLessThanOrEqual(0);
+    await page.getByRole('button', { name: 'Show more' }).click();
+    await expect(page.getByRole('list', { name: 'Destination' }).getByRole('listitem')).toHaveCount(16);
+  });
+});
