@@ -184,7 +184,10 @@ export const TripInstanceResponse = Schema.Struct({
   service_date: ServiceDate,
   canceled: Schema.Boolean,
   calls: Schema.Array(TripCall),
-  vehicle: nullable(VehiclePosition),
+  vehicle: nullable(VehiclePosition).annotate({ description: "Where the train is, when it's out there reporting" }),
+  stop_index: nullable(Schema.Int).annotate({
+    description: "Which of `calls` the train is at or heading to, from 0; null unless `vehicle` says where it is"
+  }),
   realtime: RealtimeStatus,
   generated_at: IsoDateTime
 }).annotate({ identifier: "TripInstanceResponse" })

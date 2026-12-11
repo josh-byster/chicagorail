@@ -1841,7 +1841,21 @@
               {
                 "type": "null"
               }
-            ]
+            ],
+            "description": "Where the train is, when it's out there reporting"
+          },
+          "stop_index": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Which of `calls` the train is at or heading to, from 0; null unless `vehicle` says where it is"
           },
           "realtime": {
             "$ref": "#/components/schemas/RealtimeStatus"
@@ -1859,6 +1873,7 @@
           "canceled",
           "calls",
           "vehicle",
+          "stop_index",
           "realtime",
           "generated_at"
         ],

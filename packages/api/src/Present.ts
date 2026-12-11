@@ -138,7 +138,8 @@ export const trainRun = (
     departure: liveTime(feed, c.departure),
     ...boardingRules(c.stopTime)
   })),
-  vehicle: run.vehicle === undefined ? null : position(feed, run.vehicle)
+  vehicle: run.vehicle === undefined ? null : position(feed, run.vehicle.vehicle),
+  stop_index: nullable(run.vehicle?.stopIndex)
 })
 
 export const runningTrain = (feed: F.Feed, t: Timetable.RunningTrain): Wire<typeof Model.VehicleInService> => ({

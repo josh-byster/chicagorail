@@ -9,6 +9,7 @@ import { Result } from "effect"
 import type { Feed, StopTime, Trip } from "./Feed.ts"
 import { runsOn } from "./Feed.ts"
 import type { RouteId, StopId, TripId } from "./Ids.ts"
+import * as Positions from "./Positions.ts"
 import * as Queries from "./Queries.ts"
 import * as Realtime from "./Realtime.ts"
 import * as Time from "./Time.ts"
@@ -148,7 +149,8 @@ export interface TrainRun {
     readonly arrival: LiveTime
     readonly departure: LiveTime
   }>
-  readonly vehicle: Realtime.VehiclePosition | undefined
+  /** Where it is, if it is out there reporting; `stopIndex` is into `calls` */
+  readonly vehicle: Positions.VehicleInService | undefined
 }
 
 export const trainRun = (
@@ -166,7 +168,7 @@ export const trainRun = (
       arrival: callAt(timetable, trip, serviceDate, index, "arrival").time,
       departure: callAt(timetable, trip, serviceDate, index, "departure").time
     })),
-    vehicle: Realtime.vehicleFor(feed, snapshot, trip, serviceDate)
+    vehicle: Positions.vehicleFor(feed, snapshot, trip, serviceDate)
   }))
 }
 
@@ -203,7 +205,7 @@ export interface RunningTrain {
 }
 
 export const runningTrains = (timetable: Timetable): ReadonlyArray<RunningTrain> =>
-  Realtime.vehiclesInService(timetable.feed, timetable.snapshot).map(({ serviceDate, stopIndex, trip, vehicle }) => ({
+  Positions.vehiclesInService(timetable.feed, timetable.snapshot).map(({ serviceDate, stopIndex, trip, vehicle }) => ({
     trip,
     serviceDate,
     vehicle,

@@ -460,7 +460,10 @@ export interface components {
             service_date: components["schemas"]["ServiceDate_1"];
             canceled: boolean;
             calls: components["schemas"]["TripCall"][];
+            /** @description Where the train is, when it's out there reporting */
             vehicle: components["schemas"]["VehiclePosition"] | null;
+            /** @description Which of `calls` the train is at or heading to, from 0; null unless `vehicle` says where it is */
+            stop_index: number | null;
             realtime: components["schemas"]["RealtimeStatus"];
             /**
              * Format: date-time

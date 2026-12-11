@@ -15,7 +15,6 @@
  *   trip-level delay.
  */
 import type { Feed, StopTime, Trip } from "./Feed.ts"
-import { runsOn } from "./Feed.ts"
 import type { StopId, TripId } from "./Ids.ts"
 import * as Time from "./Time.ts"
 import type { Instant, ServiceDate } from "./Time.ts"
@@ -101,6 +100,13 @@ const tripSpan = (feed: Feed, trip: Trip, serviceDate: ServiceDate) => {
   }
 }
 
+/** Whether something undated in a feed produced at `at` can be about this run */
+export const couldBeRunning = (feed: Feed, trip: Trip, serviceDate: ServiceDate, at: Instant): boolean => {
+  const { end, start } = tripSpan(feed, trip, serviceDate)
+  const slack = UNDATED_MATCH_HOURS * 3600 * 1000
+  return at >= start - slack && at <= end + slack
+}
+
 /** The trip update that applies to one trip instance, if any */
 export const updateFor = (
   feed: Feed,
@@ -109,30 +115,10 @@ export const updateFor = (
   serviceDate: ServiceDate
 ): TripUpdate | undefined => {
   const updates = snapshot.tripUpdates.get(trip.id) ?? []
-  const dated = updates.find((u) => u.startDate === serviceDate)
-  if (dated !== undefined) return dated
-  const undated = updates.find((u) => u.startDate === undefined)
-  if (undated === undefined) return undefined
-  const { end, start } = tripSpan(feed, trip, serviceDate)
-  const slack = UNDATED_MATCH_HOURS * 3600 * 1000
-  return snapshot.fetchedAt >= start - slack && snapshot.fetchedAt <= end + slack ? undated : undefined
-}
-
-/** The vehicle position for one trip instance, matched like trip updates */
-export const vehicleFor = (
-  feed: Feed,
-  snapshot: Snapshot,
-  trip: Trip,
-  serviceDate: ServiceDate
-): VehiclePosition | undefined => {
-  const vehicles = snapshot.vehicles.get(trip.id) ?? []
-  const dated = vehicles.find((v) => v.startDate === serviceDate)
-  if (dated !== undefined) return dated
-  const undated = vehicles.find((v) => v.startDate === undefined)
-  if (undated === undefined) return undefined
-  const { end, start } = tripSpan(feed, trip, serviceDate)
-  const slack = UNDATED_MATCH_HOURS * 3600 * 1000
-  return snapshot.fetchedAt >= start - slack && snapshot.fetchedAt <= end + slack ? undated : undefined
+  return updates.find((u) => u.startDate === serviceDate) ??
+    (couldBeRunning(feed, trip, serviceDate, snapshot.fetchedAt)
+      ? updates.find((u) => u.startDate === undefined)
+      : undefined)
 }
 
 const ownUpdate = (trip: Trip, index: number, update: TripUpdate): StopTimeUpdate | undefined => {
@@ -224,150 +210,6 @@ export const predict = (
   }
   return SCHEDULED
 }
-
-/** A train reporting its position, matched to the trip instance it is running */
-export interface VehicleInService {
-  readonly vehicle: VehiclePosition
-  readonly trip: Trip
-  readonly serviceDate: ServiceDate
-  /** Index in `trip.stopTimes` of the stop the train is at or heading to: as Metra reports it, else from its position */
-  readonly stopIndex: number | undefined
-}
-
-/** Positions older than this, relative to the snapshot, are dropped as stale */
-export const VEHICLE_MAX_AGE_MS = 15 * 60 * 1000
-
-/**
- * The service date a vehicle without a start_date is running: today's or
- * yesterday's (a train still out after midnight), whichever runs the trip
- * around the snapshot time.
- */
-const inferServiceDate = (feed: Feed, trip: Trip, at: Instant): ServiceDate | undefined => {
-  const today = Time.localDateOf(at, feed.timeZone)
-  const slack = UNDATED_MATCH_HOURS * 3600 * 1000
-  return [today, Time.addDays(today, -1)].find((date) => {
-    if (!runsOn(feed, trip, date)) return false
-    const { end, start } = tripSpan(feed, trip, date)
-    return at >= start - slack && at <= end + slack
-  })
-}
-
-/** Within this of a stop, a train counts as at it rather than past it */
-const AT_STOP_METERS = 250
-/** Segments this much farther than the closest still count as candidates, for loops and doubling back */
-const SEGMENT_TIE_METERS = 400
-const EARTH_RADIUS_METERS = 6_371_000
-
-/** Closest point on segment a→b to p, on a local flat projection: fraction along it and distance */
-const projectOnSegment = (
-  p: { lat: number; lon: number },
-  a: { lat: number; lon: number },
-  b: { lat: number; lon: number }
-) => {
-  const k = Math.cos((p.lat * Math.PI) / 180)
-  const toXY = (q: { lat: number; lon: number }) => [
-    ((q.lon - p.lon) * k * Math.PI * EARTH_RADIUS_METERS) / 180,
-    ((q.lat - p.lat) * Math.PI * EARTH_RADIUS_METERS) / 180
-  ] as const
-  const [ax, ay] = toXY(a)
-  const [bx, by] = toXY(b)
-  const dx = bx - ax
-  const dy = by - ay
-  const length2 = dx * dx + dy * dy
-  const t = length2 === 0 ? 0 : Math.min(1, Math.max(0, -(ax * dx + ay * dy) / length2))
-  return { t, meters: Math.hypot(ax + t * dx, ay + t * dy), toStartMeters: Math.hypot(ax, ay) }
-}
-
-/**
- * The stop a train is at or heading to, from where it is: the closest stretch of
- * its route, breaking near-ties (loops, doubling back) by which stretch the
- * schedule has it on at that moment.
- */
-const stopIndexFromPosition = (
-  feed: Feed,
-  trip: Trip,
-  serviceDate: ServiceDate,
-  vehicle: VehiclePosition
-): number | undefined => {
-  const stops = trip.stopTimes.map((st) => feed.stopsById.get(st.stopId))
-  const segments = stops.slice(1).flatMap((b, i) => {
-    const a = stops[i]
-    if (a === undefined || b === undefined) return []
-    const from = trip.stopTimes[i] as StopTime
-    const to = trip.stopTimes[i + 1] as StopTime
-    const start = Time.instantOf(serviceDate, from.departure, feed.timeZone)
-    const end = Time.instantOf(serviceDate, to.arrival, feed.timeZone)
-    const offSchedule = vehicle.timestamp < start ? start - vehicle.timestamp : Math.max(0, vehicle.timestamp - end)
-    return [{ index: i, offSchedule, ...projectOnSegment({ lat: vehicle.latitude, lon: vehicle.longitude }, a, b) }]
-  })
-  if (segments.length === 0) return undefined
-  const closest = Math.min(...segments.map((s) => s.meters))
-  const best = segments
-    .filter((s) => s.meters <= closest + SEGMENT_TIE_METERS)
-    .reduce((x, y) => (y.offSchedule < x.offSchedule ? y : x))
-  return best.toStartMeters <= AT_STOP_METERS ? best.index : best.index + 1
-}
-
-const stopIndexOf = (feed: Feed, trip: Trip, serviceDate: ServiceDate, vehicle: VehiclePosition): number | undefined => {
-  const bySequence = vehicle.currentStopSequence === undefined
-    ? -1
-    : trip.stopTimes.findIndex((st) => st.sequence === vehicle.currentStopSequence)
-  if (bySequence >= 0) return bySequence
-  const matches = vehicle.stopId === undefined
-    ? []
-    : trip.stopTimes.flatMap((st, index) => (st.stopId === vehicle.stopId ? [index] : []))
-  if (matches.length === 1) return matches[0]
-  return stopIndexFromPosition(feed, trip, serviceDate, vehicle)
-}
-
-/**
- * How long after its last scheduled arrival a train can still report under a
- * trip that has no trip update. Past this, Metra is still tagging equipment
- * with a finished trip, often while it runs back empty.
- */
-export const FINISHED_TRIP_GRACE_MS = 30 * 60 * 1000
-
-/** Past its expected arrival at the last stop (Metra's prediction, else the schedule) by more than the grace */
-const finishedLongAgo = (feed: Feed, trip: Trip, serviceDate: ServiceDate, snapshot: Snapshot, at: Instant): boolean => {
-  const lastIndex = trip.stopTimes.length - 1
-  const last = trip.stopTimes[lastIndex]
-  if (last === undefined) return false
-  const scheduled = Time.instantOf(serviceDate, last.arrival, feed.timeZone)
-  const expected = expectedAt(predict(feed, snapshot, trip, serviceDate, lastIndex, "arrival"), scheduled)
-  return at - expected > FINISHED_TRIP_GRACE_MS
-}
-
-/**
- * Every train with a fresh position in the snapshot, matched to its trip and
- * service date. Positions for unknown trips, for trips that do not run on the
- * reported date, older than `maxAgeMs`, or still reporting under a trip that
- * reached its last stop long ago (by Metra's prediction, else the schedule) are left out.
- */
-/** The first stop from `index` on that the train will actually make: Metra may say it is skipping some */
-const nextCall = (feed: Feed, snapshot: Snapshot, trip: Trip, serviceDate: ServiceDate, index: number): number => {
-  const calling = trip.stopTimes.findIndex(
-    (_, i) => i >= index && predict(feed, snapshot, trip, serviceDate, i, "arrival").state !== "skipped"
-  )
-  return calling === -1 ? index : calling
-}
-
-export const vehiclesInService = (
-  feed: Feed,
-  snapshot: Snapshot,
-  maxAgeMs: number = VEHICLE_MAX_AGE_MS
-): ReadonlyArray<VehicleInService> =>
-  [...snapshot.vehicles].flatMap(([tripId, positions]) => {
-    const trip = feed.tripsById.get(tripId)
-    if (trip === undefined) return []
-    return positions.flatMap((vehicle) => {
-      if (snapshot.fetchedAt - vehicle.timestamp > maxAgeMs) return []
-      const serviceDate = vehicle.startDate ?? inferServiceDate(feed, trip, snapshot.fetchedAt)
-      if (serviceDate === undefined || !runsOn(feed, trip, serviceDate)) return []
-      if (finishedLongAgo(feed, trip, serviceDate, snapshot, vehicle.timestamp)) return []
-      const heading = stopIndexOf(feed, trip, serviceDate, vehicle)
-      return [{ vehicle, trip, serviceDate, stopIndex: heading === undefined ? undefined : nextCall(feed, snapshot, trip, serviceDate, heading) }]
-    })
-  })
 
 /** When an event is expected: its prediction if there is one, otherwise its schedule */
 export const expectedAt = (prediction: Prediction, scheduled: Instant): Instant =>

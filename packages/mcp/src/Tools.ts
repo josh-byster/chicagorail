@@ -373,7 +373,6 @@ export const RailToolkitLayer = RailToolkit.toLayer(Effect.gen(function*() {
           ? rail.service.getCurrentTrip({ params: { trip_id: id } })
           : rail.service.getTrip({ params: { trip_id: id, service_date } })
       )
-      const bySequence = new Map(res.calls.map((c) => [c.stop_sequence, c.stop.name]))
       return {
         trip_id: res.trip.trip_id,
         line: lineName(res.route),
@@ -391,9 +390,7 @@ export const RailToolkitLayer = RailToolkit.toLayer(Effect.gen(function*() {
           lat: res.vehicle.lat,
           lon: res.vehicle.lon,
           status: res.vehicle.current_status,
-          next_or_current_stop: res.vehicle.current_stop_sequence === null
-            ? null
-            : bySequence.get(res.vehicle.current_stop_sequence) ?? null,
+          next_or_current_stop: res.stop_index === null ? null : res.calls[res.stop_index]?.stop.name ?? null,
           measured_at: res.vehicle.measured_at
         },
         live_data: res.realtime.available
