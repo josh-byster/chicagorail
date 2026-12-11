@@ -6,12 +6,13 @@
  * without the feed it falls back to the schedule and says so.
  */
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { X } from 'lucide-react';
 import * as utils from '@/lib/time';
 import type { TripStop } from '@/types/transit';
 import { RouteBadge } from '@/components/RouteBadge';
 import { useTripDetails } from '@/hooks/useTripDetails';
+import { useNow } from '@/hooks/useNow';
 import { useSEO } from '@/hooks/useSEO';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -47,11 +48,7 @@ function CloseButton({ onClose }: { onClose: () => void }) {
 }
 
 export function TrainView({ tripId, serviceDate, dateParam, onClose, onStationSelect }: TrainViewProps) {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const id = setInterval(() => setNow(Date.now()), 30_000);
-    return () => clearInterval(id);
-  }, []);
+  const now = useNow();
 
   const { data: trip, isLoading, error } = useTripDetails(tripId, serviceDate);
 

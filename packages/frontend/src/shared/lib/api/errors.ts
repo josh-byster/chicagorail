@@ -37,14 +37,14 @@ export class NetworkError extends Error {
 /**
  * Type guard to check if an error is an ApiError
  */
-export function isApiError(error: unknown): error is ApiError {
+function isApiError(error: unknown): error is ApiError {
   return error instanceof ApiError;
 }
 
 /**
  * Type guard to check if an error is a NetworkError
  */
-export function isNetworkError(error: unknown): error is NetworkError {
+function isNetworkError(error: unknown): error is NetworkError {
   return error instanceof NetworkError;
 }
 
@@ -60,18 +60,4 @@ export function getErrorMessage(error: unknown): string {
   }
   // Anything else is a bug or an answer we couldn't read: don't show its internals
   return 'Something went wrong loading this. Try again in a moment.';
-}
-
-/**
- * Determine if an error is retryable
- */
-export function isRetryableError(error: unknown): boolean {
-  if (isNetworkError(error)) {
-    return true;
-  }
-  if (isApiError(error)) {
-    // Retry server errors (5xx) but not client errors (4xx)
-    return error.status >= 500;
-  }
-  return false;
 }

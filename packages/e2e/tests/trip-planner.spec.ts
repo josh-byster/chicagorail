@@ -3,7 +3,8 @@
  * of the day, swapping, clearing and trips that need a transfer.
  */
 import type { Page } from '@playwright/test';
-import { at, expect, test } from './support.ts';
+import { FRIDAY_5PM } from '../src/scenarios.ts';
+import { at, expect, switchTo, test } from './support.ts';
 
 const field = (page: Page, which: 'From' | 'To') => page.getByRole('button', { name: new RegExp(`^${which} `) });
 const stationSearch = (page: Page) => page.getByRole('combobox', { name: /search stations/ });
@@ -130,5 +131,15 @@ test.describe('Direct trips', () => {
     await page.getByRole('button', { name: /Back/ }).click();
     await expect(page).toHaveURL(/to=DEERFIELD/);
     await expect(page).not.toHaveURL(/train=/);
+  });
+
+  test('keeps itself current, like a board', async ({ page }) => {
+    await at(page);
+    await page.goto('/?from=NBROOK&to=DEERFIELD');
+    await expect(page.getByText('3 min late').first()).toBeVisible();
+    await switchTo('schedule', FRIDAY_5PM + 60_000);
+    await page.clock.runFor(35_000);
+    await expect(page.getByText('3 min late')).toHaveCount(0);
+    await expect(page.getByText('5:26 PM').first()).toBeVisible();
   });
 });

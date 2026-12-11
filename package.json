@@ -9,6 +9,7 @@
     "dev": "pnpm --parallel --stream dev",
     "frontend:dev": "pnpm --filter @chicagorail/frontend dev",
     "check": "pnpm run lint:effect && pnpm --filter \"./packages/transit\" --filter \"./packages/api\" --filter \"./packages/mcp\" run typecheck && pnpm --filter \"./packages/transit\" --filter \"./packages/api\" --filter \"./packages/mcp\" run test && pnpm run openapi:check",
+    "check:web": "pnpm --filter @chicagorail/frontend run lint && pnpm --filter @chicagorail/frontend run test:run",
     "lint:effect": "eslint -c eslint.effect.config.mjs packages/transit packages/api packages/mcp",
     "openapi": "node packages/api/scripts/openapi.ts > packages/frontend/openapi.json && pnpm --filter ./packages/frontend exec openapi-typescript openapi.json -o src/lib/api-schema.d.ts",
     "openapi:check": "pnpm run openapi && git diff --exit-code -- packages/frontend/openapi.json packages/frontend/src/lib/api-schema.d.ts",

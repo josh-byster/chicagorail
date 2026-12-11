@@ -9,11 +9,5 @@ export const API_CONFIG = {
    */
   origin: import.meta.env.VITE_API_ORIGIN || 'https://api.chicagorail.app',
 
-  defaults: {
-    departuresLimit: 100,
-    // A whole service day between two stations
-    tripsLimit: 50,
-  },
-
   timeout: 30_000, // 30 seconds
 } as const;

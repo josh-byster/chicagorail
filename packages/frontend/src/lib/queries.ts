@@ -1,0 +1,71 @@
+/**
+ * Everything the website asks the API for: how each answer is cached, and how
+ * long it stays true.
+ *
+ * Two kinds of answer. The schedule (stations, what connects to what) hardly
+ * changes. Anything with a time in it is live, and asked for again while it's
+ * on screen.
+ */
+
+import { queryOptions } from '@tanstack/react-query';
+import { api, type BoardKind } from './api';
+
+const SCHEDULE = { staleTime: 5 * 60_000 };
+const LIVE = { staleTime: 10_000, refetchInterval: 30_000 };
+/** Trains on the map move more often than boards change */
+const MOVING = { staleTime: 7_500, refetchInterval: 15_000 };
+
+export const queries = {
+  stations: () => queryOptions({ ...SCHEDULE, queryKey: ['stations'], queryFn: ({ signal }) => api.getStations({ signal }) }),
+
+  station: (stopId: string) =>
+    queryOptions({
+      ...SCHEDULE,
+      queryKey: ['station', stopId],
+      queryFn: ({ signal }) => api.getStop(stopId, { signal }),
+      enabled: !!stopId,
+    }),
+
+  /** Where direct trains go from (filling "to") or come from (filling "from") a station */
+  reachable: (stopId: string, field: 'from' | 'to', date: string) =>
+    queryOptions({
+      ...SCHEDULE,
+      queryKey: ['reachable', stopId, field, date],
+      queryFn: ({ signal }) => api.getReachable(stopId, field, date, { signal }),
+      enabled: !!stopId,
+    }),
+
+  board: (kind: BoardKind, stopId: string, date: string, routeId?: string) =>
+    queryOptions({
+      ...LIVE,
+      queryKey: ['board', kind, stopId, date, routeId],
+      queryFn: ({ signal }) => api.getBoard(kind, stopId, { date, routeId }, { signal }),
+      enabled: !!stopId,
+    }),
+
+  directTrips: (from: string, to: string, date: string) =>
+    queryOptions({
+      ...LIVE,
+      queryKey: ['direct-trips', from, to, date],
+      queryFn: ({ signal }) => api.findDirectTrips(from, to, { date }, { signal }),
+      enabled: !!from && !!to,
+    }),
+
+  train: (tripId: string, serviceDate?: string) =>
+    queryOptions({
+      ...LIVE,
+      queryKey: ['train', tripId, serviceDate],
+      queryFn: ({ signal }) => api.getTripDetails(tripId, serviceDate, { signal }),
+      enabled: !!tripId,
+    }),
+
+  runningTrains: () =>
+    queryOptions({ ...MOVING, queryKey: ['running-trains'], queryFn: ({ signal }) => api.getVehicles({ signal }) }),
+
+  scheduleLoadedAt: () =>
+    queryOptions({
+      ...SCHEDULE,
+      queryKey: ['schedule-loaded-at'],
+      queryFn: ({ signal }) => api.getScheduleLoadedAt({ signal }),
+    }),
+};

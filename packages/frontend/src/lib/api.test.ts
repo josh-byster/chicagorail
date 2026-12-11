@@ -8,7 +8,7 @@ import type { components } from './api-schema';
 import { api, toPrediction } from './api';
 import { chicagoMidnight, formatTime } from './time';
 import { delayLabel, rideMinutes, tripTrouble } from './liveTime';
-import { trainPath } from './trainInfo';
+import { trainPath } from './links';
 import { searchStations } from './stations';
 import { createMockRoute } from '@/test/utils/factories';
 import type { DirectTrip } from '@/types/transit';
@@ -23,6 +23,7 @@ const tripResponse = (service_date: string): Schemas['TripInstanceResponse'] => 
   canceled: false,
   calls: [],
   vehicle: null,
+  stop_index: null,
   realtime: { configured: true, available: true, fetched_at: null },
   generated_at: `${service_date}T23:00:00-06:00`,
 });

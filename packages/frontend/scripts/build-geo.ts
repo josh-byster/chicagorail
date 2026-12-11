@@ -15,7 +15,7 @@ const TOLERANCE = 0.00004;
 
 /** RFC 4180 rows, keyed by trimmed header */
 function read(file: string): Array<Record<string, string>> {
-  const text = readFileSync(SCHEDULE + file, 'utf8').replace(/^﻿/, '');
+  const text = readFileSync(SCHEDULE + file, 'utf8').replace(/^\uFEFF/, '');
   const rows: string[][] = [];
   let row: string[] = [];
   let field = '';
@@ -23,17 +23,27 @@ function read(file: string): Array<Record<string, string>> {
   for (let i = 0; i < text.length; i++) {
     const c = text[i];
     if (quoted) {
-      if (c === '"' && text[i + 1] === '"') ((field += '"'), i++);
-      else if (c === '"') quoted = false;
+      if (c === '"' && text[i + 1] === '"') {
+        field += '"';
+        i++;
+      } else if (c === '"') quoted = false;
       else field += c;
     } else if (c === '"') quoted = true;
-    else if (c === ',') (row.push(field), (field = ''));
-    else if (c === '\n' || c === '\r') {
+    else if (c === ',') {
+      row.push(field);
+      field = '';
+    } else if (c === '\n' || c === '\r') {
       if (c === '\r' && text[i + 1] === '\n') i++;
-      (row.push(field), rows.push(row), (row = []), (field = ''));
+      row.push(field);
+      rows.push(row);
+      row = [];
+      field = '';
     } else field += c;
   }
-  if (field || row.length) (row.push(field), rows.push(row));
+  if (field || row.length) {
+    row.push(field);
+    rows.push(row);
+  }
   const [header, ...body] = rows.filter((r) => r.some((f) => f.trim()));
   const keys = header.map((h) => h.trim());
   return body.map((r) => Object.fromEntries(keys.map((k, i) => [k, (r[i] ?? '').trim()])));
@@ -56,7 +66,10 @@ function simplify(points: P[]): P[] {
     for (let i = a + 1; i < b; i++) {
       const [px, py] = points[i];
       const d = Math.abs((bx - ax) * (ay - py) - (ax - px) * (by - ay)) / len;
-      if (d > worst) ((worst = d), (at = i));
+      if (d > worst) {
+        worst = d;
+        at = i;
+      }
     }
     if (worst > TOLERANCE) {
       keep[at] = 1;

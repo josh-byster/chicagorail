@@ -10,6 +10,7 @@ import { useCallback, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import * as Dialog from '@radix-ui/react-dialog';
 import { Command as CommandPrimitive } from 'cmdk';
+import { forStations, homePath } from '@/lib/links';
 import { aliasFor } from '@/lib/stations';
 import { useTripParams } from '@/hooks/useTripParams';
 import { cn } from '@/lib/utils';
@@ -44,12 +45,8 @@ export function StationPickerProvider({ children }: { children: React.ReactNode 
       if (!field) return;
       addRecentStop(stop);
 
-      const params = new URLSearchParams(searchParams);
-      params.set(field, stop.stop_id);
-      params.delete('route');
-
       close();
-      navigate({ pathname: '/', search: params.toString() }, { viewTransition: true });
+      navigate(homePath(forStations({ [field]: stop.stop_id }), searchParams), { viewTransition: true });
     },
     [field, addRecentStop, searchParams, navigate, close]
   );

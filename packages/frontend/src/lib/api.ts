@@ -13,8 +13,6 @@ import type {
   BoardRow,
   Direction,
   FindDirectTripsResponse,
-  GetRoutesResponse,
-  GetSystemInfoResponse,
   GetTripDetailsResponse,
   LiveCall,
   ReachableResponse,
@@ -149,19 +147,15 @@ const toRunningTrain = (v: Schemas['VehicleInService']): RunningTrain => ({
   arrives: toCall(v.destination_arrival),
 });
 
-const clampLimit = (limit: number, max: number) => Math.max(1, Math.min(max, Math.round(limit)));
+/** The most the API gives at once: a board, and a whole service day between two stations */
+const BOARD_LIMIT = '100';
+const TRIPS_LIMIT = '50';
 
 // ---------------------------------------------------------------------------
 // Client
 // ---------------------------------------------------------------------------
 
 class ApiClient {
-  /** All Metra routes */
-  async getRoutes(options?: RequestOptions): Promise<GetRoutesResponse> {
-    const data = await call(() => client.GET('/v1/routes', { signal: options?.signal }));
-    return { routes: data.routes.map(toRoute) };
-  }
-
   /** Every station */
   async getStations(options?: RequestOptions): Promise<Stop[]> {
     const data = await call(() => client.GET('/v1/stops', { params: { query: {} }, signal: options?.signal }));
@@ -203,7 +197,7 @@ class ApiClient {
   async getBoard(
     kind: BoardKind,
     stopId: string,
-    params?: { routeId?: string; date?: string; limit?: number },
+    params?: { routeId?: string; date?: string },
     options?: RequestOptions
   ): Promise<StationBoardResponse> {
     const data = await call(() =>
@@ -213,7 +207,7 @@ class ApiClient {
           query: {
             ...windowFor(params?.date),
             ...(params?.routeId ? { route_id: params.routeId } : {}),
-            limit: String(clampLimit(params?.limit ?? API_CONFIG.defaults.departuresLimit, 100)),
+            limit: BOARD_LIMIT,
           },
         },
         signal: options?.signal,
@@ -230,7 +224,7 @@ class ApiClient {
   async findDirectTrips(
     originStopId: string,
     destinationStopId: string,
-    params?: { date?: string; limit?: number },
+    params?: { date?: string },
     options?: RequestOptions
   ): Promise<FindDirectTripsResponse> {
     const data = await call(() =>
@@ -240,7 +234,7 @@ class ApiClient {
             origin: originStopId,
             destination: destinationStopId,
             ...windowFor(params?.date),
-            limit: String(clampLimit(params?.limit ?? API_CONFIG.defaults.tripsLimit, 50)),
+            limit: TRIPS_LIMIT,
           },
         },
         signal: options?.signal,
@@ -264,16 +258,10 @@ class ApiClient {
     };
   }
 
-  /** Which schedule is loaded, and whether live data is flowing */
-  async getSystemInfo(options?: RequestOptions): Promise<GetSystemInfoResponse> {
+  /** When the schedule being served was loaded */
+  async getScheduleLoadedAt(options?: RequestOptions): Promise<string> {
     const data = await call(() => client.GET('/v1/feed', { signal: options?.signal }));
-    return {
-      lastUpdated: data.schedule.loaded_at,
-      realtime: {
-        enabled: data.realtime.configured && data.realtime.available,
-        lastUpdated: data.realtime.fetched_at,
-      },
-    };
+    return data.schedule.loaded_at;
   }
 
   /** Every train Metra is reporting a position for right now */
@@ -300,7 +288,6 @@ class ApiClient {
             signal,
           })
     );
-    const vehicle = data.vehicle;
     return {
       trip_id: data.trip.trip_id,
       train_number: data.trip.short_name,
@@ -316,19 +303,8 @@ class ApiClient {
         stop_sequence: c.stop_sequence,
         realtime: toPrediction(c.arrival.realtime),
       })),
-      ...(vehicle !== null
-        ? {
-            vehicle: {
-              latitude: vehicle.lat,
-              longitude: vehicle.lon,
-              ...(vehicle.current_stop_sequence !== null
-                ? { current_stop_sequence: vehicle.current_stop_sequence }
-                : {}),
-              ...(vehicle.current_status !== null ? { current_status: vehicle.current_status } : {}),
-              timestamp: vehicle.measured_at,
-            },
-          }
-        : {}),
+      // Missing from API versions before it was added
+      stop_index: data.stop_index ?? null,
     };
   }
 }

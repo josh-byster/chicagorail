@@ -5,18 +5,10 @@
 import { useCallback, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import * as serviceDay from '@/lib/serviceDay';
+import { forStations, withQuery, type HomeQuery } from '@/lib/links';
 import { chicagoToday } from '@/lib/time';
 import { useRecentStops } from '@/hooks/useRecent';
 import type { Stop } from '@/types/transit';
-
-type ParamUpdates = {
-  from?: string | null;
-  to?: string | null;
-  date?: string | null;
-  route?: string | null;
-  train?: string | null;
-  service_date?: string | null;
-};
 
 export interface UseTripParamsResult {
   /** Clear everything: back to the start, on today */
@@ -64,17 +56,9 @@ export function useTripParams(): UseTripParamsResult {
   const dateLabel = serviceDay.dayLabel(dateString);
 
   const updateUrl = useCallback(
-    (updates: ParamUpdates, replace = false) => {
+    (updates: HomeQuery, replace = false) => {
       setSearchParams((prev) => {
-        const params = new URLSearchParams(prev);
-
-        Object.entries(updates).forEach(([key, value]) => {
-          if (value === null) {
-            params.delete(key);
-          } else if (value !== undefined) {
-            params.set(key, value);
-          }
-        });
+        const params = withQuery(prev, updates);
 
         // Today is the default, so keep it out of the URL
         if (params.get('date') === chicagoToday()) {
@@ -118,7 +102,7 @@ export function useTripParams(): UseTripParamsResult {
   /** Set origin and/or destination by id in one URL update (null clears) */
   const setStops = useCallback(
     (stops: { from?: string | null; to?: string | null }) =>
-      updateUrl({ ...stops, route: null, train: null, service_date: null }),
+      updateUrl(forStations(stops)),
     [updateUrl]
   );
 

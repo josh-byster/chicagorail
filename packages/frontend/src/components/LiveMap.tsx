@@ -16,18 +16,13 @@ import * as maplibregl from 'maplibre-gl';
 import type { GeoJSONSource, LngLatBoundsLike, Map as MapLibre } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
-import geoData from '@/map/geo.json';
+import { addMetraLayers, STYLE, trainImageId } from '@/map/layers';
+import { linesThrough, network, trackBearing } from '@/map/network';
 import { useDark } from '@/lib/theme';
 import type { Vehicle } from '@/hooks/useVehicles';
 import { delayLabel } from '@/lib/liveTime';
 import { cn } from '@/lib/utils';
 import { LocateFixed } from 'lucide-react';
-
-interface Geo {
-  lines: Array<{ id: string; name: string; color: string; shapes: Array<Array<[number, number]>> }>;
-  stations: Array<{ id: string; name: string; lon: number; lat: number; lines: string[] }>;
-}
-const geo = geoData as unknown as Geo;
 
 // Vite bundles MapLibre away from its worker, so say where the worker is
 maplibregl.setWorkerUrl(workerUrl);
@@ -58,121 +53,14 @@ interface Tip {
   color?: string;
 }
 
-const STYLE = {
-  light: 'https://tiles.openfreemap.org/styles/positron',
-  dark: 'https://tiles.openfreemap.org/styles/dark',
-};
-const INK = { light: '#18181b', dark: '#f4f4f5' };
-const GROUND = { light: '#f3f1ec', dark: '#16171a' };
-const FONT = ['Noto Sans Regular'];
-const FONT_BOLD = ['Noto Sans Bold'];
 /** How long a train takes to glide to its new position */
 const GLIDE_MS = 1400;
 
-const NETWORK_BOUNDS = (() => {
-  const all = geo.lines.flatMap((l) => l.shapes.flat());
-  const lons = all.map(([lon]) => lon);
-  const lats = all.map(([, lat]) => lat);
-  return [
-    [Math.min(...lons), Math.min(...lats)],
-    [Math.max(...lons), Math.max(...lats)],
-  ] as [[number, number], [number, number]];
-})();
 const MAX_BOUNDS: LngLatBoundsLike = [
-  [NETWORK_BOUNDS[0][0] - 1.6, NETWORK_BOUNDS[0][1] - 0.7],
-  [NETWORK_BOUNDS[1][0] + 1.6, NETWORK_BOUNDS[1][1] + 0.7],
+  [network.bounds[0][0] - 1.6, network.bounds[0][1] - 0.7],
+  [network.bounds[1][0] + 1.6, network.bounds[1][1] + 0.7],
 ];
-const stationById = new Map(geo.stations.map((s) => [s.id, s]));
-
-/** Heading (degrees clockwise from north) of the track nearest a point on a line */
-function trackBearing(routeId: string, lon: number, lat: number): number {
-  const line = geo.lines.find((l) => l.id === routeId);
-  if (!line) return 90;
-  const k = Math.cos((lat * Math.PI) / 180);
-  let best = Infinity;
-  let bearing = 90;
-  for (const shape of line.shapes) {
-    for (let i = 1; i < shape.length; i++) {
-      const [ax, ay] = [shape[i - 1][0] * k, shape[i - 1][1]];
-      const [bx, by] = [shape[i][0] * k, shape[i][1]];
-      const [px, py] = [lon * k, lat];
-      const [dx, dy] = [bx - ax, by - ay];
-      const t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy || 1)));
-      const d = Math.hypot(ax + t * dx - px, ay + t * dy - py);
-      if (d < best) {
-        best = d;
-        bearing = (Math.atan2(dx, dy) * 180) / Math.PI;
-      }
-    }
-  }
-  return bearing;
-}
-
 const keyOf = (v: Vehicle) => `${v.trip_id}|${v.service_date}`;
-
-/** A train as a dot in its line's colour with a white ring */
-function trainImage(fill: string) {
-  const ratio = 2;
-  const size = 16;
-  const canvas = document.createElement('canvas');
-  canvas.width = size * ratio;
-  canvas.height = size * ratio;
-  const ctx = canvas.getContext('2d')!;
-  ctx.scale(ratio, ratio);
-  const r = size / 2;
-  ctx.fillStyle = '#FFFFFF';
-  ctx.beginPath();
-  ctx.arc(r, r, r - 0.5, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = fill;
-  ctx.beginPath();
-  ctx.arc(r, r, r - 3, 0, Math.PI * 2);
-  ctx.fill();
-  return { image: ctx.getImageData(0, 0, canvas.width, canvas.height), pixelRatio: ratio };
-}
-
-/** Flat colours for the pared-back basemap */
-const FLAT = {
-  light: { land: '#f3f1ec', water: '#cfdfe8', road: '#ffffff', label: '#8a8780' },
-  dark: { land: '#16171a', water: '#1d2833', road: '#25272b', label: '#7c7f86' },
-};
-
-/** Town names worth keeping, and streets only once you're zoomed in close */
-// Positron names them label_*, the dark style place_*
-const KEEP_LABELS = new Set([
-  'label_town',
-  'label_city',
-  'label_city_capital',
-  'place_town',
-  'place_city',
-  'place_city_large',
-]);
-const STREETS = new Set(['highway_minor', 'highway_major_inner', 'highway_motorway_inner']);
-
-/**
- * Strip the basemap down to flat land, water and a few town names, so the
- * Metra lines are the picture: no county lines, shields, landuse or buildings.
- */
-function flatten(map: maplibregl.Map, theme: 'light' | 'dark') {
-  const c = FLAT[theme];
-  for (const layer of map.getStyle().layers) {
-    const { id } = layer;
-    if (id.startsWith('metra-')) continue;
-    if (id === 'background') map.setPaintProperty(id, 'background-color', c.land);
-    else if (id === 'water') map.setPaintProperty(id, 'fill-color', c.water);
-    else if (STREETS.has(id)) {
-      map.setLayerZoomRange(id, 12, 24);
-      map.setPaintProperty(id, 'line-color', c.road);
-    } else if (KEEP_LABELS.has(id)) {
-      map.setPaintProperty(id, 'text-color', c.label);
-      map.setPaintProperty(id, 'text-halo-color', c.land);
-      map.setPaintProperty(id, 'text-halo-width', 1.5);
-    } else map.setLayoutProperty(id, 'visibility', 'none');
-  }
-}
-
-/** One train image per line, named by its colour */
-const trainImageId = (color: string) => `metra-train-${color.replace('#', '').toUpperCase()}`;
 
 export default function LiveMap({
   vehicles,
@@ -211,7 +99,7 @@ export default function LiveMap({
     const map = new maplibregl.Map({
       container: box.current!,
       style: STYLE[theme],
-      bounds: NETWORK_BOUNDS,
+      bounds: network.bounds,
       fitBoundsOptions: { padding: 40 },
       maxBounds: MAX_BOUNDS,
       minZoom: 7,
@@ -277,170 +165,9 @@ export default function LiveMap({
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
-    const ink = INK[theme];
-    const ground = GROUND[theme];
     const addLayers = () => {
       if (map.getSource('metra-lines')) return;
-      for (const color of new Set([...geo.lines.map((l) => l.color), '#71717A'])) {
-        const id = trainImageId(color);
-        if (map.hasImage(id)) map.removeImage(id);
-        const { image, pixelRatio } = trainImage(color);
-        map.addImage(id, image, { pixelRatio });
-      }
-
-      map.addSource('metra-lines', {
-        type: 'geojson',
-        data: {
-          type: 'FeatureCollection',
-          features: geo.lines.map((l) => ({
-            type: 'Feature',
-            properties: { id: l.id, name: l.name, color: l.color },
-            geometry: { type: 'MultiLineString', coordinates: l.shapes },
-          })),
-        },
-      });
-      map.addSource('metra-stations', {
-        type: 'geojson',
-        data: {
-          type: 'FeatureCollection',
-          features: geo.stations.map((s) => ({
-            type: 'Feature',
-            properties: { id: s.id, name: s.name, lines: s.lines.join(' ') },
-            geometry: { type: 'Point', coordinates: [s.lon, s.lat] },
-          })),
-        },
-      });
-      map.addSource('metra-trains', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
-      map.addSource('metra-trip', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
-
-      flatten(map, theme);
-      // Lines and stations go under the basemap's place names; trains and our own labels on top
-      const under = map.getStyle().layers.find((l) => l.type === 'symbol')?.id;
-      const width = (z8: number, z14: number) =>
-        ['interpolate', ['exponential', 1.5], ['zoom'], 8, z8, 14, z14] as maplibregl.ExpressionSpecification;
-
-      map.addLayer(
-        {
-          id: 'metra-casing',
-          type: 'line',
-          source: 'metra-lines',
-          layout: { 'line-cap': 'round', 'line-join': 'round' },
-          // In the dark a faint light edge keeps dark lines (Heritage Corridor) visible
-          paint: { 'line-color': theme === 'dark' ? '#52525b' : ground, 'line-width': width(6, 13) },
-        },
-        under
-      );
-      map.addLayer(
-        {
-          id: 'metra-lines',
-          type: 'line',
-          source: 'metra-lines',
-          layout: { 'line-cap': 'round', 'line-join': 'round' },
-          paint: { 'line-color': ['get', 'color'], 'line-width': width(4.2, 9) },
-        },
-        under
-      );
-      map.addLayer({
-        id: 'metra-line-names',
-        type: 'symbol',
-        source: 'metra-lines',
-        minzoom: 8.5,
-        layout: {
-          'symbol-placement': 'line',
-          'symbol-spacing': 500,
-          'text-field': ['get', 'name'],
-          'text-font': FONT_BOLD,
-          'text-size': 12,
-          'text-offset': [0, -1.1],
-        },
-        paint: { 'text-color': ['get', 'color'], 'text-halo-color': ground, 'text-halo-width': 2 },
-      });
-      map.addLayer(
-        {
-          id: 'metra-stations',
-          type: 'circle',
-          source: 'metra-stations',
-          minzoom: 9.5,
-          paint: {
-            'circle-radius': width(2.2, 5.5),
-            'circle-color': ground,
-            'circle-stroke-color': ink,
-            'circle-stroke-width': width(1.2, 2.2),
-          },
-        },
-        under
-      );
-      map.addLayer({
-        id: 'metra-station-names',
-        type: 'symbol',
-        source: 'metra-stations',
-        minzoom: 10.5,
-        layout: {
-          'text-field': ['get', 'name'],
-          'text-font': FONT,
-          'text-size': ['interpolate', ['linear'], ['zoom'], 10.5, 11, 14, 13],
-          'text-variable-anchor': ['left', 'right', 'top', 'bottom'],
-          'text-radial-offset': 0.8,
-          'text-justify': 'auto',
-        },
-        paint: { 'text-color': ink, 'text-halo-color': ground, 'text-halo-width': 1.6 },
-      });
-      map.addLayer({
-        id: 'metra-marked',
-        type: 'circle',
-        source: 'metra-stations',
-        filter: ['in', ['get', 'id'], ['literal', []]],
-        paint: { 'circle-radius': 7, 'circle-color': ground, 'circle-stroke-color': ink, 'circle-stroke-width': 3.5 },
-      });
-      map.addLayer({
-        id: 'metra-trip-stops',
-        type: 'circle',
-        source: 'metra-trip',
-        paint: {
-          'circle-radius': width(3.5, 7),
-          'circle-color': ['case', ['get', 'passed'], ['get', 'color'], ground],
-          'circle-stroke-color': ['get', 'color'],
-          'circle-stroke-width': width(2, 3),
-        },
-      });
-      map.addLayer({
-        id: 'metra-train-pulse',
-        type: 'circle',
-        source: 'metra-trains',
-        filter: ['>=', ['get', 'pulse'], 0],
-        paint: {
-          'circle-radius': ['+', 7, ['*', 16, ['get', 'pulse']]],
-          'circle-color': ['get', 'color'],
-          'circle-opacity': ['*', 0.45, ['-', 1, ['get', 'pulse']]],
-          'circle-pitch-alignment': 'map',
-        },
-      });
-      map.addLayer({
-        id: 'metra-train-halo',
-        type: 'circle',
-        source: 'metra-trains',
-        filter: ['==', ['get', 'active'], true],
-        paint: {
-          'circle-radius': 14,
-          'circle-color': ground,
-          'circle-opacity': 0.85,
-          'circle-stroke-color': ['get', 'color'],
-          'circle-stroke-width': 3,
-        },
-      });
-      map.addLayer({
-        id: 'metra-trains',
-        type: 'symbol',
-        source: 'metra-trains',
-        layout: {
-          'icon-image': ['get', 'icon'],
-          'icon-rotate': ['get', 'rotate'],
-          'icon-rotation-alignment': 'map',
-          'icon-allow-overlap': true,
-          'icon-ignore-placement': true,
-          'icon-size': ['interpolate', ['linear'], ['zoom'], 8, 1, 13, 1.3],
-        },
-      });
+      addMetraLayers(map, theme);
       setReady((n) => n + 1);
     };
     if (map.isStyleLoaded()) addLayers();
@@ -473,15 +200,7 @@ export default function LiveMap({
     const map = mapRef.current;
     if (!map?.getLayer('metra-lines')) return;
     const ids = selectedKey ? selectedKey.split(',') : [];
-    const lines = activeRoute
-      ? [activeRoute]
-      : ids.length
-        ? (() => {
-            const sets = ids.map((id) => new Set(stationById.get(id)?.lines ?? []));
-            const shared = [...sets[0]].filter((l) => sets.every((s) => s.has(l)));
-            return shared.length ? shared : sets.flatMap((s) => [...s]);
-          })()
-        : null;
+    const lines = activeRoute ? [activeRoute] : linesThrough(ids);
     const lit = (dimmed: number): maplibregl.ExpressionSpecification | number =>
       lines ? ['case', ['in', ['get', 'id'], ['literal', lines]], 1, dimmed] : 1;
     map.setPaintProperty('metra-lines', 'line-opacity', lit(0.2));
@@ -570,7 +289,7 @@ export default function LiveMap({
       followRef.current = false;
       setDetached(false);
       const points = ids.flatMap((id) => {
-        const s = stationById.get(id);
+        const s = network.stationById.get(id);
         return s ? [[s.lon, s.lat] as [number, number]] : [];
       });
       if (points.length) {
@@ -583,7 +302,7 @@ export default function LiveMap({
           ],
           { padding, maxZoom: points.length === 1 ? 10.5 : 12, duration: 800 }
         );
-      } else map.fitBounds(NETWORK_BOUNDS, { padding, duration: 800 });
+      } else map.fitBounds(network.bounds, { padding, duration: 800 });
     }, 60);
     return () => clearTimeout(timer);
   }, [inset.left, inset.top, inset.bottom, freeScroll, selectedKey, activeTrain, trainFix]);
@@ -597,7 +316,7 @@ export default function LiveMap({
     source.setData({
       type: 'FeatureCollection',
       features: tripStops.flatMap((st) => {
-        const station = stationById.get(st.id);
+        const station = network.stationById.get(st.id);
         return station
           ? [
               {

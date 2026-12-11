@@ -7,6 +7,7 @@ import { BackLink } from '@/components/BackLink';
 import { SavedTripCard } from '@/components/SavedTripCard';
 import { useSavedTrips } from '@/hooks/useSavedTrips';
 import { useRecentStops } from '@/hooks/useRecent';
+import { homePath } from '@/lib/links';
 import { useSEO } from '@/hooks/useSEO';
 
 export function Saved() {
@@ -47,7 +48,7 @@ export function Saved() {
             {recentStops.map((stop) => (
               <Link
                 key={stop.stop_id}
-                to={`/?from=${encodeURIComponent(stop.stop_id)}`}
+                to={homePath({ from: stop.stop_id })}
                 className="inline-flex h-8 items-center rounded-md border bg-background px-3 text-sm font-medium shadow-xs transition-colors hover:bg-accent dark:bg-input/30"
               >
                 {stop.stop_name}

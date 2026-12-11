@@ -20,4 +20,9 @@ export default defineConfig([
       globals: globals.browser,
     },
   },
+  {
+    // Neither is hot-reloaded component code: vendored shadcn pieces, and test helpers
+    files: ['src/components/ui/**', 'src/test/**'],
+    rules: { 'react-refresh/only-export-components': 'off' },
+  },
 ])

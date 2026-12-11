@@ -91,25 +91,6 @@ export interface TripStop {
   realtime?: RealtimePrediction;
 }
 
-export type VehicleStopStatus = 'incoming_at' | 'stopped_at' | 'in_transit_to';
-
-export interface VehiclePosition {
-  latitude: number;
-  longitude: number;
-  current_stop_sequence?: number;
-  current_status?: VehicleStopStatus;
-  timestamp: string;
-}
-
-export interface RealtimeStatusInfo {
-  enabled: boolean;
-  lastUpdated: string | null;
-}
-
-export interface GetRoutesResponse {
-  routes: Route[];
-}
-
 export interface StationBoardResponse {
   stop: Stop;
   rows: BoardRow[];
@@ -123,11 +104,6 @@ export interface FindDirectTripsResponse {
   trips: DirectTrip[];
 }
 
-export interface GetSystemInfoResponse {
-  lastUpdated: string;
-  realtime: RealtimeStatusInfo;
-}
-
 export interface GetTripDetailsResponse {
   trip_id: string;
   train_number: string | null;
@@ -137,7 +113,8 @@ export interface GetTripDetailsResponse {
   canceled: boolean;
   direction: Direction;
   stops: TripStop[];
-  vehicle?: VehiclePosition;
+  /** The stop it's at or heading to, as an index into `stops`, when it's reporting where it is */
+  stop_index: number | null;
 }
 
 /** Where a direct train goes from (or comes to) a station */

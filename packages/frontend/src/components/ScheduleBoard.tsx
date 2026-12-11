@@ -14,7 +14,9 @@ import { Card, CardFooter } from './ui/card';
 import { Button } from './ui/button';
 import { StatusBadge } from './Realtime';
 import { effectiveTime, isOff } from '@/lib/liveTime';
-import { relativeDeparture, trainPath } from '@/lib/trainInfo';
+import { trainPath } from '@/lib/links';
+import { relativeDeparture } from '@/lib/trainInfo';
+import { useNow } from '@/hooks/useNow';
 import { APP_CONFIG } from '@/config';
 import { DirectionSwitch } from './DirectionSwitch';
 import { defaultInbound } from '@/lib/vehicles';
@@ -52,6 +54,7 @@ export function ScheduleBoard({
 }: ScheduleBoardProps) {
   const [visible, setVisible] = useState<number>(APP_CONFIG.limits.departuresPageSize);
   const [inbound, setInbound] = useState(defaultInbound);
+  const now = useNow();
   const navigate = useNavigate();
 
   if (isLoading && rows.length === 0) {
@@ -131,7 +134,7 @@ export function ScheduleBoard({
                   </span>
                   {isToday && !isOff(row.realtime) && (
                     <span className="text-xs whitespace-nowrap text-muted-foreground tabular-nums">
-                      {relativeDeparture(effectiveTime(row.time, row.realtime))}
+                      {relativeDeparture(effectiveTime(row.time, row.realtime), now)}
                     </span>
                   )}
                 </div>

@@ -10,6 +10,8 @@ import { useDirectTrips } from '@/hooks/useTrips';
 import { ChevronRight } from 'lucide-react';
 import { effectiveTime, rideMinutes, tripTrouble } from '@/lib/liveTime';
 import { formatDuration, relativeDeparture } from '@/lib/trainInfo';
+import { homePath } from '@/lib/links';
+import { useNow } from '@/hooks/useNow';
 import { RouteDot } from './RouteBadge';
 import { Badge } from './ui/badge';
 import type { SavedTrip } from '@/hooks/useSavedTrips';
@@ -20,6 +22,7 @@ interface SavedTripCardProps {
 }
 
 export function SavedTripCard({ trip, variant = 'row' }: SavedTripCardProps) {
+  const now = useNow();
   const today = utils.chicagoToday();
   const { data: trips, isLoading } = useDirectTrips(
     trip.origin.stop_id,
@@ -29,7 +32,7 @@ export function SavedTripCard({ trip, variant = 'row' }: SavedTripCardProps) {
 
   // The next one a rider can actually take
   const next = trips.find((t) => !tripTrouble(t)) ?? null;
-  const href = `/?from=${encodeURIComponent(trip.origin.stop_id)}&to=${encodeURIComponent(trip.destination.stop_id)}`;
+  const href = homePath({ from: trip.origin.stop_id, to: trip.destination.stop_id });
   const hero = variant === 'hero';
   const status = next
     ? `${next.route.route_short_name} · arrives ${utils.formatTime(effectiveTime(next.destination_arrival, next.realtime_arrival))} · ${formatDuration(rideMinutes(next))}`
@@ -58,7 +61,7 @@ export function SavedTripCard({ trip, variant = 'row' }: SavedTripCardProps) {
         </span>
         {next && (
           <Badge variant="secondary" className="tabular-nums">
-            {relativeDeparture(effectiveTime(next.origin_departure, next.realtime))}
+            {relativeDeparture(effectiveTime(next.origin_departure, next.realtime), now)}
           </Badge>
         )}
       </div>

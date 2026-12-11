@@ -1,17 +1,15 @@
 /**
- * TanStack Query provider with centralized configuration
+ * TanStack Query provider; lib/queries.ts says what's asked for and how fresh it is
  */
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
-import { QUERY_CONFIG } from '@/config';
 
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
-      staleTime: QUERY_CONFIG.defaults.staleTime,
-      retry: QUERY_CONFIG.defaults.retry,
-      refetchOnWindowFocus: QUERY_CONFIG.defaults.refetchOnWindowFocus,
+      retry: 1,
+      refetchOnWindowFocus: false,
     },
   },
 });

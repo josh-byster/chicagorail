@@ -10,6 +10,13 @@ const named = (stop: Stop): StationName => ({
   aliases: stop.also_known_as ?? [],
 });
 
+/** Whether something read from storage is a station */
+export const isStop = (value: unknown): value is Stop =>
+  typeof value === 'object' &&
+  value !== null &&
+  typeof (value as Stop).stop_id === 'string' &&
+  typeof (value as Stop).stop_name === 'string';
+
 /** Stations matching a name, alias or id, best first */
 export const searchStations = (stops: readonly Stop[], query: string): readonly Stop[] => search(stops, query, named);
 

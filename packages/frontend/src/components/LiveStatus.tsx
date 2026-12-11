@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useNow } from '@/hooks/useNow';
 import { formatAgo, secondsAgo } from '@/lib/trainInfo';
 
 interface LiveStatusProps {
@@ -17,29 +17,22 @@ interface LiveStatusProps {
 const STALE_AFTER_SECONDS = 120;
 
 export function LiveStatus({ updatedAt, live }: LiveStatusProps) {
-  const [now, setNow] = useState(() => Date.now());
-
-  useEffect(() => {
-    const id = setInterval(() => setNow(Date.now()), 5000);
-    return () => clearInterval(id);
-  }, []);
+  const now = useNow(5000);
 
   if (!updatedAt) return null;
-
-  const isLive = live;
 
   return (
     <div className="flex items-center gap-2 text-xs text-muted-foreground tabular-nums">
       <span className="relative flex size-2">
-        {isLive && (
+        {live && (
           <span className="absolute inline-flex size-full animate-ping rounded-full bg-success opacity-60 motion-reduce:hidden" />
         )}
         <span
-          className={`relative inline-flex size-2 rounded-full ${isLive ? 'bg-success' : 'bg-muted-foreground/50'}`}
+          className={`relative inline-flex size-2 rounded-full ${live ? 'bg-success' : 'bg-muted-foreground/50'}`}
         />
       </span>
       <span>
-        {isLive ? 'Live' : 'Scheduled'}
+        {live ? 'Live' : 'Scheduled'}
         {/* Only worth saying when it has gone stale */}
         {secondsAgo(updatedAt, now) >= STALE_AFTER_SECONDS && (
           <> &middot; updated {formatAgo(secondsAgo(updatedAt, now))}</>

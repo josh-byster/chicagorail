@@ -2,23 +2,16 @@
  * A station's board: its trains, and the lines they're on.
  */
 
-import { queryOptions, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
-import { api, type BoardKind } from '@/lib/api';
-import { queryKeys, getErrorMessage } from '@/shared/lib';
-import { QUERY_CONFIG } from '@/config';
+import type { BoardKind } from '@/lib/api';
+import { queries } from '@/lib/queries';
+import { getErrorMessage } from '@/shared/lib';
 import type { BoardRow, Route } from '@/types/transit';
-
-const boardQuery = (kind: BoardKind, stopId: string | null, date: string, routeId?: string) =>
-  queryOptions({
-    queryKey: queryKeys.boards.byStop(kind, stopId ?? '', { date, routeId }),
-    queryFn: () => api.getBoard(kind, stopId!, { date, routeId }),
-    enabled: !!stopId,
-  });
 
 /** The lines with a train at a station that day, whichever one is being shown */
 export function useLinesAt(kind: BoardKind, stopId: string | null, date: string): Route[] {
-  const { data } = useQuery({ ...boardQuery(kind, stopId, date), staleTime: QUERY_CONFIG.staleTime.stops });
+  const { data } = useQuery(queries.board(kind, stopId ?? '', date));
   return useMemo(
     () => Array.from(new Map((data?.rows ?? []).map((row) => [row.route.route_id, row.route])).values()),
     [data]
@@ -44,11 +37,7 @@ export function useStationBoard(
   stopId: string,
   { date, routeId }: { date: string; routeId?: string }
 ): UseStationBoardResult {
-  const query = useQuery({
-    ...boardQuery(kind, stopId, date, routeId),
-    refetchInterval: QUERY_CONFIG.refetchInterval.departures,
-    staleTime: QUERY_CONFIG.staleTime.departures,
-  });
+  const query = useQuery(queries.board(kind, stopId, date, routeId));
   return {
     rows: query.data?.rows ?? [],
     lines: useLinesAt(kind, stopId, date),

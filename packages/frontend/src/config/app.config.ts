@@ -13,12 +13,6 @@ export const APP_CONFIG = {
 
     /** Departures shown on the board before "Show more" */
     departuresPageSize: 12,
-
-    /** Default number of departures to fetch */
-    defaultDeparturesLimit: 100,
-
-    /** Default number of trips to fetch */
-    defaultTripsLimit: 50,
   },
 
   /** Search configuration */

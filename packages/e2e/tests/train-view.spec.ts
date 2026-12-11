@@ -142,3 +142,28 @@ test('a train link without a date, after midnight, is the one still out', async 
   await expect(page.getByRole('heading', { name: 'Chicago Union Station → Fox Lake' })).toBeVisible();
   await expect(page.getByText('Tuesday, November 24')).toBeVisible();
 });
+
+test('finding a station with ⌘K closes the open train', async ({ page }) => {
+  await at(page);
+  await open(page, 'BNSF_BN1299_V1_A');
+  await expect(page.getByRole('heading', { name: 'Chicago Union Station → Aurora' })).toBeVisible();
+  await page.keyboard.press('Control+k');
+  await page.getByRole('combobox', { name: /search/i }).fill('northbrook');
+  await page.getByRole('option', { name: /Northbrook/ }).click();
+  await expect(page.getByRole('heading', { name: 'Northbrook Station' })).toBeVisible();
+});
+
+test('the next stop is one the train will make, as in the live list', async ({ page }) => {
+  await at(page, undefined, 'edge');
+  // 2101 is heading for Glenview, which Metra says it's skipping
+  await open(page, 'MD-N_MN2101_V1_A');
+  await expect(stop(page, 'Northbrook').locator('.font-semibold')).toHaveText('Northbrook');
+});
+
+test('old links still open what they used to', async ({ page }) => {
+  await at(page);
+  await page.goto('/departures?stop=NBROOK');
+  await expect(page.getByRole('heading', { name: 'Northbrook Station' })).toBeVisible();
+  await page.goto('/train/BNSF_BN1299_V1_A?service_date=2026-11-27');
+  await expect(page.getByRole('heading', { name: 'Chicago Union Station → Aurora' })).toBeVisible();
+});

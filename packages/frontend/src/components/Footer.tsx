@@ -5,7 +5,8 @@
  */
 
 import { useLocation } from 'react-router-dom';
-import { useSystemInfo } from '@/hooks/useSystemInfo';
+import { useQuery } from '@tanstack/react-query';
+import { queries } from '@/lib/queries';
 import { cn } from '@/lib/utils';
 import { AGENCY_TIME_ZONE } from '@/lib/time';
 
@@ -21,10 +22,7 @@ function formatLastUpdated(isoString: string): string {
 }
 
 export function Footer() {
-  const {
-    data: { lastUpdated },
-    error,
-  } = useSystemInfo();
+  const { data: lastUpdated } = useQuery(queries.scheduleLoadedAt());
 
   const { pathname } = useLocation();
   return (
@@ -42,7 +40,7 @@ export function Footer() {
             >
               Metra
             </a>
-            {!error && lastUpdated && (
+            {lastUpdated && (
               <>
                 {' '}
                 &middot; schedule <time dateTime={lastUpdated}>{formatLastUpdated(lastUpdated)}</time>

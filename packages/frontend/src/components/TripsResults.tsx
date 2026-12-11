@@ -17,7 +17,9 @@ import { Badge } from './ui/badge';
 import { Button } from './ui/button';
 import { useSavedTrips } from '@/hooks/useSavedTrips';
 import { effectiveTime, rideMinutes, tripTrouble } from '@/lib/liveTime';
-import { formatDuration, relativeDeparture, trainPath } from '@/lib/trainInfo';
+import { trainPath } from '@/lib/links';
+import { formatDuration, relativeDeparture } from '@/lib/trainInfo';
+import { useNow } from '@/hooks/useNow';
 import { RealtimeNote, StatusBadge } from './Realtime';
 
 /** Later trains are a fallback, not the answer — only a few earn a row up front */
@@ -183,6 +185,7 @@ interface NextTrainCardProps {
 function NextTrainCard({ trip, fromStop, toStop, isToday, onOpen }: NextTrainCardProps) {
   const { saveTrip, removeTrip, isSaved } = useSavedTrips();
   const saved = !!fromStop && !!toStop && isSaved(fromStop.stop_id, toStop.stop_id);
+  const now = useNow();
   const number = trip.train_number;
   const departs = effectiveTime(trip.origin_departure, trip.realtime);
   const arrives = effectiveTime(trip.destination_arrival, trip.realtime_arrival);
@@ -209,7 +212,7 @@ function NextTrainCard({ trip, fromStop, toStop, isToday, onOpen }: NextTrainCar
         </span>
         <span className="ml-auto flex items-center gap-1.5">
           <TripBadge trip={trip} />
-          {isToday && !off && <Badge variant="secondary" className="tabular-nums">{relativeDeparture(departs)}</Badge>}
+          {isToday && !off && <Badge variant="secondary" className="tabular-nums">{relativeDeparture(departs, now)}</Badge>}
         </span>
       </div>
 

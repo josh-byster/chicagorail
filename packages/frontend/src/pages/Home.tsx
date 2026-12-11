@@ -27,7 +27,7 @@ import {
 import { Card } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
 import { setDark, useDark } from '@/lib/theme';
-import geoData from '@/map/geo.json';
+import { network } from '@/map/network';
 import { StationBoard } from '@/components/StationBoard';
 import { DateChooser, TrainRow, TripFields } from '@/components/TripPlanner';
 import { StationSearch } from '@/components/StationPicker';
@@ -48,6 +48,7 @@ import { aliasFor } from '@/lib/stations';
 import { useDirectTrips } from '@/hooks/useTrips';
 import { useSavedTrips } from '@/hooks/useSavedTrips';
 import { useTripParams } from '@/hooks/useTripParams';
+import { chicagoHour } from '@/lib/serviceDay';
 import { useSEO } from '@/hooks/useSEO';
 
 function useMediaQuery(query: string) {
@@ -62,13 +63,6 @@ function useMediaQuery(query: string) {
 }
 
 const LiveMap = lazy(() => import('@/components/LiveMap'));
-
-const geo = geoData as unknown as {
-  lines: Array<{ id: string; color: string }>;
-  stations: Array<{ id: string; name: string; lines: string[] }>;
-};
-const linesAt = new Map(geo.stations.map((st) => [st.id, st.lines]));
-const lineColor = new Map(geo.lines.map((l) => [l.id, l.color]));
 
 export function Home() {
   const {
@@ -251,7 +245,7 @@ export function Home() {
     </>
   );
 
-  const hour = new Date().getHours();
+  const hour = chicagoHour();
   const greeting =
     hour < 5 ? 'Good evening' : hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
 
@@ -374,8 +368,8 @@ export function Home() {
                 <span className="truncate text-xs text-muted-foreground">{aliasFor(st, query)}</span>
               )}
               <span className="flex shrink-0 gap-1" aria-hidden="true">
-                {linesAt.get(st.stop_id)?.map((id) => (
-                  <span key={id} className="size-2.5 rounded-full" style={{ background: lineColor.get(id) }} />
+                {network.stationById.get(st.stop_id)?.lines.map((id) => (
+                  <span key={id} className="size-2.5 rounded-full" style={{ background: network.lineById.get(id)?.color }} />
                 ))}
               </span>
             </button>

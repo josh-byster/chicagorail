@@ -6,5 +6,4 @@
  */
 
 export { API_CONFIG } from './api.config';
-export { QUERY_CONFIG } from './query.config';
 export { APP_CONFIG } from './app.config';
