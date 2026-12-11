@@ -9,9 +9,8 @@
 import { useCallback, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import * as Dialog from '@radix-ui/react-dialog';
-import { useQuery } from '@tanstack/react-query';
 import { Command as CommandPrimitive } from 'cmdk';
-import { api } from '@/lib/api';
+import { aliasFor } from '@/lib/stations';
 import { useTripParams } from '@/hooks/useTripParams';
 import { cn } from '@/lib/utils';
 import { MapPin, Search, X } from 'lucide-react';
@@ -110,21 +109,12 @@ export function StationSearch({
   const inline = variant === 'inline';
   const { fromId, toId, dateString } = useTripParams();
   const fixedId = field === 'to' ? fromId : toId;
-  const connections = useQuery({
-    queryKey: ['stop-connections', fixedId, field, dateString],
-    queryFn: ({ signal }) => api.getStopConnections(fixedId!, field, dateString, { signal }),
-    enabled: !!fixedId,
-    staleTime: 60_000,
-  });
-  const { data: stops, isLoading, error } = useStationSearch(fixedId && !connections.isError ? '' : query);
+  const { stops, unreachable, connectsWith, isChecking, isUnchecked, retry } = useStationSearch(
+    query,
+    fixedId ? { stopId: fixedId, field, date: dateString } : null
+  );
   const { data: recentStops } = useRecentStops();
   const hasQuery = query.trim().length >= APP_CONFIG.search.minQueryLength;
-  const eligibleIds = new Set(connections.data?.eligibleStopIds);
-  const matching = connections.data?.stops.filter(stop =>
-    stop.stop_name.toLowerCase().includes(query.trim().toLowerCase())
-  ) ?? [];
-  const available = matching.filter(stop => eligibleIds.has(stop.stop_id));
-  const unavailable = matching.filter(stop => !eligibleIds.has(stop.stop_id));
   const groupClass = 'px-2 [&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-muted-foreground';
 
   return (
@@ -182,57 +172,55 @@ export function StationSearch({
       </div>
       )}
 
-      {connections.data && !inline && (
+      {connectsWith && !inline && (
         <p className="border-b bg-muted/40 px-4 py-2.5 text-xs text-muted-foreground">
           Direct trains {field === 'to' ? 'from' : 'to'}{' '}
-          <strong className="font-medium text-foreground">{connections.data.stop.stop_name}</strong>
+          <strong className="font-medium text-foreground">{connectsWith.stop_name}</strong>
           {' · '}{dateString}. Availability covers the whole day.
         </p>
       )}
       <CommandList className={cn('max-h-none flex-1 py-2', inline ? '-mx-2 mt-1 overflow-visible' : 'overflow-y-auto')}>
-        {fixedId && connections.isPending && (
+        {isChecking && (
           <p role="status" className="px-4 py-6 text-center text-sm text-muted-foreground">Checking direct connections…</p>
         )}
-        {fixedId && connections.isError && (
+        {isUnchecked && (
           <div role="status" className="flex flex-col gap-2 px-4 py-3 text-sm text-muted-foreground">
             <p>Couldn’t check connections. You can still search all stations.</p>
-            <button type="button" onClick={() => connections.refetch()} className="self-start underline underline-offset-4">Try again</button>
+            <button type="button" onClick={() => retry()} className="self-start underline underline-offset-4">Try again</button>
           </div>
         )}
-        {connections.data ? (
+        {connectsWith ? (
           <>
-            {available.length > 0 && (
+            {stops.length > 0 && (
               <CommandGroup heading="Direct connections" className={groupClass}>
-                {available.map(stop => <StationRow key={stop.stop_id} stop={stop} onSelect={onSelect} />)}
+                {stops.map(stop => <StationRow key={stop.stop_id} stop={stop} query={query} onSelect={onSelect} />)}
               </CommandGroup>
             )}
-            {available.length === 0 && (
+            {stops.length === 0 && (
               <p role="status" className="px-4 py-3 text-sm text-muted-foreground">
                 {query.trim() ? 'No matching direct connections.' : 'No direct trains on this date. Try another date.'}
               </p>
             )}
-            {unavailable.length > 0 && (!inline || query.trim()) && (
+            {unreachable.length > 0 && (!inline || query.trim()) && (
               <CommandGroup heading={inline ? 'No direct train' : 'Unavailable for this trip'} className={groupClass}>
-                {unavailable.map(stop => (
-                  <StationRow key={stop.stop_id} stop={stop} onSelect={onSelect}
+                {unreachable.map(stop => (
+                  <StationRow key={stop.stop_id} stop={stop} query={query} onSelect={onSelect}
                     unavailableReason={inline ? '' : stop.stop_id === fixedId ? 'Same station' : 'No direct train on this date'} unavailable />
                 ))}
               </CommandGroup>
             )}
           </>
-        ) : (!fixedId || connections.isError) && (
+        ) : !isChecking && (
           <>
-            {hasQuery && isLoading && <p role="status" className="px-4 py-6 text-sm text-muted-foreground">Searching stations…</p>}
-            {hasQuery && error && <p role="status" className="px-4 py-6 text-sm text-destructive">Search failed. Please try again.</p>}
-            {hasQuery && !error && !isLoading && (
+            {hasQuery && (
               <CommandGroup heading="Stations" className={groupClass}>
-                {stops.map(stop => <StationRow key={stop.stop_id} stop={stop} onSelect={onSelect} />)}
+                {stops.map(stop => <StationRow key={stop.stop_id} stop={stop} query={query} onSelect={onSelect} />)}
                 {stops.length === 0 && <CommandEmpty>No stations found.</CommandEmpty>}
               </CommandGroup>
             )}
             {!hasQuery && recentStops.length > 0 && (
               <CommandGroup heading="Recent" className={groupClass}>
-                {recentStops.map(stop => <StationRow key={stop.stop_id} stop={stop} onSelect={onSelect} />)}
+                {recentStops.map(stop => <StationRow key={stop.stop_id} stop={stop} query={query} onSelect={onSelect} />)}
               </CommandGroup>
             )}
             {!hasQuery && recentStops.length === 0 && (
@@ -251,13 +239,15 @@ export function StationSearch({
   );
 }
 
-function StationRow({ stop, onSelect, unavailableReason, unavailable }: {
+function StationRow({ stop, query, onSelect, unavailableReason, unavailable }: {
   stop: Stop;
+  query: string;
   onSelect: (stop: Stop) => void;
   unavailableReason?: string;
   unavailable?: boolean;
 }) {
   const off = unavailable || !!unavailableReason;
+  const detail = unavailableReason || aliasFor(stop, query) || stop.stop_desc;
   return (
     <CommandItem
       value={stop.stop_id}
@@ -268,8 +258,8 @@ function StationRow({ stop, onSelect, unavailableReason, unavailable }: {
       <MapPin className="size-4 shrink-0 text-muted-foreground" />
       <div className="flex min-w-0 flex-col gap-0.5">
         <span className={cn('truncate text-sm font-medium', off && 'text-muted-foreground line-through')}>{stop.stop_name}</span>
-        {(unavailableReason || stop.stop_desc) && (
-          <span className="text-xs text-muted-foreground">{unavailableReason || stop.stop_desc}</span>
+        {detail && (
+          <span className="text-xs text-muted-foreground">{detail}</span>
         )}
       </div>
     </CommandItem>

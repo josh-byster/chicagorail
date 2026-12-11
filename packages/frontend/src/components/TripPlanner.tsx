@@ -5,7 +5,7 @@
 
 import { useState } from 'react';
 import { ArrowUpDown, CalendarDays, CircleDot, MapPin, X } from 'lucide-react';
-import { format, startOfToday } from 'date-fns';
+import { format } from 'date-fns';
 import { Calendar } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { RouteDot } from '@/components/RouteBadge';
@@ -13,6 +13,9 @@ import { useStationPicker, type StationField } from '@/hooks/useStationPicker';
 import { APP_CONFIG } from '@/config';
 import { cn } from '@/lib/utils';
 import { numberOf } from '@/lib/vehicles';
+import { calendarDate, tomorrow } from '@/lib/serviceDay';
+import { chicagoToday } from '@/lib/time';
+import { delayLabel, expected } from '@/lib/liveTime';
 import { formatClock, journeyFraction, minutesUntil } from '@/lib/trainInfo';
 import type { Route, Stop } from '@/types/transit';
 import type { Vehicle } from '@/hooks/useVehicles';
@@ -88,16 +91,12 @@ interface DateChooserProps {
 export function DateChooser({ selectedDate, isToday, isTomorrow, onDateChange }: DateChooserProps) {
   return (
     <div role="group" aria-label="Date" className="inline-flex h-11 items-center rounded-xl bg-muted p-1">
-      <Segment active={isToday} onClick={() => onDateChange(new Date())}>
+      <Segment active={isToday} onClick={() => onDateChange(calendarDate(chicagoToday()))}>
         Today
       </Segment>
       <Segment
         active={isTomorrow}
-        onClick={() => {
-          const tomorrow = new Date();
-          tomorrow.setDate(tomorrow.getDate() + 1);
-          onDateChange(tomorrow);
-        }}
+        onClick={() => onDateChange(calendarDate(tomorrow()))}
       >
         Tomorrow
       </Segment>
@@ -191,8 +190,8 @@ function DateSegment({ selectedDate, isPreset, onDateChange }: DateSegmentProps)
           mode="single"
           selected={selectedDate}
           captionLayout="dropdown"
-          disabled={{ before: startOfToday() }}
-          startMonth={startOfToday()}
+          disabled={{ before: calendarDate(chicagoToday()) }}
+          startMonth={calendarDate(chicagoToday())}
           onSelect={(date) => {
             onDateChange(date);
             setOpen(false);
@@ -203,28 +202,13 @@ function DateSegment({ selectedDate, isPreset, onDateChange }: DateSegmentProps)
   );
 }
 
-function lateness(v: Vehicle): { text: string; tone: string } | null {
-  const { state, delay_seconds } = v.realtime;
-  const min = delay_seconds === null ? 0 : Math.max(1, Math.round(Math.abs(delay_seconds) / 60));
-  if (state === 'late') return { text: `${min} min late`, tone: 'text-amber-600 dark:text-amber-400' };
-  if (state === 'early') return { text: `${min} min early`, tone: 'text-sky-600 dark:text-sky-400' };
-  if (state === 'on_time') return { text: 'On time', tone: 'text-emerald-600 dark:text-emerald-400' };
-  return null;
-}
-
 /** A running train: its line, number, destination, next stop and how it's running */
 export function TrainRow({ v, active, onSelect }: { v: Vehicle; active: boolean; onSelect: (v: Vehicle) => void }) {
-  const status = lateness(v);
-  const arrives = v.destination_arrival.realtime.predicted ?? v.destination_arrival.scheduled;
-  const nextAt = v.stop_arrival ? (v.stop_arrival.realtime.predicted ?? v.stop_arrival.scheduled) : null;
-  const nextIn = nextAt === null ? null : minutesUntil(nextAt);
-  // Where along its run: just short of the stop it's heading to
-  // By time, the same way as the train view's bar
-  // origin_departure is new in the API: an older server without it gets an empty bar rather than a crash
-  const origin = (v as Partial<Vehicle>).origin_departure;
-  const departs = origin ? Date.parse(origin.realtime.predicted ?? origin.scheduled) : Date.parse(arrives);
-  // Rows re-render with each vehicles refresh, which moves the bar along
-  const progress = journeyFraction(departs, Date.parse(arrives));
+  const status = v.next?.realtime ? delayLabel(v.next.realtime) : null;
+  const arrives = expected(v.arrives);
+  const nextIn = v.next ? minutesUntil(expected(v.next)) : null;
+  // By time, the same way as the train view's bar; moves along with each vehicles refresh
+  const progress = journeyFraction(Date.parse(expected(v.departs)), Date.parse(arrives));
   return (
     <button
       type="button"
@@ -238,14 +222,14 @@ export function TrainRow({ v, active, onSelect }: { v: Vehicle; active: boolean;
       <span className="w-[4.5rem] shrink-0">
         <span
           className="inline-flex h-6 items-center gap-1.5 rounded-md border bg-background px-2 text-xs font-medium whitespace-nowrap dark:bg-input/30"
-          title={v.route.long_name ?? undefined}
+          title={v.route.route_long_name}
         >
           <span
             aria-hidden="true"
             className="size-2 shrink-0 rounded-full"
-            style={{ backgroundColor: `#${v.route.color ?? '71717A'}` }}
+            style={{ backgroundColor: `#${v.route.route_color}` }}
           />
-          {v.route.short_name ?? v.route.route_id}
+          {v.route.route_short_name}
         </span>
       </span>
       <span className="flex min-w-0 flex-1 flex-col gap-1.5 leading-tight">
@@ -253,15 +237,15 @@ export function TrainRow({ v, active, onSelect }: { v: Vehicle; active: boolean;
           <span className="min-w-0 flex-1 truncate text-[15px]">
             <span className="font-heading font-bold tabular-nums">{numberOf(v)}</span>
             <span className="text-muted-foreground"> to </span>
-            <span className="font-medium">{v.trip.headsign ?? v.trip.destination.name}</span>
+            <span className="font-medium">{v.headsign}</span>
           </span>
           {/* Arrival at its last stop (predicted when Metra has a prediction) */}
           <span
             className="shrink-0 font-heading text-sm font-semibold text-muted-foreground tabular-nums"
-            title={status ? `Arrives ${formatClock(arrives)} · ${status.text}` : `Arrives ${formatClock(arrives)}`}
+            title={status ? `Arrives ${formatClock(arrives)} · ${status}` : `Arrives ${formatClock(arrives)}`}
           >
             {formatClock(arrives)}
-            {status && <span className="sr-only">, {status.text}</span>}
+            {status && <span className="sr-only">, {status}</span>}
           </span>
         </span>
         <span
@@ -279,9 +263,9 @@ export function TrainRow({ v, active, onSelect }: { v: Vehicle; active: boolean;
           />
         </span>
         <span className="truncate text-[13px] text-muted-foreground">
-          {v.stop && (
+          {v.next && (
             <>
-              {v.stop.stop_id === v.trip.destination.stop_id ? 'Arriving' : v.stop.name}
+              {v.next.isLast ? 'Arriving' : v.next.name}
               {nextIn !== null && (nextIn <= 0 ? ' now' : ` in ${nextIn} min`)}
             </>
           )}

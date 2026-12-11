@@ -19,7 +19,6 @@ import {
   CircleDot,
   MapPin,
   Moon,
-  RefreshCw,
   Search,
   Sun,
   TrainFront,
@@ -29,9 +28,7 @@ import { Card } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
 import { setDark, useDark } from '@/lib/theme';
 import geoData from '@/map/geo.json';
-import { DepartureBoard } from '@/components/DepartureBoard';
-import { ArrivalBoard } from '@/components/ArrivalBoard';
-import { LineFilter } from '@/components/LineFilter';
+import { StationBoard } from '@/components/StationBoard';
 import { DateChooser, TrainRow, TripFields } from '@/components/TripPlanner';
 import { StationSearch } from '@/components/StationPicker';
 import { DirectionSwitch } from '@/components/DirectionSwitch';
@@ -43,13 +40,12 @@ import { useTripDetails } from '@/hooks/useTripDetails';
 import { tripProgress } from '@/lib/trainInfo';
 import { useVehicles } from '@/hooks/useVehicles';
 import { TripsResults } from '@/components/TripsResults';
-import { LiveStatus } from '@/components/LiveStatus';
 import { BottomSheet, type BottomSheetHandle } from '@/components/BottomSheet';
 import { useStop } from '@/hooks/useStop';
-import { useDepartures } from '@/hooks/useDepartures';
-import { useArrivals } from '@/hooks/useArrivals';
+import { useLinesAt } from '@/hooks/useStationBoard';
+import { useStationSearch } from '@/hooks/useStations';
+import { aliasFor } from '@/lib/stations';
 import { useDirectTrips } from '@/hooks/useTrips';
-import { useRoutesFromDepartures } from '@/hooks/useRoutes';
 import { useSavedTrips } from '@/hooks/useSavedTrips';
 import { useTripParams } from '@/hooks/useTripParams';
 import { useSEO } from '@/hooks/useSEO';
@@ -71,10 +67,8 @@ const geo = geoData as unknown as {
   lines: Array<{ id: string; color: string }>;
   stations: Array<{ id: string; name: string; lines: string[] }>;
 };
+const linesAt = new Map(geo.stations.map((st) => [st.id, st.lines]));
 const lineColor = new Map(geo.lines.map((l) => [l.id, l.color]));
-
-/** "Northbrook" → "Northbrook Station"; names already ending in Station stay as they are */
-const stationTitle = (name: string) => (/station$/i.test(name) ? name : `${name} Station`);
 
 export function Home() {
   const {
@@ -137,22 +131,12 @@ export function Home() {
   const { data: fromStop } = useStop(fromId);
   const { data: toStop } = useStop(toId);
   const { data: savedTrips } = useSavedTrips();
-  const { data: routesAtOrigin } = useRoutesFromDepartures(fromId, dateString);
+  const routesAtOrigin = useLinesAt('departures', fromId, dateString);
 
   const showTrips = !!fromId && !!toId;
   const showDepartures = !!fromId && !toId;
   const showArrivals = !fromId && !!toId;
   const isEmpty = !fromId && !toId;
-
-  const departures = useDepartures(showDepartures ? fromId : null, {
-    routeId,
-    date: dateString,
-  });
-  const arrivals = useArrivals(showArrivals ? toId : null, {
-    routeId,
-    date: dateString,
-  });
-  const board = showArrivals ? arrivals : departures;
 
   const { data: trips, isLoading: tripsLoading, error: tripsError } = useDirectTrips(fromId, toId, dateString);
 
@@ -190,7 +174,7 @@ export function Home() {
     [trips]
   );
 
-  const boardStop = showArrivals ? toStop : fromStop;
+  const boardId = showArrivals ? toId : fromId;
 
   /** Nothing chosen yet: the map is the page. Once there's an answer it steps back to a hero above it. */
   const exploring = isEmpty && !trainId;
@@ -227,62 +211,19 @@ export function Home() {
   /** The answer to what's been asked: a train, a board, or trips between two stations */
   const answers = (
     <>
-      {(showDepartures || showArrivals) && (
-        // Keyed so the results animate again when the question changes
-        <section
+      {(showDepartures || showArrivals) && boardId && (
+        <StationBoard
           key={`board-${fromId ?? ''}-${toId ?? ''}-${dateString}`}
-          className="animate-results flex flex-col gap-3"
-          aria-label={showArrivals ? 'Arrivals' : 'Departures'}
-        >
-          <div className="flex items-end justify-between gap-4 pt-2">
-            <div className="flex min-w-0 flex-1 flex-col gap-1">
-              {isToday && <LiveStatus updatedAt={board.dataUpdatedAt} live={board.realtimeAvailable} />}
-              <h2 className="truncate text-xl font-semibold tracking-tight">
-                {boardStop ? stationTitle(boardStop.stop_name) : '…'}
-              </h2>
-              <p className="text-sm text-muted-foreground">
-                {dateLabel}
-                {routesAtOrigin.length > 0 && showDepartures
-                  ? ` · ${routesAtOrigin.length} ${routesAtOrigin.length === 1 ? 'line' : 'lines'}`
-                  : ''}
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => board.refetch()}
-              aria-label="Refresh"
-              className="flex size-8 shrink-0 items-center justify-center rounded-md border bg-background text-muted-foreground shadow-xs transition-colors hover:bg-accent hover:text-accent-foreground dark:bg-input/30"
-            >
-              <RefreshCw className={`size-4 ${board.isFetching ? 'animate-spin' : ''}`} />
-            </button>
-          </div>
-
-          <LineFilter
-            selectedRoute={routeId}
-            onFilterChange={setRoute}
-            stopId={showArrivals ? (toId ?? undefined) : (fromId ?? undefined)}
-            date={dateString}
-            mode={showArrivals ? 'arrivals' : 'departures'}
-          />
-
-          {showArrivals ? (
-            <ArrivalBoard
-              stopId={toId}
-              routeFilter={routeId}
-              date={dateString}
-              isToday={isToday}
-              contextSearch={search}
-            />
-          ) : (
-            <DepartureBoard
-              stopId={fromId}
-              routeFilter={routeId}
-              date={dateString}
-              isToday={isToday}
-              contextSearch={search}
-            />
-          )}
-        </section>
+          mode={showArrivals ? 'arrivals' : 'departures'}
+          stopId={boardId}
+          stop={showArrivals ? toStop : fromStop}
+          routeId={routeId}
+          onRouteChange={setRoute}
+          date={dateString}
+          dateLabel={dateLabel}
+          isToday={isToday}
+          contextSearch={search}
+        />
       )}
 
       {showTrips && (
@@ -319,14 +260,10 @@ export function Home() {
   const [query, setQuery] = useState('');
   const [showRunning, setShowRunning] = useState(false);
   const q = query.trim().toLowerCase();
-  const stationHits = useMemo(
-    () => (q.length < 2 ? [] : geo.stations.filter((st) => st.name.toLowerCase().includes(q)).slice(0, 6)),
-    [q]
-  );
+  const stationHits = useStationSearch(query).stops.slice(0, 6);
   const running = useMemo(() => [...vehicles].sort(bySoonestArrival), [vehicles]);
-  // Metra's direction_id: 1 heads into Chicago, 0 heads out
-  const towardDowntown = useMemo(() => running.filter((v) => v.trip.direction_id === 1), [running]);
-  const awayFromDowntown = useMemo(() => running.filter((v) => v.trip.direction_id !== 1), [running]);
+  const towardDowntown = useMemo(() => running.filter((v) => v.direction === 'inbound'), [running]);
+  const awayFromDowntown = useMemo(() => running.filter((v) => v.direction === 'outbound'), [running]);
   // Mornings open on trains into the city, evenings on trains out, unless that side has none
   const [chosenInbound, setInbound] = useState<boolean | null>(null);
   const preferInbound = defaultInbound();
@@ -423,18 +360,21 @@ export function Home() {
           <h2 className={sectionLabel}>Stations</h2>
           {stationHits.map((st) => (
             <button
-              key={st.id}
+              key={st.stop_id}
               type="button"
               onClick={() => {
                 setQuery('');
-                setStops({ from: st.id, to: null });
+                setStops({ from: st.stop_id, to: null });
               }}
               className="flex items-center gap-3 rounded-lg px-2 py-2.5 text-left transition-colors hover:bg-accent"
             >
               <MapPin className="size-5 shrink-0 text-muted-foreground" />
-              <span className="min-w-0 flex-1 truncate text-[15px] font-medium">{st.name}</span>
+              <span className="min-w-0 flex-1 truncate text-[15px] font-medium">{st.stop_name}</span>
+              {aliasFor(st, query) && (
+                <span className="truncate text-xs text-muted-foreground">{aliasFor(st, query)}</span>
+              )}
               <span className="flex shrink-0 gap-1" aria-hidden="true">
-                {st.lines.map((id) => (
+                {linesAt.get(st.stop_id)?.map((id) => (
                   <span key={id} className="size-2.5 rounded-full" style={{ background: lineColor.get(id) }} />
                 ))}
               </span>
@@ -457,12 +397,12 @@ export function Home() {
           )}
           {trainHits.map((v) => (
             <TrainRow
-              key={`${v.trip.trip_id}-${v.service_date}`}
+              key={`${v.trip_id}-${v.service_date}`}
               v={v}
               active={false}
               onSelect={(t) => {
                 setQuery('');
-                openTrain(t.trip.trip_id, t.service_date);
+                openTrain(t.trip_id, t.service_date);
               }}
             />
           ))}
@@ -595,7 +535,7 @@ export function Home() {
             inset={inset}
             freeScroll
             onSelectStation={pickStation}
-            onSelectTrain={(v) => openTrain(v.trip.trip_id, v.service_date)}
+            onSelectTrain={(v) => openTrain(v.trip_id, v.service_date)}
             className="absolute inset-0"
           />
         </Suspense>
@@ -622,7 +562,7 @@ export function Home() {
           inset={inset}
           freeScroll
           onSelectStation={pickStation}
-          onSelectTrain={(v) => openTrain(v.trip.trip_id, v.service_date)}
+          onSelectTrain={(v) => openTrain(v.trip_id, v.service_date)}
           className="absolute inset-0"
         />
       </Suspense>

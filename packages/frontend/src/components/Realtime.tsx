@@ -1,6 +1,6 @@
 import type { RealtimePrediction } from '@/types/transit';
 import * as utils from '@/lib/time';
-import { delayLabel } from '@/lib/trainInfo';
+import { delayLabel } from '@/lib/liveTime';
 import { Badge } from './ui/badge';
 
 const variant = {

@@ -3,7 +3,7 @@
  * station, the way back, and the map following the train.
  */
 import type { Page } from '@playwright/test';
-import { at, expect, test } from './support.ts';
+import { at, expect, test, chicago } from './support.ts';
 
 const open = (page: Page, trip: string) => page.goto(`/?train=${trip}&service_date=2026-11-27`);
 /** The train's stop list: an ordered list of buttons, each opening that station */
@@ -134,4 +134,11 @@ test.describe('Progress agrees everywhere', () => {
       expect(Math.abs(inView - inList)).toBeLessThanOrEqual(1);
     });
   }
+});
+
+test('a train link without a date, after midnight, is the one still out', async ({ page }) => {
+  await at(page, chicago('2026-11-25', '00:30'), 'schedule');
+  await page.goto('/?train=MD-N_MN2107_V1_A');
+  await expect(page.getByRole('heading', { name: 'Chicago Union Station → Fox Lake' })).toBeVisible();
+  await expect(page.getByText('Tuesday, November 24')).toBeVisible();
 });

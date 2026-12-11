@@ -106,6 +106,21 @@ test.describe('Station board', () => {
     await expect(boardRows(page)).toHaveCount(12);
   });
 
+  test('a link to one line still offers the others', async ({ page }) => {
+    await at(page);
+    await page.goto('/?from=CUS&route=MD-N');
+    await expect(boardRows(page)).toHaveCount(3);
+    await page.getByRole('button', { name: 'All lines' }).click();
+    await expect(boardRows(page)).toHaveCount(12);
+  });
+
+  test('an empty board for another day does not say today', async ({ page }) => {
+    await at(page);
+    // A Sunday: no service
+    await page.goto('/?from=NBROOK&date=2026-11-29');
+    await expect(page.getByText('No departures from this station that day')).toBeVisible();
+  });
+
   test('opens a train from its row and comes back to the board', async ({ page }) => {
     await at(page);
     await page.goto('/?from=NBROOK');
@@ -193,4 +208,18 @@ test('a date in the past in the URL is not trusted for countdowns @phone', async
   await page.goto('/?from=NBROOK&date=2026-11-20');
   await expect(page.getByRole('heading', { name: 'Northbrook Station' })).toBeVisible();
   await expect(boardRows(page).first()).not.toContainText(/in \d/);
+});
+
+test.describe('Somewhere else in the world', () => {
+  test.use({ timezoneId: 'Asia/Tokyo' });
+
+  test('today is Chicago’s today', async ({ page }) => {
+    await at(page); // Friday 5 PM in Chicago is Saturday morning in Tokyo
+    await page.goto('/?from=NBROOK');
+    await expect(page.getByText('Live', { exact: true })).toBeVisible();
+    await expect(boardRows(page).first()).toContainText('5:29 PM');
+    await page.getByRole('button', { name: 'Tomorrow' }).click();
+    await expect(page).toHaveURL(/date=2026-11-28/);
+    await expect(boardRows(page)).toHaveText([/12:16 AM.*Fox Lake/, /9:36 AM.*Fox Lake/]);
+  });
 });

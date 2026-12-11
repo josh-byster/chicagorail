@@ -10,24 +10,23 @@
 import createClient from 'openapi-fetch';
 import type { components, paths } from './api-schema';
 import type {
-  Arrival,
-  Departure,
+  BoardRow,
   Direction,
   FindDirectTripsResponse,
-  GetArrivalsResponse,
-  GetDeparturesResponse,
   GetRoutesResponse,
-  GetStopConnectionsResponse,
   GetSystemInfoResponse,
   GetTripDetailsResponse,
+  LiveCall,
+  ReachableResponse,
   RealtimePrediction,
   Route,
-  SearchStopsResponse,
+  RunningTrain,
+  StationBoardResponse,
   Stop,
 } from '@/types/transit';
 import { API_CONFIG } from '@/config';
 import { ApiError, NetworkError, logger } from '@/shared/lib';
-import { addDays, chicagoMidnight, chicagoToday } from './time';
+import { inService, windowFor } from './serviceDay';
 
 type Schemas = components['schemas'];
 
@@ -120,38 +119,35 @@ const direction = (trip: Schemas['TripRef']): Direction => (trip.direction_id ==
 
 const headsign = (trip: Schemas['TripRef']) => trip.headsign ?? trip.destination.name;
 
-const toDeparture = (e: Schemas['StopEvent']): Departure => ({
+const toCall = (c: Schemas['TimedCall']): LiveCall => ({ scheduled: c.scheduled, realtime: toPrediction(c.realtime) });
+
+export type BoardKind = 'departures' | 'arrivals';
+
+const toBoardRow = (kind: BoardKind) => (e: Schemas['StopEvent']): BoardRow => ({
+  tripId: e.trip.trip_id,
+  serviceDate: e.service_date,
+  time: e.scheduled,
   route: toRoute(e.route),
-  trip_id: e.trip.trip_id,
-  trip_headsign: headsign(e.trip),
-  service_date: e.service_date,
-  departure_time: e.scheduled,
-  arrival_time: e.scheduled,
-  direction: direction(e.trip),
+  place: kind === 'departures' ? headsign(e.trip) : e.trip.origin.name,
   realtime: toPrediction(e.realtime),
+  ...(kind === 'departures' ? { inbound: direction(e.trip) === 'inbound' } : {}),
 });
 
-const toArrival = (e: Schemas['StopEvent']): Arrival => ({
-  ...toDeparture(e),
-  origin_name: e.trip.origin.name,
+const toRunningTrain = (v: Schemas['VehicleInService']): RunningTrain => ({
+  trip_id: v.trip.trip_id,
+  service_date: v.service_date,
+  train_number: v.trip.short_name,
+  headsign: headsign(v.trip),
+  direction: direction(v.trip),
+  route: toRoute(v.route),
+  position: { lat: v.position.lat, lon: v.position.lon, bearing: v.position.bearing },
+  next:
+    v.stop && v.stop_arrival
+      ? { ...toCall(v.stop_arrival), name: v.stop.name, isLast: v.stop.stop_id === v.trip.destination.stop_id }
+      : null,
+  departs: toCall(v.origin_departure),
+  arrives: toCall(v.destination_arrival),
 });
-
-/**
- * The window for a service day picked in the UI: from now (today) or midnight
- * Chicago time (other days) until 4 AM the next morning, which covers the
- * day's after-midnight trains without reaching into the next day's service.
- */
-function windowFor(date: string | undefined): { after?: string; before: string } {
-  const day = date ?? chicagoToday();
-  const before = chicagoMidnight(addDays(day, 1)).replace('T00:00:00', 'T04:00:00');
-  return day === chicagoToday() ? { before } : { after: chicagoMidnight(day), before };
-}
-
-/** Keep the chosen day's service (and, today, last night's trains still to come) */
-const onServiceDay = (date: string | undefined) => {
-  const day = date ?? chicagoToday();
-  return (item: { service_date: string }) => item.service_date <= day;
-};
 
 const clampLimit = (limit: number, max: number) => Math.max(1, Math.min(max, Math.round(limit)));
 
@@ -166,13 +162,10 @@ class ApiClient {
     return { routes: data.routes.map(toRoute) };
   }
 
-  /** Stations matching a name (or alias), best first */
-  async searchStops(query: string, options?: RequestOptions): Promise<SearchStopsResponse> {
-    const q = query.trim();
-    const data = await call(() =>
-      client.GET('/v1/stops', { params: { query: q === '' ? {} : { q } }, signal: options?.signal })
-    );
-    return { stops: data.stops.map(toStop) };
+  /** Every station */
+  async getStations(options?: RequestOptions): Promise<Stop[]> {
+    const data = await call(() => client.GET('/v1/stops', { params: { query: {} }, signal: options?.signal }));
+    return data.stops.map(toStop);
   }
 
   /**
@@ -180,29 +173,22 @@ class ApiClient {
    * being filled: for 'to', the fixed station is the origin; for 'from', the
    * destination.
    */
-  async getStopConnections(
+  async getReachable(
     stopId: string,
     field: 'from' | 'to',
     date: string,
     options?: RequestOptions
-  ): Promise<GetStopConnectionsResponse> {
-    const [all, reachable] = await Promise.all([
-      call(() => client.GET('/v1/stops', { params: { query: {} }, signal: options?.signal })),
-      call(() =>
-        client.GET('/v1/stops/{stop_id}/reachable', {
-          params: {
-            path: { stop_id: stopId },
-            query: { role: field === 'to' ? 'origin' : 'destination', service_date: date },
-          },
-          signal: options?.signal,
-        })
-      ),
-    ]);
-    return {
-      stop: toStop(reachable.stop),
-      stops: all.stops.map(toStop).sort((a, b) => a.stop_name.localeCompare(b.stop_name)),
-      eligibleStopIds: reachable.stops.map((s) => s.stop_id),
-    };
+  ): Promise<ReachableResponse> {
+    const data = await call(() =>
+      client.GET('/v1/stops/{stop_id}/reachable', {
+        params: {
+          path: { stop_id: stopId },
+          query: { role: field === 'to' ? 'origin' : 'destination', service_date: date },
+        },
+        signal: options?.signal,
+      })
+    );
+    return { stop: toStop(data.stop), stopIds: data.stops.map((s) => s.stop_id) };
   }
 
   /** One station */
@@ -213,14 +199,15 @@ class ApiClient {
     return toStop(data);
   }
 
-  /** Trains a rider can board at a station */
-  async getDepartures(
+  /** A station's board: trains a rider can board there (departures) or get off (arrivals) */
+  async getBoard(
+    kind: BoardKind,
     stopId: string,
     params?: { routeId?: string; date?: string; limit?: number },
     options?: RequestOptions
-  ): Promise<GetDeparturesResponse> {
+  ): Promise<StationBoardResponse> {
     const data = await call(() =>
-      client.GET('/v1/stops/{stop_id}/departures', {
+      client.GET(`/v1/stops/{stop_id}/${kind}`, {
         params: {
           path: { stop_id: stopId },
           query: {
@@ -234,35 +221,7 @@ class ApiClient {
     );
     return {
       stop: toStop(data.stop),
-      departures: data.events.filter(onServiceDay(params?.date)).map(toDeparture),
-      timestamp: data.generated_at,
-      realtimeAvailable: data.realtime.available,
-    };
-  }
-
-  /** Trains a rider can get off at a station */
-  async getArrivals(
-    stopId: string,
-    params?: { routeId?: string; date?: string; limit?: number },
-    options?: RequestOptions
-  ): Promise<GetArrivalsResponse> {
-    const data = await call(() =>
-      client.GET('/v1/stops/{stop_id}/arrivals', {
-        params: {
-          path: { stop_id: stopId },
-          query: {
-            ...windowFor(params?.date),
-            ...(params?.routeId ? { route_id: params.routeId } : {}),
-            limit: String(clampLimit(params?.limit ?? API_CONFIG.defaults.departuresLimit, 100)),
-          },
-        },
-        signal: options?.signal,
-      })
-    );
-    return {
-      stop: toStop(data.stop),
-      arrivals: data.events.filter(onServiceDay(params?.date)).map(toArrival),
-      timestamp: data.generated_at,
+      rows: data.events.filter(inService(params?.date)).map(toBoardRow(kind)),
       realtimeAvailable: data.realtime.available,
     };
   }
@@ -290,9 +249,10 @@ class ApiClient {
     return {
       origin: toStop(data.origin),
       destination: toStop(data.destination),
-      trips: data.trips.filter(onServiceDay(params?.date)).map((t) => ({
+      trips: data.trips.filter(inService(params?.date)).map((t) => ({
         route: toRoute(t.route),
         trip_id: t.trip.trip_id,
+        train_number: t.trip.short_name,
         trip_headsign: headsign(t.trip),
         service_date: t.service_date,
         origin_departure: t.departure.scheduled,
@@ -317,41 +277,33 @@ class ApiClient {
   }
 
   /** Every train Metra is reporting a position for right now */
-  async getVehicles(options?: RequestOptions): Promise<Schemas['VehiclesResponse']> {
-    return call(() => client.GET('/v1/vehicles', { signal: options?.signal }));
+  async getVehicles(options?: RequestOptions): Promise<RunningTrain[]> {
+    const data = await call(() => client.GET('/v1/vehicles', { signal: options?.signal }));
+    return data.vehicles.map(toRunningTrain);
   }
 
   /**
-   * One train on one service day. Without a service date, today's service is
-   * tried first, then yesterday's (a train still running after midnight).
+   * One train on one service day. Without a service date, its current run:
+   * the API knows which that is, even after midnight.
    */
   async getTripDetails(
     tripId: string,
     serviceDate?: string,
     options?: RequestOptions
   ): Promise<GetTripDetailsResponse> {
-    const fetchDay = (service_date: string) =>
-      call(() =>
-        client.GET('/v1/trips/{trip_id}/{service_date}', {
-          params: { path: { trip_id: tripId, service_date } },
-          signal: options?.signal,
-        })
-      );
-    let data: Schemas['TripInstanceResponse'];
-    if (serviceDate !== undefined) {
-      data = await fetchDay(serviceDate);
-    } else {
-      const today = chicagoToday();
-      try {
-        data = await fetchDay(today);
-      } catch (error) {
-        if (!(error instanceof ApiError) || error.status !== 404) throw error;
-        data = await fetchDay(addDays(today, -1));
-      }
-    }
+    const signal = options?.signal;
+    const data = await call(() =>
+      serviceDate === undefined
+        ? client.GET('/v1/trips/{trip_id}', { params: { path: { trip_id: tripId } }, signal })
+        : client.GET('/v1/trips/{trip_id}/{service_date}', {
+            params: { path: { trip_id: tripId, service_date: serviceDate } },
+            signal,
+          })
+    );
     const vehicle = data.vehicle;
     return {
       trip_id: data.trip.trip_id,
+      train_number: data.trip.short_name,
       route: toRoute(data.route),
       trip_headsign: headsign(data.trip),
       service_date: data.service_date,

@@ -16,14 +16,8 @@ import { Card, CardFooter, CardHeader } from './ui/card';
 import { Badge } from './ui/badge';
 import { Button } from './ui/button';
 import { useSavedTrips } from '@/hooks/useSavedTrips';
-import {
-  delayLabel,
-  effectiveTime,
-  formatDuration,
-  relativeDeparture,
-  trainNumber,
-  trainPath,
-} from '@/lib/trainInfo';
+import { effectiveTime, rideMinutes, tripTrouble } from '@/lib/liveTime';
+import { formatDuration, relativeDeparture, trainPath } from '@/lib/trainInfo';
 import { RealtimeNote, StatusBadge } from './Realtime';
 
 /** Later trains are a fallback, not the answer — only a few earn a row up front */
@@ -147,12 +141,12 @@ export function TripsResults({
                       {utils.formatTime(effectiveTime(trip.destination_arrival, trip.realtime_arrival))}
                     </span>
                     <span className="text-xs text-muted-foreground">
-                      &middot; {formatDuration(trip.duration_minutes)}
+                      &middot; {formatDuration(rideMinutes(trip))}
                     </span>
-                    {trip.realtime && <StatusBadge realtime={trip.realtime} />}
+                    <TripBadge trip={trip} />
                   </span>
                   <span className="flex items-center gap-2 text-xs text-muted-foreground tabular-nums">
-                    {trainNumber(trip.trip_id) && <span className="font-mono">#{trainNumber(trip.trip_id)}</span>}
+                    {trip.train_number && <span className="font-mono">#{trip.train_number}</span>}
                     <ChevronRight className="size-4 transition-transform group-hover:translate-x-0.5" />
                   </span>
                 </button>
@@ -172,6 +166,12 @@ export function TripsResults({
   );
 }
 
+/** How the trip is running; trouble at either end comes first */
+function TripBadge({ trip }: { trip: DirectTrip }) {
+  const realtime = tripTrouble(trip)?.realtime ?? trip.realtime;
+  return realtime ? <StatusBadge realtime={realtime} /> : null;
+}
+
 interface NextTrainCardProps {
   trip: DirectTrip;
   fromStop: Stop | null;
@@ -183,10 +183,12 @@ interface NextTrainCardProps {
 function NextTrainCard({ trip, fromStop, toStop, isToday, onOpen }: NextTrainCardProps) {
   const { saveTrip, removeTrip, isSaved } = useSavedTrips();
   const saved = !!fromStop && !!toStop && isSaved(fromStop.stop_id, toStop.stop_id);
-  const number = trainNumber(trip.trip_id);
+  const number = trip.train_number;
   const departs = effectiveTime(trip.origin_departure, trip.realtime);
   const arrives = effectiveTime(trip.destination_arrival, trip.realtime_arrival);
-  const canceled = trip.realtime?.status === 'canceled';
+  const trouble = tripTrouble(trip);
+  const off = trouble !== null;
+  const troublePlace = trouble?.at === 'destination' ? toStop : fromStop;
 
   const toggleSaved = () => {
     if (!fromStop || !toStop) return;
@@ -206,29 +208,32 @@ function NextTrainCard({ trip, fromStop, toStop, isToday, onOpen }: NextTrainCar
           {trip.route.route_long_name}
         </span>
         <span className="ml-auto flex items-center gap-1.5">
-          {trip.realtime && <StatusBadge realtime={trip.realtime} />}
-          {isToday && !canceled && <Badge variant="secondary" className="tabular-nums">{relativeDeparture(departs)}</Badge>}
+          <TripBadge trip={trip} />
+          {isToday && !off && <Badge variant="secondary" className="tabular-nums">{relativeDeparture(departs)}</Badge>}
         </span>
       </div>
 
       <div className="grid grid-cols-[auto_auto_auto] items-end justify-start gap-x-4 sm:gap-x-6">
-        <TimeBlock label="Departs" time={departs} place={fromStop?.stop_name} canceled={canceled} />
+        <TimeBlock label="Departs" time={departs} place={fromStop?.stop_name} canceled={off} />
         <ArrowRight className="mb-7 size-5 text-muted-foreground" />
-        <TimeBlock label="Arrives" time={arrives} place={toStop?.stop_name} canceled={canceled} muted />
+        <TimeBlock label="Arrives" time={arrives} place={toStop?.stop_name} canceled={off} muted />
       </div>
 
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
-        <span>{formatDuration(trip.duration_minutes)} ride</span>
-        {trip.realtime && trip.realtime.status !== 'on_time' && !canceled && (
+        <span>{formatDuration(rideMinutes(trip))} ride</span>
+        {trip.realtime && trip.realtime.status !== 'on_time' && !off && (
           <>
             <span aria-hidden="true">&middot;</span>
             <RealtimeNote realtime={trip.realtime} scheduled={trip.origin_departure} />
           </>
         )}
-        {canceled && (
+        {trouble && (
           <>
             <span aria-hidden="true">&middot;</span>
-            <span className="text-destructive">{delayLabel(trip.realtime!)}: check the next train</span>
+            <span className="text-destructive">{trouble.realtime.status === 'canceled'
+                ? 'Canceled'
+                : `Not stopping at ${troublePlace?.stop_name ?? 'your station'}`}
+              : check the next train</span>
           </>
         )}
       </div>

@@ -5,11 +5,10 @@
  */
 
 import { Link } from 'react-router-dom';
-import { format } from 'date-fns';
 import * as utils from '@/lib/time';
 import { useDirectTrips } from '@/hooks/useTrips';
-import { APP_CONFIG } from '@/config';
 import { ChevronRight } from 'lucide-react';
+import { effectiveTime, rideMinutes, tripTrouble } from '@/lib/liveTime';
 import { formatDuration, relativeDeparture } from '@/lib/trainInfo';
 import { RouteDot } from './RouteBadge';
 import { Badge } from './ui/badge';
@@ -21,18 +20,19 @@ interface SavedTripCardProps {
 }
 
 export function SavedTripCard({ trip, variant = 'row' }: SavedTripCardProps) {
-  const today = format(new Date(), APP_CONFIG.dateFormats.url);
+  const today = utils.chicagoToday();
   const { data: trips, isLoading } = useDirectTrips(
     trip.origin.stop_id,
     trip.destination.stop_id,
     today
   );
 
-  const next = trips[0] ?? null;
+  // The next one a rider can actually take
+  const next = trips.find((t) => !tripTrouble(t)) ?? null;
   const href = `/?from=${encodeURIComponent(trip.origin.stop_id)}&to=${encodeURIComponent(trip.destination.stop_id)}`;
   const hero = variant === 'hero';
   const status = next
-    ? `${next.route.route_short_name} · arrives ${utils.formatTime(next.destination_arrival)} · ${formatDuration(next.duration_minutes)}`
+    ? `${next.route.route_short_name} · arrives ${utils.formatTime(effectiveTime(next.destination_arrival, next.realtime_arrival))} · ${formatDuration(rideMinutes(next))}`
     : isLoading
       ? 'Checking the schedule…'
       : 'No more direct trains today';
@@ -54,11 +54,11 @@ export function SavedTripCard({ trip, variant = 'row' }: SavedTripCardProps) {
       </div>
       <div className="flex shrink-0 flex-col items-end gap-1">
         <span className={`font-semibold tracking-tight tabular-nums ${hero ? 'text-2xl' : 'text-base'}`}>
-          {next ? utils.formatTime(next.origin_departure) : '—'}
+          {next ? utils.formatTime(effectiveTime(next.origin_departure, next.realtime)) : '—'}
         </span>
         {next && (
           <Badge variant="secondary" className="tabular-nums">
-            {relativeDeparture(next.origin_departure)}
+            {relativeDeparture(effectiveTime(next.origin_departure, next.realtime))}
           </Badge>
         )}
       </div>

@@ -41,7 +41,8 @@ describe('station picker', () => {
     expect(screen.getByTestId('url')).toHaveTextContent(`?${remaining}&date=2026-09-20`);
   });
   it('shows direct choices immediately, crosses out others, and skips them with the keyboard', async () => {
-    vi.spyOn(api, 'getStopConnections').mockResolvedValue({ stop: northbrook, stops: [aurora, union, northbrook], eligibleStopIds: ['CUS'] });
+    vi.spyOn(api, 'getStations').mockResolvedValue([aurora, union, northbrook]);
+    vi.spyOn(api, 'getReachable').mockResolvedValue({ stop: northbrook, stopIds: ['CUS'] });
     show('/?from=NB&date=2026-09-20');
     await userEvent.click(screen.getByRole('button', { name: /Anywhere/ }));
     expect(await screen.findByRole('option', { name: /Aurora/ })).toHaveAttribute('aria-disabled', 'true');
@@ -52,10 +53,21 @@ describe('station picker', () => {
     await waitFor(() => expect(screen.getByTestId('url')).toHaveTextContent('to=CUS'));
   });
   it('checks origins against the destination when it was selected first', async () => {
-    const check = vi.spyOn(api, 'getStopConnections').mockResolvedValue({ stop: union, stops: [northbrook, union], eligibleStopIds: ['NB'] });
+    vi.spyOn(api, 'getStations').mockResolvedValue([northbrook, union]);
+    const check = vi.spyOn(api, 'getReachable').mockResolvedValue({ stop: union, stopIds: ['NB'] });
     show('/?to=CUS&date=2026-09-20');
     await userEvent.click(screen.getByRole('button', { name: /Choose a station/ }));
     expect(await screen.findByRole('option', { name: 'Northbrook' })).toHaveAttribute('aria-disabled', 'false');
     expect(check).toHaveBeenCalledWith('CUS', 'from', '2026-09-20', expect.anything());
+  });
+  it('finds a station by the name riders use, with the other station already chosen', async () => {
+    const otc: Stop = { ...northbrook, stop_id: 'OTC', stop_name: 'Chicago OTC', also_known_as: ['Ogilvie'] };
+    vi.spyOn(api, 'getStations').mockResolvedValue([otc, union, northbrook]);
+    vi.spyOn(api, 'getReachable').mockResolvedValue({ stop: northbrook, stopIds: ['OTC', 'CUS'] });
+    show('/?from=NB&date=2026-09-20');
+    await userEvent.click(screen.getByRole('button', { name: /Anywhere/ }));
+    await userEvent.type(await screen.findByRole('combobox'), 'ogilvie');
+    expect(await screen.findByRole('option', { name: /Chicago OTC.*Ogilvie/ })).toHaveAttribute('aria-disabled', 'false');
+    expect(screen.queryByRole('option', { name: /Union/ })).toBeNull();
   });
 });

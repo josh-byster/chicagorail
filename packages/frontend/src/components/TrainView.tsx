@@ -16,10 +16,10 @@ import { useSEO } from '@/hooks/useSEO';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { StatusBadge } from '@/components/Realtime';
-import { effectiveTime, trainNumber, tripProgress } from '@/lib/trainInfo';
+import { effectiveTime } from '@/lib/liveTime';
+import * as serviceDay from '@/lib/serviceDay';
+import { tripProgress } from '@/lib/trainInfo';
 import { JourneyBar } from '@/components/JourneyBar';
-import { APP_CONFIG } from '@/config';
-import { format, isSameDay, parse, isValid } from 'date-fns';
 
 interface TrainViewProps {
   tripId: string;
@@ -64,15 +64,8 @@ export function TrainView({ tripId, serviceDate, dateParam, onClose, onStationSe
   }, [loaded, tripId]);
 
   // The train's own day, not whatever date the search pane is on
-  const day = serviceDate ?? dateParam;
-  const scheduleDate = useMemo(() => {
-    if (!day) return new Date();
-    const parsed = parse(day, APP_CONFIG.dateFormats.url, new Date());
-    return isValid(parsed) ? parsed : new Date();
-  }, [day]);
-
-  const isToday = isSameDay(scheduleDate, new Date());
-  const number = trainNumber(tripId);
+  const day = trip?.service_date ?? serviceDate ?? serviceDay.dayFrom(dateParam ?? null);
+  const number = trip?.train_number;
 
   useSEO(
     useMemo(
@@ -136,7 +129,7 @@ export function TrainView({ tripId, serviceDate, dateParam, onClose, onStationSe
               <StatusBadge realtime={nextStop.realtime} />
             ) : (
               <Badge variant="outline">
-                {isToday ? 'Today' : format(scheduleDate, APP_CONFIG.dateFormats.display)}
+                {serviceDay.dayLabel(day)}
               </Badge>
             )}
           </span>

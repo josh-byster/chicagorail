@@ -4,8 +4,8 @@
 
 import { useCallback, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { format, parse, isValid, addDays, isSameDay } from 'date-fns';
-import { APP_CONFIG } from '@/config';
+import * as serviceDay from '@/lib/serviceDay';
+import { chicagoToday } from '@/lib/time';
 import { useRecentStops } from '@/hooks/useRecent';
 import type { Stop } from '@/types/transit';
 
@@ -24,6 +24,7 @@ export interface UseTripParamsResult {
   fromId: string | null;
   toId: string | null;
   routeId: string | undefined;
+  /** The service day, for the calendar */
   selectedDate: Date;
   dateString: string;
   isToday: boolean;
@@ -56,21 +57,11 @@ export function useTripParams(): UseTripParamsResult {
   const trainId = searchParams.get('train');
   const serviceDate = searchParams.get('service_date');
 
-  const selectedDate = useMemo(() => {
-    if (!dateParam) return new Date();
-    const parsed = parse(dateParam, APP_CONFIG.dateFormats.url, new Date());
-    // parse() returns Invalid Date for malformed input rather than throwing
-    return isValid(parsed) ? parsed : new Date();
-  }, [dateParam]);
-
-  const dateString = format(selectedDate, APP_CONFIG.dateFormats.url);
-  const isToday = isSameDay(selectedDate, new Date());
-  const isTomorrow = isSameDay(selectedDate, addDays(new Date(), 1));
-  const dateLabel = isToday
-    ? 'Today'
-    : isTomorrow
-      ? 'Tomorrow'
-      : format(selectedDate, APP_CONFIG.dateFormats.display);
+  const dateString = serviceDay.dayFrom(dateParam);
+  const selectedDate = useMemo(() => serviceDay.calendarDate(dateString), [dateString]);
+  const isToday = serviceDay.isToday(dateString);
+  const isTomorrow = serviceDay.isTomorrow(dateString);
+  const dateLabel = serviceDay.dayLabel(dateString);
 
   const updateUrl = useCallback(
     (updates: ParamUpdates, replace = false) => {
@@ -86,7 +77,7 @@ export function useTripParams(): UseTripParamsResult {
         });
 
         // Today is the default, so keep it out of the URL
-        if (params.get('date') === format(new Date(), APP_CONFIG.dateFormats.url)) {
+        if (params.get('date') === chicagoToday()) {
           params.delete('date');
         }
 
@@ -114,7 +105,7 @@ export function useTripParams(): UseTripParamsResult {
 
   const setDate = useCallback(
     (date: Date | undefined) => {
-      if (date) updateUrl({ date: format(date, APP_CONFIG.dateFormats.url) }, true);
+      if (date) updateUrl({ date: serviceDay.dayOf(date) }, true);
     },
     [updateUrl]
   );

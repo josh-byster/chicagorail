@@ -8,11 +8,11 @@
  * - No typos in query key strings
  *
  * @example
- * // Single departure query
- * queryKeys.departures.byStop('OGILVIE')
+ * // One station
+ * queryKeys.stops.detail('OTC')
  *
- * // Invalidate all departure queries
- * queryClient.invalidateQueries({ queryKey: queryKeys.departures.all() })
+ * // Invalidate every station board
+ * queryClient.invalidateQueries({ queryKey: queryKeys.boards.all() })
  */
 
 export const queryKeys = {
@@ -29,21 +29,16 @@ export const queryKeys = {
   stops: {
     all: () => [...queryKeys.all, 'stops'] as const,
     detail: (stopId: string) => [...queryKeys.stops.all(), 'detail', stopId] as const,
-    search: (query: string) => [...queryKeys.stops.all(), 'search', query] as const,
+    list: () => [...queryKeys.stops.all(), 'list'] as const,
+    reachable: (stopId: string, field: 'from' | 'to', date: string) =>
+      [...queryKeys.stops.all(), 'reachable', stopId, field, date] as const,
   },
 
-  /** Departure queries */
-  departures: {
-    all: () => [...queryKeys.all, 'departures'] as const,
-    byStop: (stopId: string, options?: { date?: string; routeId?: string }) =>
-      [...queryKeys.departures.all(), stopId, options ?? {}] as const,
-  },
-
-  /** Arrival queries */
-  arrivals: {
-    all: () => [...queryKeys.all, 'arrivals'] as const,
-    byStop: (stopId: string, options?: { date?: string; routeId?: string }) =>
-      [...queryKeys.arrivals.all(), stopId, options ?? {}] as const,
+  /** Station boards */
+  boards: {
+    all: () => [...queryKeys.all, 'boards'] as const,
+    byStop: (kind: 'departures' | 'arrivals', stopId: string, options: { date: string; routeId?: string }) =>
+      [...queryKeys.boards.all(), kind, stopId, options] as const,
   },
 
   /** Trip-related queries */

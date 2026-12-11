@@ -8,28 +8,16 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import * as utils from '@/lib/time';
-import type { RealtimePrediction, Route } from '@/types/transit';
+import type { BoardRow } from '@/types/transit';
 import { RouteBadge } from './RouteBadge';
 import { Card, CardFooter } from './ui/card';
 import { Button } from './ui/button';
 import { StatusBadge } from './Realtime';
-import { effectiveTime, relativeDeparture, trainPath } from '@/lib/trainInfo';
+import { effectiveTime, isOff } from '@/lib/liveTime';
+import { relativeDeparture, trainPath } from '@/lib/trainInfo';
 import { APP_CONFIG } from '@/config';
 import { DirectionSwitch } from './DirectionSwitch';
 import { defaultInbound } from '@/lib/vehicles';
-
-export interface BoardRow {
-  tripId: string;
-  serviceDate: string;
-  /** Scheduled time at this station */
-  time: string;
-  route: Route;
-  /** Headsign for departures, origin station for arrivals */
-  place: string;
-  realtime?: RealtimePrediction;
-  /** Toward downtown; when given for both directions, the board splits by it */
-  inbound?: boolean;
-}
 
 interface ScheduleBoardProps {
   rows: BoardRow[];
@@ -141,7 +129,7 @@ export function ScheduleBoard({
                     </span>
                     {row.realtime && row.realtime.status !== 'on_time' && <StatusBadge realtime={row.realtime} />}
                   </span>
-                  {isToday && row.realtime?.status !== 'canceled' && row.realtime?.status !== 'skipped' && (
+                  {isToday && !isOff(row.realtime) && (
                     <span className="text-xs whitespace-nowrap text-muted-foreground tabular-nums">
                       {relativeDeparture(effectiveTime(row.time, row.realtime))}
                     </span>

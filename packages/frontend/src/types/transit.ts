@@ -34,25 +34,46 @@ export interface RealtimePrediction {
 
 export type Direction = 'inbound' | 'outbound';
 
-export interface Departure {
-  route: Route;
-  trip_id: string;
-  trip_headsign: string;
+/** One train on a station's board */
+export interface BoardRow {
+  tripId: string;
   /** The agency service day the train belongs to (YYYY-MM-DD); differs from the calendar date after midnight */
-  service_date: string;
-  departure_time: string;
-  arrival_time: string;
-  direction: Direction;
+  serviceDate: string;
+  /** Scheduled time at this station */
+  time: string;
+  route: Route;
+  /** Headsign for departures, origin station for arrivals */
+  place: string;
+  realtime?: RealtimePrediction;
+  /** Toward downtown; when given for both directions, the board splits by it */
+  inbound?: boolean;
+}
+
+/** A scheduled moment and how it is actually running */
+export interface LiveCall {
+  scheduled: string;
   realtime?: RealtimePrediction;
 }
 
-export interface Arrival extends Departure {
-  origin_name: string;
+/** A train Metra reports a position for right now */
+export interface RunningTrain {
+  trip_id: string;
+  service_date: string;
+  train_number: string | null;
+  headsign: string;
+  direction: Direction;
+  route: Route;
+  position: { lat: number; lon: number; bearing: number | null };
+  /** The stop it's at or heading to */
+  next: (LiveCall & { name: string; isLast: boolean }) | null;
+  departs: LiveCall;
+  arrives: LiveCall;
 }
 
 export interface DirectTrip {
   route: Route;
   trip_id: string;
+  train_number: string | null;
   trip_headsign: string;
   service_date: string;
   origin_departure: string;
@@ -89,22 +110,9 @@ export interface GetRoutesResponse {
   routes: Route[];
 }
 
-export interface SearchStopsResponse {
-  stops: Stop[];
-}
-
-export interface GetDeparturesResponse {
+export interface StationBoardResponse {
   stop: Stop;
-  departures: Departure[];
-  timestamp: string;
-  /** Metra's realtime fed this answer; false means times are the schedule alone */
-  realtimeAvailable: boolean;
-}
-
-export interface GetArrivalsResponse {
-  stop: Stop;
-  arrivals: Arrival[];
-  timestamp: string;
+  rows: BoardRow[];
   /** Metra's realtime fed this answer; false means times are the schedule alone */
   realtimeAvailable: boolean;
 }
@@ -122,6 +130,7 @@ export interface GetSystemInfoResponse {
 
 export interface GetTripDetailsResponse {
   trip_id: string;
+  train_number: string | null;
   route: Route;
   trip_headsign: string;
   service_date: string;
@@ -131,8 +140,8 @@ export interface GetTripDetailsResponse {
   vehicle?: VehiclePosition;
 }
 
-export interface GetStopConnectionsResponse {
+/** Where a direct train goes from (or comes to) a station */
+export interface ReachableResponse {
   stop: Stop;
-  stops: Stop[];
-  eligibleStopIds: string[];
+  stopIds: string[];
 }

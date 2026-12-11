@@ -19,7 +19,7 @@ import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 import geoData from '@/map/geo.json';
 import { useDark } from '@/lib/theme';
 import type { Vehicle } from '@/hooks/useVehicles';
-import { trainNumber } from '@/lib/trainInfo';
+import { delayLabel } from '@/lib/liveTime';
 import { cn } from '@/lib/utils';
 import { LocateFixed } from 'lucide-react';
 
@@ -108,15 +108,7 @@ function trackBearing(routeId: string, lon: number, lat: number): number {
   return bearing;
 }
 
-const statusText = (v: Vehicle) => {
-  const { state, delay_seconds } = v.realtime;
-  if (state === 'late' && delay_seconds !== null) return `${Math.max(1, Math.round(delay_seconds / 60))} min late`;
-  if (state === 'early' && delay_seconds !== null) return `${Math.max(1, Math.round(-delay_seconds / 60))} min early`;
-  if (state === 'on_time') return 'On time';
-  return undefined;
-};
-
-const keyOf = (v: Vehicle) => `${v.trip.trip_id}|${v.service_date}`;
+const keyOf = (v: Vehicle) => `${v.trip_id}|${v.service_date}`;
 
 /** A train as a dot in its line's colour with a white ring */
 function trainImage(fill: string) {
@@ -254,9 +246,9 @@ export default function LiveMap({
         setTip({
           x: e.point.x,
           y: e.point.y,
-          title: `${v.trip.short_name ?? trainNumber(v.trip.trip_id) ?? v.route.route_id} to ${v.trip.headsign ?? v.trip.destination.name}`,
-          detail: [v.stop ? `Next ${v.stop.name}` : null, statusText(v)].filter(Boolean).join(' · ') || undefined,
-          color: `#${v.route.color ?? '71717A'}`,
+          title: `${v.train_number ?? v.route.route_id} to ${v.headsign}`,
+          detail: [v.next ? `Next ${v.next.name}` : null, v.next?.realtime && delayLabel(v.next.realtime)].filter(Boolean).join(' · ') || undefined,
+          color: `#${v.route.route_color}`,
         });
       } else if (stop) {
         setTip({ x: e.point.x, y: e.point.y, title: String(stop.properties.name) });
@@ -475,7 +467,7 @@ export default function LiveMap({
   }, [freeScroll]);
 
   // Pick out the chosen line(s) and stations
-  const activeRoute = activeTrain ? vehicles.find((v) => v.trip.trip_id === activeTrain)?.route.route_id : undefined;
+  const activeRoute = activeTrain ? vehicles.find((v) => v.trip_id === activeTrain)?.route.route_id : undefined;
   const selectedKey = selected.join(',');
   useEffect(() => {
     const map = mapRef.current;
@@ -514,7 +506,7 @@ export default function LiveMap({
       rotate: (v.position.bearing ?? trackBearing(v.route.route_id, v.position.lon, v.position.lat)) - 90,
     }));
     const from = new Map(shown.current);
-    const activeKey = targets.find(({ v }) => v.trip.trip_id === activeTrain)?.key;
+    const activeKey = targets.find(({ v }) => v.trip_id === activeTrain)?.key;
     const start = performance.now();
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const frame = (now: number) => {
@@ -534,9 +526,9 @@ export default function LiveMap({
             properties: {
               key,
               route: v.route.route_id,
-              color: `#${v.route.color ?? '71717A'}`,
-              icon: trainImageId(`#${v.route.color ?? '71717A'}`),
-              active: v.trip.trip_id === activeTrain,
+              color: `#${v.route.route_color}`,
+              icon: trainImageId(`#${v.route.route_color}`),
+              active: v.trip_id === activeTrain,
               rotate,
               pulse: moved && t < 1 ? t : -1,
             },
@@ -555,7 +547,7 @@ export default function LiveMap({
   }, [ready, vehicles, activeTrain]);
 
   // Frame what matters: the open train, the chosen stations, or the whole network beside the overlays
-  const activeVehicle = activeTrain ? vehicles.find((v) => v.trip.trip_id === activeTrain) : undefined;
+  const activeVehicle = activeTrain ? vehicles.find((v) => v.trip_id === activeTrain) : undefined;
   const trainFix = activeVehicle ? `${activeVehicle.position.lon},${activeVehicle.position.lat}` : '';
   const framedTrain = useRef<string | null>(null);
   useEffect(() => {
@@ -597,7 +589,7 @@ export default function LiveMap({
   }, [inset.left, inset.top, inset.bottom, freeScroll, selectedKey, activeTrain, trainFix]);
 
   // The open train's stops: passed ones filled in its colour
-  const tripColor = activeVehicle ? `#${activeVehicle.route.color ?? '71717A'}` : '#71717A';
+  const tripColor = activeVehicle ? `#${activeVehicle.route.route_color}` : '#71717A';
   const tripKey = tripStops.map((st) => `${st.id}${st.passed ? '+' : ''}`).join(',');
   useEffect(() => {
     const source = mapRef.current?.getSource('metra-trip') as GeoJSONSource | undefined;

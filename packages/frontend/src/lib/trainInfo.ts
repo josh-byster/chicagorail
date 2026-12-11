@@ -3,16 +3,8 @@
  */
 
 import * as utils from '@/lib/time';
-import type { GetTripDetailsResponse, RealtimePrediction } from '@/types/transit';
-
-/**
- * Metra encodes the train number in the trip id's second segment,
- * e.g. `BNSF_BN1200_V4_A` is train 1200.
- */
-export function trainNumber(tripId: string): string | null {
-  const digits = tripId.split('_')[1]?.match(/\d+/)?.[0];
-  return digits ?? null;
-}
+import { effectiveTime } from '@/lib/liveTime';
+import type { GetTripDetailsResponse } from '@/types/transit';
 
 /** "5:21" — the meridiem is dropped where surrounding context already carries it */
 export function formatClock(isoTime: string): string {
@@ -38,26 +30,6 @@ export function formatDuration(minutes: number): string {
 }
 
 /**
- * How a realtime prediction should read, e.g. "On time" / "4 min late".
- * Rounds to the nearest minute, since the feed's second-level precision is
- * more than a rider needs.
- */
-export function delayLabel(realtime: RealtimePrediction): string {
-  if (realtime.status === 'canceled') return 'Canceled';
-  if (realtime.status === 'skipped') return 'Not stopping';
-  if (realtime.status === 'on_time') return 'On time';
-  const minutes = Math.max(1, Math.round(Math.abs(realtime.delay_seconds) / 60));
-  return `${minutes} min ${realtime.status === 'late' ? 'late' : 'early'}`;
-}
-
-/** Tailwind text colour for a realtime status */
-export function delayColor(realtime: RealtimePrediction): string {
-  if (realtime.status === 'canceled' || realtime.status === 'skipped') return 'text-destructive';
-  if (realtime.status === 'late') return 'text-warning';
-  return 'text-success';
-}
-
-/**
  * Link that opens a train in place on the home page, keeping the planner's
  * query. The service date says which day's run of the train this is; after
  * midnight it is the previous calendar day.
@@ -67,11 +39,6 @@ export function trainPath(tripId: string, serviceDate: string, contextSearch = '
   params.set('train', tripId);
   params.set('service_date', serviceDate);
   return `/?${params}`;
-}
-
-/** The time a rider should actually plan around */
-export function effectiveTime(scheduled: string, realtime?: RealtimePrediction): string {
-  return realtime?.predicted_time ?? scheduled;
 }
 
 export function secondsAgo(timestamp: number, now: number = Date.now()): number {

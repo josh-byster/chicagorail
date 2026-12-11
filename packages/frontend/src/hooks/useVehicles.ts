@@ -1,8 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
-import type { components } from '@/lib/api-schema';
+import type { RunningTrain } from '@/types/transit';
 
-export type Vehicle = components['schemas']['VehicleInService'];
+export type Vehicle = RunningTrain;
 
 const REFRESH_MS = 15_000;
 
@@ -16,8 +16,7 @@ export function useVehicles() {
     staleTime: REFRESH_MS / 2,
   });
   return {
-    vehicles: query.data?.vehicles ?? [],
-    live: query.data?.realtime.available ?? false,
+    vehicles: query.data ?? [],
     isLoading: query.isLoading,
   };
 }

@@ -1,4 +1,4 @@
-import { describe, expect, it, vi, afterEach } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { http, HttpResponse } from 'msw';
 import { API_CONFIG } from '@/config';
 import { ApiError } from '@/shared/lib';
@@ -7,7 +7,11 @@ import { wireEvent, wireRoute, wireStop } from '@/test/mocks/handlers';
 import type { components } from './api-schema';
 import { api, toPrediction } from './api';
 import { chicagoMidnight, formatTime } from './time';
-import { delayLabel, trainPath } from './trainInfo';
+import { delayLabel, rideMinutes, tripTrouble } from './liveTime';
+import { trainPath } from './trainInfo';
+import { searchStations } from './stations';
+import { createMockRoute } from '@/test/utils/factories';
+import type { DirectTrip } from '@/types/transit';
 
 type Schemas = components['schemas'];
 const base = `${API_CONFIG.origin}/v1`;
@@ -22,8 +26,6 @@ const tripResponse = (service_date: string): Schemas['TripInstanceResponse'] => 
   realtime: { configured: true, available: true, fetched_at: null },
   generated_at: `${service_date}T23:00:00-06:00`,
 });
-
-afterEach(() => vi.useRealTimers());
 
 describe('toPrediction', () => {
   it('drops "scheduled" and keeps live states', () => {
@@ -47,13 +49,13 @@ describe('toPrediction', () => {
 
 describe('api', () => {
   it('maps departures, keeping the service date and direction', async () => {
-    const res = await api.getDepartures('OTC');
+    const res = await api.getBoard('departures', 'OTC');
     expect(res.stop.stop_name).toBe('OTC Station');
-    expect(res.departures.map((d) => [d.trip_id, d.direction, d.service_date])).toEqual([
-      ['trip-1', 'outbound', '2026-11-27'],
-      ['trip-2', 'inbound', '2026-11-27'],
+    expect(res.rows.map((d) => [d.tripId, d.inbound, d.serviceDate])).toEqual([
+      ['trip-1', false, '2026-11-27'],
+      ['trip-2', true, '2026-11-27'],
     ]);
-    expect(res.departures[0]?.realtime).toBeUndefined();
+    expect(res.rows[0]?.realtime).toBeUndefined();
   });
 
   it('asks for one service day: a future date from midnight Chicago time, today from now', async () => {
@@ -71,8 +73,8 @@ describe('api', () => {
         });
       })
     );
-    await api.getDepartures('CUS', { date: '2030-03-10' });
-    await api.getDepartures('CUS');
+    await api.getBoard('departures', 'CUS', { date: '2030-03-10' });
+    await api.getBoard('departures', 'CUS');
     expect(seen[0]).toEqual(['2030-03-10T00:00:00-06:00', '2030-03-11T04:00:00-05:00']);
     expect(seen[1]?.[0]).toBeNull();
   });
@@ -93,28 +95,13 @@ describe('api', () => {
         })
       )
     );
-    const res = await api.getDepartures('CUS', { date: '2026-07-04' });
-    expect(res.departures.map((d) => d.trip_id)).toEqual(['tonight', 'after-midnight']);
+    const res = await api.getBoard('departures', 'CUS', { date: '2026-07-04' });
+    expect(res.rows.map((d) => d.tripId)).toEqual(['tonight', 'after-midnight']);
   });
 
-  it("finds a train still running after midnight on yesterday's service day", async () => {
-    vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(new Date('2026-11-28T06:30:00Z')); // 00:30 in Chicago
-    const asked: string[] = [];
-    server.use(
-      http.get(`${base}/trips/:tripId/:serviceDate`, ({ params }) => {
-        const date = String(params.serviceDate);
-        asked.push(date);
-        return date === '2026-11-27'
-          ? HttpResponse.json(tripResponse(date))
-          : HttpResponse.json(
-              { type: 'https://api.chicagorail.app/problems/trip-not-running', status: 404, title: 'Trip does not run on this service date' },
-              { status: 404, headers: { 'content-type': 'application/problem+json' } }
-            );
-      })
-    );
+  it('leaves it to the API which run is meant when there is no service date', async () => {
+    server.use(http.get(`${base}/trips/:tripId`, () => HttpResponse.json(tripResponse('2026-11-27'))));
     const trip = await api.getTripDetails('T2');
-    expect(asked).toEqual(['2026-11-28', '2026-11-27']);
     expect(trip.service_date).toBe('2026-11-27');
   });
 
@@ -127,15 +114,15 @@ describe('api', () => {
         )
       )
     );
-    const error = await api.getDepartures('NOPE').catch((e: unknown) => e);
+    const error = await api.getBoard('departures', 'NOPE').catch((e: unknown) => e);
     expect(error).toBeInstanceOf(ApiError);
     expect((error as ApiError).code).toBe('stop-not-found');
     expect((error as ApiError).status).toBe(404);
   });
 
   it('finds stations by the names riders use', async () => {
-    const res = await api.searchStops('ogilvie');
-    expect(res.stops.map((s) => s.stop_id)).toEqual(['OTC']);
+    const found = searchStations(await api.getStations(), 'ogilvie');
+    expect(found.map((s) => s.stop_id)).toEqual(['OTC']);
   });
 });
 
@@ -152,5 +139,33 @@ describe('time', () => {
 
   it('train links open the train in place, keeping the query and carrying the service date', () => {
     expect(trainPath('T 1', '2026-11-27', '?from=A&to=B')).toBe('/?from=A&to=B&train=T+1&service_date=2026-11-27');
+  });
+});
+
+describe('live times', () => {
+  const trip = (overrides: Partial<DirectTrip>): DirectTrip => ({
+    route: createMockRoute(),
+    trip_id: 'T1',
+    train_number: '1',
+    trip_headsign: 'Fox Lake',
+    service_date: '2026-11-27',
+    origin_departure: '2026-11-27T17:00:00-06:00',
+    destination_arrival: '2026-11-27T17:30:00-06:00',
+    duration_minutes: 30,
+    ...overrides,
+  });
+
+  it('says a trip is no use when the train skips either end', () => {
+    expect(tripTrouble(trip({}))).toBeNull();
+    expect(tripTrouble(trip({ realtime: { status: 'late', delay_seconds: 300 } }))).toBeNull();
+    expect(tripTrouble(trip({ realtime: { status: 'canceled', delay_seconds: 0 } }))?.realtime.status).toBe('canceled');
+    expect(tripTrouble(trip({ realtime_arrival: { status: 'skipped', delay_seconds: 0 } }))?.at).toBe('destination');
+  });
+
+  it('times the ride as it is running, when both ends are predicted', () => {
+    const left = { status: 'late', delay_seconds: 600, predicted_time: '2026-11-27T17:10:00-06:00' } as const;
+    const gets = { status: 'late', delay_seconds: 300, predicted_time: '2026-11-27T17:35:00-06:00' } as const;
+    expect(rideMinutes(trip({ realtime: left, realtime_arrival: gets }))).toBe(25);
+    expect(rideMinutes(trip({ realtime: left }))).toBe(30);
   });
 });
