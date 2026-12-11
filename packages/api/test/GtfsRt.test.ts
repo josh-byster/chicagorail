@@ -54,6 +54,33 @@ describe("GtfsRt", () => {
       assert.isFalse(vehicles.has("T9" as never), "a vehicle without a position is dropped")
     }))
 
+  it.effect("decodes alerts", () =>
+    Effect.gen(function*() {
+      const english = (text: string) => ({ translation: [{ text: "hola", language: "es" }, { text, language: "en" }] })
+      const alerts = yield* GtfsRt.decodeAlerts(encode([
+        {
+          id: "a1",
+          alert: {
+            headerText: english("UPN #365 - Will Not Operate"),
+            descriptionText: english("Past Highland Park"),
+            informedEntity: [{ agencyId: "METRA", routeId: "UP-N" }],
+            activePeriod: [{ start: 1_800_000_000, end: 0 }]
+          }
+        },
+        { id: "a2", alert: { informedEntity: [{ routeId: "UP-N" }] } }
+      ]))
+      assert.deepStrictEqual<unknown>(alerts, [{
+        id: "a1",
+        title: "UPN #365 - Will Not Operate",
+        text: "Past Highland Park",
+        url: undefined,
+        activePeriods: [{ from: 1_800_000_000_000, to: undefined }],
+        routeIds: ["UP-N"],
+        stopIds: [],
+        tripIds: []
+      }])
+    }))
+
   it.effect("rejects bytes that aren't a GTFS-realtime message", () =>
     Effect.gen(function*() {
       const error = yield* Effect.flip(GtfsRt.decodeTripUpdates(new Uint8Array([0xff, 0xff, 0xff])))

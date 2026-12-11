@@ -10,6 +10,7 @@
 import createClient from 'openapi-fetch';
 import type { components, paths } from './api-schema';
 import type {
+  Alert,
   BoardKind,
   BoardRow,
   Direction,
@@ -120,12 +121,17 @@ const headsign = (trip: Schemas['TripRef']) => trip.headsign ?? trip.destination
 
 const toCall = (c: Pick<Schemas['TimedCall'], 'scheduled' | 'realtime'>): LiveCall => ({ scheduled: c.scheduled, realtime: toPrediction(c.realtime) });
 
+/** Missing from API versions before they were added */
+const toAlerts = (alerts: readonly Schemas['Alert'][] | undefined): Alert[] =>
+  (alerts ?? []).map(({ id, title, text }) => ({ id, title, text }));
+
 const toBoardRow = (kind: BoardKind) => (e: Schemas['StopEvent']): BoardRow => ({
   tripId: e.trip.trip_id,
   serviceDate: e.service_date,
   call: toCall(e),
   route: toRoute(e.route),
   place: kind === 'departures' ? headsign(e.trip) : e.trip.origin.name,
+  alerts: toAlerts(e.alerts),
   ...(kind === 'departures' ? { inbound: direction(e.trip) === 'inbound' } : {}),
 });
 
@@ -209,6 +215,7 @@ class ApiClient {
     return {
       stop: toStop(data.stop),
       rows: data.events.map(toBoardRow(kind)),
+      alerts: toAlerts(data.alerts),
       realtimeAvailable: data.realtime.available,
     };
   }
@@ -243,8 +250,10 @@ class ApiClient {
         service_date: t.service_date,
         departure: toCall(t.departure),
         arrival: toCall(t.arrival),
+        alerts: toAlerts(t.alerts),
         duration_minutes: Math.round(t.scheduled_duration_seconds / 60),
       })),
+      alerts: toAlerts(data.alerts),
       realtimeAvailable: data.realtime.available,
     };
   }
@@ -286,6 +295,8 @@ class ApiClient {
       trip_headsign: headsign(data.trip),
       service_date: data.service_date,
       canceled: data.canceled,
+      alerts: toAlerts(data.alerts),
+      lineAlerts: toAlerts(data.line_alerts),
       direction: direction(data.trip),
       stops: data.calls.map((c, index) => ({
         stop: refToStop(c.stop),

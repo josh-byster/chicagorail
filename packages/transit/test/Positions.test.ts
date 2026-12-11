@@ -25,7 +25,7 @@ describe("vehiclesInService", () => {
   const withVehicles = (vehicles: ReadonlyArray<R.VehiclePosition>, fetchedAt = at("2026-11-27", "18:35")): R.Snapshot => {
     const map = new Map<TripId, Array<R.VehiclePosition>>()
     for (const v of vehicles) map.set(v.tripId, [...(map.get(v.tripId) ?? []), v])
-    return { fetchedAt, tripUpdates: new Map(), vehicles: map }
+    return { fetchedAt, tripUpdates: new Map(), alerts: [], vehicles: map }
   }
   const summary = (s: R.Snapshot) =>
     P.vehiclesInService(feed, s).map((v) => `${v.trip.id} ${v.serviceDate} ${v.stopIndex ?? "-"}`)

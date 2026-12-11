@@ -92,10 +92,23 @@ export const RealtimeStatus = Schema.Struct({
   fetched_at: nullable(IsoDateTime)
 }).annotate({ identifier: "RealtimeStatus" })
 
+export const Alert = Schema.Struct({
+  id: Schema.String,
+  title: Schema.String,
+  text: Schema.String,
+  url: nullable(Schema.String)
+}).annotate({ identifier: "Alert", description: "Something Metra says about its service, in its own words" })
+
+const LineAlerts = Schema.Array(Alert).annotate({ description: "About these lines or stations as a whole" })
+const TrainAlerts = Schema.Array(Alert).annotate({
+  description: "About this train, e.g. that it isn't running its whole route. Often the only notice of that"
+})
+
 export const StopEvent = Schema.Struct({
   trip: TripRef,
   route: RouteRef,
   service_date: ServiceDate,
+  alerts: TrainAlerts,
   stop_sequence: Schema.Int,
   scheduled: IsoDateTime,
   realtime: Realtime,
@@ -107,6 +120,7 @@ export const StopEventsResponse = Schema.Struct({
   stop: Stop,
   events: Schema.Array(StopEvent),
   window: Schema.Struct({ after: IsoDateTime, before: IsoDateTime }),
+  alerts: LineAlerts,
   realtime: RealtimeStatus,
   generated_at: IsoDateTime
 }).annotate({ identifier: "StopEventsResponse" })
@@ -121,6 +135,7 @@ export const DirectTrip = Schema.Struct({
   trip: TripRef,
   route: RouteRef,
   service_date: ServiceDate,
+  alerts: TrainAlerts,
   departure: TimedCall,
   arrival: TimedCall,
   scheduled_duration_seconds: Schema.Int,
@@ -132,6 +147,7 @@ export const DirectTripsResponse = Schema.Struct({
   destination: Stop,
   trips: Schema.Array(DirectTrip),
   window: Schema.Struct({ after: IsoDateTime, before: IsoDateTime }),
+  alerts: LineAlerts,
   realtime: RealtimeStatus,
   generated_at: IsoDateTime
 }).annotate({ identifier: "DirectTripsResponse" })
@@ -183,6 +199,8 @@ export const TripInstanceResponse = Schema.Struct({
   route: RouteRef,
   service_date: ServiceDate,
   canceled: Schema.Boolean,
+  alerts: TrainAlerts,
+  line_alerts: LineAlerts,
   calls: Schema.Array(TripCall),
   vehicle: nullable(VehiclePosition).annotate({ description: "Where the train is, when it's out there reporting" }),
   stop_index: nullable(Schema.Int).annotate({

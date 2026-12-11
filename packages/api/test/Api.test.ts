@@ -187,6 +187,9 @@ layer(ClientServices())("schedule-only", (it) => {
 })
 
 describe("with realtime", () => {
+  const alert = (a: Partial<Realtime.Alert>): Realtime.Alert => ({
+    id: "", title: "", text: "", activePeriods: [], routeIds: [], stopIds: [], tripIds: [], ...a
+  })
   const fetchedAt = at("2026-11-27", "18:35")
   const snapshot: Realtime.Snapshot = {
     fetchedAt,
@@ -209,10 +212,34 @@ describe("with realtime", () => {
         currentStatus: "in_transit_to",
         timestamp: Time.instantFromMillis(fetchedAt - 20_000)
       }]]
-    ])
+    ]),
+    alerts: [
+      alert({ id: "train", title: "R1 Train T1 - Will Not Operate", tripIds: [trip("T1")] }),
+      alert({ id: "line", title: "R1 station construction", text: "Use caution", routeIds: [route("R1")] }),
+      alert({ id: "elsewhere", title: "R2 station construction", routeIds: [route("R2")] })
+    ]
   }
 
   layer(ClientServices(Option.some(snapshot)))("live", (it) => {
+    it.effect("alerts are on the trains and lines they're about", () =>
+      Effect.gen(function*() {
+        yield* TestClock.setTime(fetchedAt)
+        const api = yield* client
+        const board = yield* api.service.departures({
+          params: { stop_id: stop("D") },
+          query: { service_date: date("2026-11-27") }
+        })
+        assert.deepStrictEqual(board.alerts.map((a) => a.id), ["line", "elsewhere"])
+        const trips = yield* api.service.directTrips({
+          query: { origin: stop("B"), destination: stop("D"), service_date: date("2026-11-27") }
+        })
+        assert.deepStrictEqual(trips.alerts.map((a) => a.id), ["line", "elsewhere"])
+        assert.deepStrictEqual(trips.trips.map((t) => [t.trip.trip_id, t.alerts.map((a) => a.id)]), [["T1", ["train"]], ["T2", []]])
+        const t1 = yield* api.service.getTrip({ params: { trip_id: trip("T1"), service_date: date("2026-11-27") } })
+        assert.deepStrictEqual(t1.alerts.map((a) => a.id), ["train"])
+        assert.deepStrictEqual(t1.line_alerts, [{ id: "line", title: "R1 station construction", text: "Use caution", url: null }])
+      }))
+
     it.effect("delays, cancellations and vehicles show up on events", () =>
       Effect.gen(function*() {
         const api = yield* client

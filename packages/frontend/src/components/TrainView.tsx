@@ -9,6 +9,7 @@
 import { useEffect, useMemo, useRef } from 'react';
 import * as utils from '@/lib/time';
 import type { TripStop } from '@/types/transit';
+import { LineAlerts, TrainAlerts } from '@/components/Alerts';
 import { RouteBadge } from '@/components/RouteBadge';
 import { useTripDetails } from '@/hooks/useTripDetails';
 import { useNow } from '@/hooks/useNow';
@@ -124,6 +125,8 @@ export function TrainView({ tripId, serviceDate, onStationSelect }: TrainViewPro
         )}
       </div>
 
+      <TrainAlerts alerts={trip.alerts} />
+
       {trip.canceled && (
         <Card
           role="alert"
@@ -150,6 +153,8 @@ export function TrainView({ tripId, serviceDate, onStationSelect }: TrainViewPro
           ))}
         </ol>
       </Card>
+
+      {serviceDay.isToday(trip.service_date) && <LineAlerts alerts={trip.lineAlerts} />}
     </Screen>
   );
 }

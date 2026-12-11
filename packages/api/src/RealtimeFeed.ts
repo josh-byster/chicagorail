@@ -1,5 +1,5 @@
 /**
- * Metra's GTFS-realtime feeds (trip updates and vehicle positions).
+ * Metra's GTFS-realtime feeds (trip updates, vehicle positions and alerts).
  *
  * Fetched on demand and cached for 30 seconds, one fetch at a time. Failures
  * back off (15 minutes after an auth rejection, since retrying won't fix
@@ -97,23 +97,26 @@ export class RealtimeFeed extends Context.Service<RealtimeFeed, {
       )
 
       const refresh = Effect.gen(function*() {
-        // Trip updates are required; vehicle positions are extra, so their failure only drops vehicles
-        const [trips, positions] = yield* Effect.all([
+        // Trip updates are required; the others are extra, so their failure drops only them
+        const extra = <A, E extends { readonly message: string }>(what: string, effect: Effect.Effect<A, E>, without: A) =>
+          Effect.catch(effect, (e) =>
+            Effect.as(Effect.logWarning(`${what} unavailable`, { error: e.message }), without))
+        const receivedAt = Time.instantFromMillis(yield* Clock.currentTimeMillis)
+        const [trips, vehicles, alerts] = yield* Effect.all([
           fetchFeed("/tripupdates"),
-          fetchFeed("/positions").pipe(
-            Effect.map(Option.some),
-            Effect.catch((e) =>
-              Effect.as(Effect.logWarning("Vehicle positions unavailable", { error: e.message }), Option.none())
-            )
-          )
-        ], { concurrency: 2 })
+          extra(
+            "Vehicle positions",
+            Effect.flatMap(fetchFeed("/positions"), (bytes) => GtfsRt.decodeVehiclePositions(bytes, receivedAt)),
+            new Map()
+          ),
+          extra("Alerts", Effect.flatMap(fetchFeed("/alerts"), GtfsRt.decodeAlerts), [])
+        ], { concurrency: 3 })
         const fetchedAt = Time.instantFromMillis(yield* Clock.currentTimeMillis)
         const snapshot: Realtime.Snapshot = {
           fetchedAt,
           tripUpdates: yield* GtfsRt.decodeTripUpdates(trips),
-          vehicles: Option.isSome(positions)
-            ? yield* GtfsRt.decodeVehiclePositions(positions.value, fetchedAt)
-            : new Map()
+          vehicles,
+          alerts
         }
         yield* Ref.set(state, { snapshot: Option.some(snapshot), retryAfter: 0 })
       }).pipe(

@@ -12,6 +12,7 @@ const friday = date("2026-11-27")
 const withUpdates = (fetchedAt: R.Snapshot["fetchedAt"], ...updates: ReadonlyArray<R.TripUpdate>): R.Snapshot => ({
   fetchedAt,
   vehicles: new Map(),
+  alerts: [],
   tripUpdates: new Map<TripId, ReadonlyArray<R.TripUpdate>>(updates.map((u) => [u.tripId, [u]]))
 })
 const late = (id: string, seconds: number, startDate = friday): R.TripUpdate => ({

@@ -15,6 +15,7 @@ import { RouteBadge } from './RouteBadge';
 import { Card, CardFooter, CardHeader } from './ui/card';
 import { Badge } from './ui/badge';
 import { Button } from './ui/button';
+import { AlertMark, LineAlerts, TrainAlerts } from './Alerts';
 import { LiveStatus } from './LiveStatus';
 import { useDirectTrips } from '@/hooks/useTrips';
 import { useSavedTrips } from '@/hooks/useSavedTrips';
@@ -54,7 +55,7 @@ export function TripsResults({
 }: TripsResultsProps) {
   const navigate = useNavigate();
   const [visibleLater, setVisibleLater] = useState(LATER_SHOWN);
-  const { trips, error, updatedAt, live } = useDirectTrips(from, to, date);
+  const { trips, alerts, error, updatedAt, live } = useDirectTrips(from, to, date);
 
   // A failed refresh keeps the last answer (and says how old it is); only no answer is an error
   if (!trips && error) {
@@ -99,6 +100,7 @@ export function TripsResults({
   return (
     <div className="flex flex-col gap-3">
       {isToday && <LiveStatus updatedAt={updatedAt} live={live} onlyWhenStale />}
+      {isToday && <LineAlerts alerts={alerts} />}
       {lines.length > 1 && (
         <RouteFilterButtons
           routes={lines}
@@ -148,6 +150,7 @@ export function TripsResults({
                       &middot; {utils.formatDuration(rideMinutes(trip))}
                     </span>
                     <TripBadge trip={trip} />
+                    <AlertMark alerts={trip.alerts} />
                   </span>
                   <span className="flex items-center gap-2 text-xs text-muted-foreground tabular-nums">
                     {trip.train_number && <span className="font-mono">#{trip.train_number}</span>}
@@ -242,6 +245,8 @@ function NextTrainCard({ trip, fromStop, toStop, isToday, onOpen }: NextTrainCar
           </>
         )}
       </div>
+
+      <TrainAlerts alerts={trip.alerts} />
 
       <div className="flex flex-wrap gap-2 border-t pt-4">
         <Button size="sm" onClick={onOpen}>

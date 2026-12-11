@@ -9,6 +9,7 @@ import { Result } from "effect"
 import type { Feed, StopTime, Trip } from "./Feed.ts"
 import { runsOn } from "./Feed.ts"
 import type { RouteId, StopId, TripId } from "./Ids.ts"
+import * as Alerts from "./Alerts.ts"
 import * as Positions from "./Positions.ts"
 import * as Queries from "./Queries.ts"
 import * as Realtime from "./Realtime.ts"
@@ -100,6 +101,8 @@ const asExpected = <A extends { readonly serviceDate: ServiceDate }>(
 export interface StopEvent extends LiveCall {
   readonly trip: Trip
   readonly serviceDate: ServiceDate
+  /** What Metra says about this train */
+  readonly alerts: ReadonlyArray<Realtime.Alert>
 }
 
 /**
@@ -122,6 +125,7 @@ export const stopEvents = (
     scheduled.map(({ index, serviceDate, trip }) => ({
       trip,
       serviceDate,
+      alerts: Alerts.forTrain(timetable.feed, timetable.snapshot, trip, serviceDate),
       ...callAt(timetable, trip, serviceDate, index, kind)
     })),
     (e) => e.time,
@@ -135,6 +139,7 @@ export interface DirectTrip {
   readonly departure: LiveCall
   readonly arrival: LiveCall
   readonly stopsBetween: number
+  readonly alerts: ReadonlyArray<Realtime.Alert>
 }
 
 /** Direct trains (no transfers) expected to leave the origin in the window */
@@ -153,7 +158,8 @@ export const directTrips = (
       serviceDate,
       departure: callAt(timetable, trip, serviceDate, fromIndex, "departure"),
       arrival: callAt(timetable, trip, serviceDate, toIndex, "arrival"),
-      stopsBetween: toIndex - fromIndex - 1
+      stopsBetween: toIndex - fromIndex - 1,
+      alerts: Alerts.forTrain(timetable.feed, timetable.snapshot, trip, serviceDate)
     })),
     (t) => t.departure.time,
     query
@@ -171,6 +177,7 @@ export interface TrainRun {
   }>
   /** Where it is, if it is out there reporting; `stopIndex` is into `calls` */
   readonly vehicle: Positions.VehicleInService | undefined
+  readonly alerts: ReadonlyArray<Realtime.Alert>
 }
 
 export const trainRun = (
@@ -188,7 +195,8 @@ export const trainRun = (
       arrival: callAt(timetable, trip, serviceDate, index, "arrival").time,
       departure: callAt(timetable, trip, serviceDate, index, "departure").time
     })),
-    vehicle: Positions.vehicleFor(feed, snapshot, trip, serviceDate)
+    vehicle: Positions.vehicleFor(feed, snapshot, trip, serviceDate),
+    alerts: Alerts.forTrain(feed, snapshot, trip, serviceDate)
   }))
 }
 

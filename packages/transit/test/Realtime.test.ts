@@ -11,7 +11,7 @@ const friday = date("2026-11-27")
 const snapshot = (updates: ReadonlyArray<R.TripUpdate>, fetchedAt = at("2026-11-27", "18:35")): R.Snapshot => {
   const tripUpdates = new Map<TripId, Array<R.TripUpdate>>()
   for (const u of updates) tripUpdates.set(u.tripId, [...(tripUpdates.get(u.tripId) ?? []), u])
-  return { fetchedAt, tripUpdates, vehicles: new Map() }
+  return { fetchedAt, tripUpdates, vehicles: new Map(), alerts: [] }
 }
 
 const update = (u: Partial<R.TripUpdate>): R.TripUpdate => ({

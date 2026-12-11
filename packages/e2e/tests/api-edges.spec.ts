@@ -72,6 +72,22 @@ test.describe('Realtime Metra gets wrong or leaves out', () => {
     await expect(row).not.toContainText(/in \d+ min/);
   });
 
+  test("what Metra says about a train is on it, and on its station's board", async ({ page }) => {
+    await at(page, FRIDAY_5PM, 'edge');
+    await page.goto('/?from=NBROOK');
+    const row = boardRows(page).filter({ hasText: '5:29 PM' });
+    await expect(row).toContainText('MDN #2101 - Terminating at Deerfield');
+    // Only named as the one to take instead
+    await expect(boardRows(page).nth(1)).not.toContainText('Alert');
+    await page.getByText('1 alert', { exact: true }).click();
+    await expect(page.getByText('Morton Grove Station Construction')).toBeVisible();
+    await row.click();
+    await expect(page.getByRole('alert')).toContainText('will not operate past Deerfield');
+
+    await page.goto('/?from=NBROOK&to=FOXLAKE');
+    await expect(page.getByRole('alert')).toContainText('will not operate past Deerfield');
+  });
+
   test('a live train skipping its next stop names the next stop it will make', async ({ page }) => {
     await at(page, FRIDAY_5PM, 'edge');
     await page.goto('/');

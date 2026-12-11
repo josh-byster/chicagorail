@@ -6,7 +6,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import { queries } from '@/lib/queries';
 import { getErrorMessage } from '@/shared/lib';
-import type { BoardKind, BoardRow, Route } from '@/types/transit';
+import type { Alert, BoardKind, BoardRow, Route } from '@/types/transit';
 
 /** The lines with a train at a station that day, whichever one is being shown */
 export function useLinesAt(kind: BoardKind, stopId: string | null, date: string): Route[] {
@@ -19,6 +19,7 @@ export function useLinesAt(kind: BoardKind, stopId: string | null, date: string)
 
 export interface UseStationBoardResult {
   rows: BoardRow[];
+  alerts: Alert[];
   lines: Route[];
   isLoading: boolean;
   isFetching: boolean;
@@ -39,6 +40,7 @@ export function useStationBoard(
   const query = useQuery(queries.board(kind, stopId, date, routeId));
   return {
     rows: query.data?.rows ?? [],
+    alerts: query.data?.alerts ?? [],
     lines: useLinesAt(kind, stopId, date),
     isLoading: query.isLoading,
     isFetching: query.isFetching,

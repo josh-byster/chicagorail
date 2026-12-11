@@ -13,6 +13,8 @@ const trip = (overrides: Partial<GetTripDetailsResponse>, realtime: Record<numbe
   trip_headsign: 'C',
   service_date: '2026-11-27',
   canceled: false,
+  alerts: [],
+  lineAlerts: [],
   direction: 'outbound',
   stop_index: null,
   stops: ['17:00', '17:20', '17:40'].map((time, i) => ({

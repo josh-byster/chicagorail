@@ -52,6 +52,7 @@ export const wireEvent = (
   },
   route: overrides.route ?? wireRoute('UP-N', 'Union Pacific North'),
   service_date: at.slice(0, 10),
+  alerts: [],
   stop_sequence: 1,
   scheduled: at,
   realtime: overrides.realtime ?? scheduled,
@@ -89,6 +90,7 @@ export const handlers = [
         wireEvent('trip-2', '2026-11-27T09:00:00-06:00', { direction_id: 1, route: wireRoute('BNSF', 'BNSF Railway') }),
       ],
       window: { after: '2026-11-27T08:00:00-06:00', before: '2026-11-28T08:00:00-06:00' },
+      alerts: [],
       realtime: realtimeStatus,
       generated_at: '2026-11-27T08:00:00-06:00',
     })
@@ -101,6 +103,7 @@ export const handlers = [
       destination: wireStop(url.searchParams.get('destination') ?? 'B', 'Destination'),
       trips: [],
       window: { after: '2026-11-27T08:00:00-06:00', before: '2026-11-28T08:00:00-06:00' },
+      alerts: [],
       realtime: realtimeStatus,
       generated_at: '2026-11-27T08:00:00-06:00',
     });

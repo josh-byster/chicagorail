@@ -6,7 +6,7 @@
  */
 import { Realtime, Time } from "@chicagorail/transit";
 import { Option, Schema } from "effect";
-import { byId, callsOf, coordinates, serviceDate, stopId, tripId } from "./feed.ts";
+import { byId, callsOf, coordinates, routeId, serviceDate, stopId, tripId } from "./feed.ts";
 
 export const SCENARIOS = ["live", "schedule", "empty", "edge", "midnight"] as const;
 export type Scenario = (typeof SCENARIOS)[number];
@@ -114,13 +114,24 @@ const EDGE: ReadonlyArray<Running> = [
 /** Just past midnight: Friday's 2107 is still out, 15 minutes late, nearly at Northbrook, and Metra sends no start_date */
 const MIDNIGHT: ReadonlyArray<Running> = [{ trip: "MD-N_MN2107_V1_A", between: [3, 0.9], delay: 900, startDate: null }];
 
+/** As Metra writes them: tagged with the line, the train only in the headline */
+const alertOn = (line: string, title: string, text: string): Realtime.Alert => ({
+  id: title, title, text, activePeriods: [], routeIds: [routeId(line)], stopIds: [], tripIds: [],
+});
+const ALERTS = [
+  alertOn("MD-N", "MDN #2101 - Terminating at Deerfield", "MDN train #2101 will not operate past Deerfield. Train #2103 will accommodate customers."),
+  alertOn("MD-N", "MDN - Morton Grove Station Construction", "Please use caution near the work area."),
+];
+
 const UNKNOWN_TRIP = tripId("BNSF_BN9999_V1_A");
 
 const snapshotOf = (
   running: ReadonlyArray<Running>,
   now: number,
   canceled: ReadonlyArray<string> = [],
+  alerts: ReadonlyArray<Realtime.Alert> = [],
 ): Realtime.Snapshot => ({
+  alerts,
   fetchedAt: Time.instantFromMillis(now),
   vehicles: new Map(running.filter((r) => r.position !== false).map((r) => [tripId(r.trip), [positionOf(r, now)]])),
   tripUpdates: new Map([
@@ -144,7 +155,7 @@ export const snapshotFor = (scenario: Scenario, now: number): Option.Option<Real
     case "midnight":
       return Option.some(snapshotOf(MIDNIGHT, now));
     case "edge": {
-      const snapshot = snapshotOf(EDGE, now);
+      const snapshot = snapshotOf(EDGE, now, [], ALERTS);
       const ghost: Realtime.VehiclePosition = {
         tripId: UNKNOWN_TRIP,
         startDate: FRIDAY,

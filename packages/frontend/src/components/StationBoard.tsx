@@ -4,6 +4,7 @@
  */
 
 import { RefreshCw } from 'lucide-react';
+import { LineAlerts } from './Alerts';
 import { LiveStatus } from './LiveStatus';
 import { RouteFilterButtons } from './RouteFilterButtons';
 import { ScheduleBoard } from './ScheduleBoard';
@@ -75,6 +76,8 @@ export function StationBoard({
       {lines.length > 0 && (
         <RouteFilterButtons routes={lines} selectedRoute={routeId} onFilterChange={onRouteChange} />
       )}
+
+      {isToday && <LineAlerts alerts={board.alerts} />}
 
       <ScheduleBoard
         rows={board.rows}

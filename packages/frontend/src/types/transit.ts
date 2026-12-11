@@ -32,6 +32,13 @@ export interface RealtimePrediction {
   predicted_time?: string;
 }
 
+/** Something Metra says about its service, in its own words */
+export interface Alert {
+  id: string;
+  title: string;
+  text: string;
+}
+
 /** A station's trains: those leaving it, or those reaching it */
 export type BoardKind = 'departures' | 'arrivals';
 
@@ -47,6 +54,8 @@ export interface BoardRow {
   route: Route;
   /** Headsign for departures, origin station for arrivals */
   place: string;
+  /** About this train, e.g. that it isn't running its whole route */
+  alerts: Alert[];
   /** Toward downtown; when given for both directions, the board splits by it */
   inbound?: boolean;
 }
@@ -84,6 +93,8 @@ export interface DirectTrip {
   arrival: LiveCall;
   /** As scheduled */
   duration_minutes: number;
+  /** About this train */
+  alerts: Alert[];
 }
 
 export interface TripStop {
@@ -96,6 +107,8 @@ export interface TripStop {
 export interface StationBoardResponse {
   stop: Stop;
   rows: BoardRow[];
+  /** About its lines */
+  alerts: Alert[];
   /** Metra's realtime fed this answer; false means times are the schedule alone */
   realtimeAvailable: boolean;
 }
@@ -104,6 +117,8 @@ export interface FindDirectTripsResponse {
   origin: Stop;
   destination: Stop;
   trips: DirectTrip[];
+  /** About the lines between them */
+  alerts: Alert[];
   realtimeAvailable: boolean;
 }
 
@@ -114,6 +129,10 @@ export interface GetTripDetailsResponse {
   trip_headsign: string;
   service_date: string;
   canceled: boolean;
+  /** About this train */
+  alerts: Alert[];
+  /** About its line */
+  lineAlerts: Alert[];
   direction: Direction;
   stops: TripStop[];
   /** The stop it's at or heading to, as an index into `stops`, when it's reporting where it is */

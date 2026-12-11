@@ -4,7 +4,7 @@
  * and presents the result. "Now" comes only from Clock, so tests control it.
  */
 import type { RouteId, StopId, TripId } from "@chicagorail/transit"
-import { Feed as F, Queries, Realtime, Time, Timetable } from "@chicagorail/transit"
+import { Alerts, Feed as F, Queries, Realtime, Time, Timetable } from "@chicagorail/transit"
 import { Clock, Effect, Layer, Option, Result } from "effect"
 import { HttpApiBuilder } from "effect/http-api"
 import { metraAliases } from "./Aliases.ts"
@@ -55,6 +55,15 @@ const resolveWhen = Effect.fnUntraced(function*(feed: F.Feed, query: WhenQuery, 
     limit: query.limit ?? fallbackLimit
   }
 })
+
+const noRoutes: ReadonlySet<RouteId> = new Set()
+
+/** Alerts about the lines at every one of these stations */
+const lineAlerts = ({ feed, snapshot }: Timetable.Timetable, stopIds: ReadonlyArray<StopId>) => {
+  const [first = noRoutes, ...rest] = stopIds.map((id) => feed.routesByStop.get(id) ?? noRoutes)
+  const routeIds = new Set([...first].filter((id) => rest.every((routes) => routes.has(id))))
+  return Alerts.forLines(snapshot, { routeIds, stopIds }).map(Present.alert)
+}
 
 const presentWindow = (feed: F.Feed, window: Queries.Window) => ({
   after: Time.formatInstant(window.from, feed.timeZone),
@@ -170,7 +179,11 @@ export const ServiceHandlers = HttpApiBuilder.group(
             ? new Errors.TripNotFound({ trip_id: tripId })
             : new Errors.TripNotRunning({ trip_id: tripId, service_date: e.serviceDate }))
       )
-      return { ...Present.trainRun(feed, run), realtime: status, generated_at: yield* generatedAt(feed) }
+      const line_alerts = Alerts.forLines(timetable.snapshot, {
+        routeIds: new Set([run.trip.routeId]),
+        stopIds: run.calls.map((c) => c.stopTime.stopId)
+      }).map(Present.alert)
+      return { ...Present.trainRun(feed, run), line_alerts, realtime: status, generated_at: yield* generatedAt(feed) }
     })
 
     const stopEvents = (kind: "arrival" | "departure") =>
@@ -190,6 +203,7 @@ export const ServiceHandlers = HttpApiBuilder.group(
         return {
           stop: Present.stop(feed, stop),
           events: events.map((e) => Present.stopEvent(feed, e)),
+          alerts: lineAlerts(timetable, [stop.id]),
           window: presentWindow(feed, when.window),
           realtime: status,
           generated_at: yield* generatedAt(feed)
@@ -214,6 +228,7 @@ export const ServiceHandlers = HttpApiBuilder.group(
             origin: Present.stop(feed, origin),
             destination: Present.stop(feed, destination),
             trips: trips.map((t) => Present.directTrip(feed, t)),
+            alerts: lineAlerts(timetable, [origin.id, destination.id]),
             window: presentWindow(feed, when.window),
             realtime: status,
             generated_at: yield* generatedAt(feed)

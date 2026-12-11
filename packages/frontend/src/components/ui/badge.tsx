@@ -47,5 +47,5 @@ function Badge({
   )
 }
 
-// eslint-disable-next-line react-refresh/only-export-components -- shadcn exports the variants beside the component
+ 
 export { Badge, badgeVariants }

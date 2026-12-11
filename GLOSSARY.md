@@ -8,3 +8,4 @@
 | **Live time** | A scheduled moment plus how it is actually running. |
 | **Station board** | The departures or arrivals at one station. |
 | **Station search** | Working out which station someone means: name, alias or id. |
+| **Alert** | Something Metra says in words about a train, line or station. Often the only notice that a train is not running its whole route. |

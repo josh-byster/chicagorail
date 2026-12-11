@@ -15,7 +15,7 @@
  *   trip-level delay.
  */
 import type { Feed, StopTime, Trip } from "./Feed.ts"
-import type { StopId, TripId } from "./Ids.ts"
+import type { RouteId, StopId, TripId } from "./Ids.ts"
 import * as Time from "./Time.ts"
 import type { Instant, ServiceDate } from "./Time.ts"
 
@@ -57,16 +57,31 @@ export interface VehiclePosition {
   readonly timestamp: Instant
 }
 
+/** Something Metra says about a line, station or train, in words */
+export interface Alert {
+  readonly id: string
+  readonly title: string
+  readonly text: string
+  readonly url?: string | undefined
+  /** When it applies; always, when empty */
+  readonly activePeriods: ReadonlyArray<{ readonly from?: Instant | undefined; readonly to?: Instant | undefined }>
+  readonly routeIds: ReadonlyArray<RouteId>
+  readonly stopIds: ReadonlyArray<StopId>
+  readonly tripIds: ReadonlyArray<TripId>
+}
+
 export interface Snapshot {
   readonly fetchedAt: Instant
   readonly tripUpdates: ReadonlyMap<TripId, ReadonlyArray<TripUpdate>>
   readonly vehicles: ReadonlyMap<TripId, ReadonlyArray<VehiclePosition>>
+  readonly alerts: ReadonlyArray<Alert>
 }
 
 export const emptySnapshot = (fetchedAt: Instant): Snapshot => ({
   fetchedAt,
   tripUpdates: new Map(),
-  vehicles: new Map()
+  vehicles: new Map(),
+  alerts: []
 })
 
 /** How a scheduled event is actually running */

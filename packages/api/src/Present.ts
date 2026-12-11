@@ -111,14 +111,23 @@ const position = (feed: F.Feed, v: Realtime.VehiclePosition): Wire<typeof Model.
   measured_at: Time.formatInstant(v.timestamp, feed.timeZone)
 })
 
+export const alert = (a: Realtime.Alert): Wire<typeof Model.Alert> => ({
+  id: a.id,
+  title: a.title,
+  text: a.text,
+  url: nullable(a.url)
+})
+
 export const stopEvent = (feed: F.Feed, e: Timetable.StopEvent): Wire<typeof Model.StopEvent> => ({
   ...train(feed, e),
+  alerts: e.alerts.map(alert),
   ...call(feed, e),
   ...boardingRules(e.stopTime)
 })
 
 export const directTrip = (feed: F.Feed, t: Timetable.DirectTrip): Wire<typeof Model.DirectTrip> => ({
   ...train(feed, t),
+  alerts: t.alerts.map(alert),
   departure: call(feed, t.departure),
   arrival: call(feed, t.arrival),
   scheduled_duration_seconds: Math.round((t.arrival.time.scheduled - t.departure.time.scheduled) / 1000),
@@ -128,9 +137,10 @@ export const directTrip = (feed: F.Feed, t: Timetable.DirectTrip): Wire<typeof M
 export const trainRun = (
   feed: F.Feed,
   run: Timetable.TrainRun
-): Omit<Wire<typeof Model.TripInstanceResponse>, "realtime" | "generated_at"> => ({
+): Omit<Wire<typeof Model.TripInstanceResponse>, "line_alerts" | "realtime" | "generated_at"> => ({
   ...train(feed, run),
   canceled: run.canceled,
+  alerts: run.alerts.map(alert),
   calls: run.calls.map((c) => ({
     stop: stopRefById(feed, c.stopTime.stopId),
     stop_sequence: c.stopTime.sequence,

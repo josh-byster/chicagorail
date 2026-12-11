@@ -459,6 +459,10 @@ export interface components {
             route: components["schemas"]["RouteRef"];
             service_date: components["schemas"]["ServiceDate_1"];
             canceled: boolean;
+            /** @description About this train, e.g. that it isn't running its whole route. Often the only notice of that */
+            alerts: components["schemas"]["Alert"][];
+            /** @description About these lines or stations as a whole */
+            line_alerts: components["schemas"]["Alert"][];
             calls: components["schemas"]["TripCall"][];
             /** @description Where the train is, when it's out there reporting */
             vehicle: components["schemas"]["VehiclePosition"] | null;
@@ -498,6 +502,13 @@ export interface components {
          * @enum {string}
          */
         BoardingRule: "regular" | "none" | "phone_agency" | "coordinate_with_driver";
+        /** @description Something Metra says about its service, in its own words */
+        Alert: {
+            id: string;
+            title: string;
+            text: string;
+            url: string | null;
+        };
         InvalidRequestEncoded: {
             detail: string;
             instance?: string;
@@ -535,6 +546,8 @@ export interface components {
                  */
                 before: string;
             };
+            /** @description About these lines or stations as a whole */
+            alerts: components["schemas"]["Alert"][];
             realtime: components["schemas"]["RealtimeStatus"];
             /**
              * Format: date-time
@@ -546,6 +559,8 @@ export interface components {
             trip: components["schemas"]["TripRef"];
             route: components["schemas"]["RouteRef"];
             service_date: components["schemas"]["ServiceDate_1"];
+            /** @description About this train, e.g. that it isn't running its whole route. Often the only notice of that */
+            alerts: components["schemas"]["Alert"][];
             departure: components["schemas"]["TimedCall"];
             arrival: components["schemas"]["TimedCall"];
             scheduled_duration_seconds: number;
@@ -583,6 +598,8 @@ export interface components {
                  */
                 before: string;
             };
+            /** @description About these lines or stations as a whole */
+            alerts: components["schemas"]["Alert"][];
             realtime: components["schemas"]["RealtimeStatus"];
             /**
              * Format: date-time
@@ -594,6 +611,8 @@ export interface components {
             trip: components["schemas"]["TripRef"];
             route: components["schemas"]["RouteRef"];
             service_date: components["schemas"]["ServiceDate_1"];
+            /** @description About this train, e.g. that it isn't running its whole route. Often the only notice of that */
+            alerts: components["schemas"]["Alert"][];
             stop_sequence: number;
             /**
              * Format: date-time

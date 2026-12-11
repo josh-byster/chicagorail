@@ -98,6 +98,13 @@ export const FindStations = readOnly(Tool.make("find_stations", {
   failureMode: "return"
 }))
 
+const Alerts = Schema.Array(Schema.String).annotate({
+  description:
+    "What Metra says about this, in its own words. Tell the rider: it's often the only notice that a train isn't running its whole route"
+})
+const alertText = (alerts: ReadonlyArray<Wire<typeof Model.Alert>>) =>
+  alerts.map((a) => a.text === "" ? a.title : `${a.title}: ${a.text}`)
+
 const Departure = Schema.Struct({
   time: Schema.String.annotate({ description: "Scheduled departure" }),
   ...Status.fields,
@@ -107,7 +114,8 @@ const Departure = Schema.Struct({
   final_stop: Schema.String,
   train_number: Schema.NullOr(Schema.String),
   trip_id: Schema.String,
-  service_date: Schema.String
+  service_date: Schema.String,
+  alerts: Alerts
 })
 
 export const NextDepartures = readOnly(Tool.make("next_departures", {
@@ -124,6 +132,7 @@ export const NextDepartures = readOnly(Tool.make("next_departures", {
   success: Schema.Struct({
     station: Station,
     departures: Schema.Array(Departure),
+    line_alerts: Alerts,
     live_data: Schema.Boolean.annotate({ description: "Whether Metra's live feed was available" }),
     as_of: Schema.String
   }),
@@ -156,8 +165,10 @@ export const PlanDirectTrip = readOnly(Tool.make("plan_direct_trip", {
       line_id: Schema.String,
       train_number: Schema.NullOr(Schema.String),
       trip_id: Schema.String,
-      service_date: Schema.String
+      service_date: Schema.String,
+      alerts: Alerts
     })),
+    line_alerts: Alerts,
     note: Schema.String
   }),
   failure: ToolError,
@@ -180,6 +191,8 @@ export const TripStatus = readOnly(Tool.make("trip_status", {
     train_number: Schema.NullOr(Schema.String),
     service_date: Schema.String,
     canceled: Schema.Boolean,
+    alerts: Alerts,
+    line_alerts: Alerts,
     stops: Schema.Array(Schema.Struct({
       station: Station,
       arrives: Schema.String,
@@ -323,8 +336,10 @@ export const RailToolkitLayer = RailToolkit.toLayer(Effect.gen(function*() {
           final_stop: e.trip.destination.name,
           train_number: e.trip.short_name,
           trip_id: e.trip.trip_id,
-          service_date: e.service_date
+          service_date: e.service_date,
+          alerts: alertText(e.alerts)
         })),
+        line_alerts: alertText(res.alerts),
         live_data: res.realtime.available,
         as_of: res.generated_at
       }
@@ -357,8 +372,10 @@ export const RailToolkitLayer = RailToolkit.toLayer(Effect.gen(function*() {
           line_id: t.route.route_id,
           train_number: t.trip.short_name,
           trip_id: t.trip.trip_id,
-          service_date: t.service_date
+          service_date: t.service_date,
+          alerts: alertText(t.alerts)
         })),
+        line_alerts: alertText(res.alerts),
         note: NOTE_DIRECT
       }
     }),
@@ -380,6 +397,8 @@ export const RailToolkitLayer = RailToolkit.toLayer(Effect.gen(function*() {
         train_number: res.trip.short_name,
         service_date: res.service_date,
         canceled: res.canceled,
+        alerts: alertText(res.alerts),
+        line_alerts: alertText(res.line_alerts),
         stops: res.calls.map((c) => ({
           station: { station_id: c.stop.stop_id, name: c.stop.name },
           arrives: c.arrival.scheduled,

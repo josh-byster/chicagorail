@@ -21,6 +21,8 @@ const tripResponse = (service_date: string): Schemas['TripInstanceResponse'] => 
   route: wireRoute('UP-N', 'Union Pacific North'),
   service_date,
   canceled: false,
+  alerts: [],
+  line_alerts: [],
   calls: [],
   vehicle: null,
   stop_index: null,
@@ -68,6 +70,7 @@ describe('api', () => {
         return HttpResponse.json<Schemas['StopEventsResponse']>({
           stop: wireStop('CUS', 'Chicago Union Station'),
           events: [],
+          alerts: [],
           window: { after: '2026-11-27T00:00:00-06:00', before: '2026-11-28T00:00:00-06:00' },
           realtime: { configured: true, available: false, fetched_at: null },
           generated_at: '2026-11-27T00:00:00-06:00',
@@ -154,6 +157,7 @@ describe('live times', () => {
     departure: { scheduled: '2026-11-27T17:00:00-06:00', realtime: departs },
     arrival: { scheduled: '2026-11-27T17:30:00-06:00', realtime: arrives },
     duration_minutes: 30,
+    alerts: [],
   });
   const skipped: RealtimePrediction = { status: 'skipped', delay_seconds: 0 };
   const late = (predicted: string, delay_seconds: number): RealtimePrediction => ({

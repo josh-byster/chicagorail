@@ -9,6 +9,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import * as utils from '@/lib/time';
 import type { BoardRow } from '@/types/transit';
+import { AlertMark } from './Alerts';
 import { RouteBadge } from './RouteBadge';
 import { Card, CardFooter } from './ui/card';
 import { Button } from './ui/button';
@@ -140,7 +141,10 @@ export function ScheduleBoard({
                   )}
                 </div>
                 <div>{!oneLine && <RouteBadge route={row.route} />}</div>
-                <span className="min-w-0 truncate text-sm font-medium">{row.place}</span>
+                <span className="flex min-w-0 items-center gap-2 text-sm font-medium">
+                  <span className="truncate">{row.place}</span>
+                  <AlertMark alerts={row.alerts} />
+                </span>
               </button>
             </li>
           ))}

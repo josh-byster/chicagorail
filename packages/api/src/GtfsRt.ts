@@ -5,7 +5,7 @@
  * for fields present on the wire, so `present` tells "delay: 0" (exactly on
  * time) apart from a delay the producer never sent.
  */
-import { Realtime, StopId, Time, TripId } from "@chicagorail/transit"
+import { Realtime, RouteId, StopId, Time, TripId } from "@chicagorail/transit"
 import { Effect, Option, Predicate, Schema } from "effect"
 import GtfsRealtimeBindings from "gtfs-realtime-bindings"
 
@@ -30,6 +30,7 @@ const present = (source: object | null | undefined, field: string): number | und
     : undefined
 
 const decodeTripId = Schema.decodeUnknownOption(TripId)
+const decodeRouteId = Schema.decodeUnknownOption(RouteId)
 const decodeStopId = Schema.decodeUnknownOption(StopId)
 const decodeStartDate = Schema.decodeUnknownOption(Time.ServiceDateFromGtfs)
 
@@ -118,3 +119,37 @@ export const decodeVehiclePositions = (bytes: Uint8Array, receivedAt: Time.Insta
     }
     return vehicles as ReadonlyMap<TripId, ReadonlyArray<Realtime.VehiclePosition>>
   })
+
+/** English if it's there, else whatever is */
+const textOf = (
+  source: { readonly translation?: ReadonlyArray<{ readonly text?: string | null; readonly language?: string | null }> | null } | null | undefined
+): string => {
+  const all = source?.translation ?? []
+  return ((all.find((t) => t.language?.startsWith("en")) ?? all[0])?.text ?? "").trim()
+}
+
+const instant = (source: object, field: string): Time.Instant | undefined => {
+  const seconds = present(source, field)
+  // Producers write 0 for "open-ended"
+  return seconds === undefined || seconds === 0 ? undefined : Time.instantFromMillis(seconds * 1000)
+}
+
+export const decodeAlerts = (bytes: Uint8Array) =>
+  Effect.map(decodeFeed(bytes), (feed): ReadonlyArray<Realtime.Alert> =>
+    (feed.entity ?? []).flatMap(({ alert, id }) => {
+      const title = textOf(alert?.headerText)
+      if (alert === null || alert === undefined || title === "") return []
+      const informed = alert.informedEntity ?? []
+      return [{
+        id,
+        title,
+        text: textOf(alert.descriptionText),
+        url: textOf(alert.url) || undefined,
+        activePeriods: (alert.activePeriod ?? []).map((p) => ({ from: instant(p, "start"), to: instant(p, "end") })),
+        routeIds: informed.flatMap((e) =>
+          Option.toArray(decodeRouteId(e.routeId || e.trip?.routeId || undefined))
+        ),
+        stopIds: informed.flatMap((e) => Option.toArray(decodeStopId(e.stopId || undefined))),
+        tripIds: informed.flatMap((e) => Option.toArray(decodeTripId(e.trip?.tripId || undefined)))
+      }]
+    }))
