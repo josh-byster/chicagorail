@@ -1,43 +1,9 @@
 /**
- * Values the design shows that GTFS exposes only indirectly.
+ * Where a train is along its run.
  */
 
-import * as utils from '@/lib/time';
-import { effectiveTime, isOff } from '@/lib/liveTime';
-import type { GetTripDetailsResponse, RealtimePrediction } from '@/types/transit';
-
-/** "5:21" — the meridiem is dropped where surrounding context already carries it */
-export function formatClock(isoTime: string): string {
-  return utils.formatTime(isoTime).replace(/\s?[AP]M$/i, '');
-}
-
-export function minutesUntil(isoTime: string, now: Date = new Date()): number {
-  return Math.round((new Date(isoTime).getTime() - now.getTime()) / 60000);
-}
-
-/** "Now" / "in 4 min" / "in 1 hr 5 min" */
-export function relativeDeparture(isoTime: string, now: number): string {
-  const relative = utils.getRelativeTime(isoTime, new Date(now));
-  return relative === 'Now' ? 'Now' : `in ${relative}`;
-}
-
-/** "38 min" / "1 hr 12 min" */
-export function formatDuration(minutes: number): string {
-  if (minutes < 60) return `${minutes} min`;
-  const hours = Math.floor(minutes / 60);
-  const rest = minutes % 60;
-  return rest === 0 ? `${hours} hr` : `${hours} hr ${rest} min`;
-}
-
-export function secondsAgo(timestamp: number, now: number = Date.now()): number {
-  return Math.max(0, Math.round((now - timestamp) / 1000));
-}
-
-/** "12s ago" / "3m ago" */
-export function formatAgo(seconds: number): string {
-  if (seconds < 60) return `${seconds}s ago`;
-  return `${Math.floor(seconds / 60)}m ago`;
-}
+import { expectedMs, isOff } from '@/lib/liveTime';
+import type { GetTripDetailsResponse } from '@/types/transit';
 
 /**
  * Where a train is along its run: the index of the stop it's at or heading to,
@@ -50,9 +16,8 @@ export function tripProgress(trip: GetTripDetailsResponse, now: number): { nextI
   const terminus = stops[stops.length - 1];
   if (!origin || !terminus || trip.canceled) return { nextIndex: -1, isRunning: false };
   if (trip.stop_index !== null) return { nextIndex: trip.stop_index, isRunning: true };
-  const at = (scheduled: string, realtime: RealtimePrediction | undefined) => Date.parse(effectiveTime(scheduled, realtime));
-  const nextIndex = stops.findIndex((stop) => !isOff(stop.realtime) && at(stop.arrival_time, stop.realtime) >= now);
-  return { nextIndex, isRunning: nextIndex !== -1 && now >= at(origin.departure_time, origin.realtime) };
+  const nextIndex = stops.findIndex(({ call }) => !isOff(call) && expectedMs(call) >= now);
+  return { nextIndex, isRunning: nextIndex !== -1 && now >= expectedMs(origin.call) };
 }
 
 /**

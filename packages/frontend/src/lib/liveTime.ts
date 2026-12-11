@@ -5,15 +5,18 @@
 import type { DirectTrip, LiveCall, RealtimePrediction } from '@/types/transit';
 
 /** The time a rider should actually plan around */
-export function effectiveTime(scheduled: string, realtime?: RealtimePrediction): string {
-  return realtime?.predicted_time ?? scheduled;
-}
+export const expected = (call: LiveCall): string => call.realtime?.predicted_time ?? call.scheduled;
 
-export const expected = (call: LiveCall): string => effectiveTime(call.scheduled, call.realtime);
+/** The same, in epoch ms */
+export const expectedMs = (call: LiveCall): number => Date.parse(expected(call));
 
-/** Metra says this train won't be here */
-export const isOff = (realtime?: RealtimePrediction): boolean =>
-  realtime?.status === 'canceled' || realtime?.status === 'skipped';
+/** Far enough off schedule (a minute) that both times are worth showing */
+export const isShifted = (call: LiveCall): boolean =>
+  Math.abs(expectedMs(call) - Date.parse(call.scheduled)) >= 60_000;
+
+/** Metra says the train won't be there */
+export const isOff = (call: LiveCall): boolean =>
+  call.realtime?.status === 'canceled' || call.realtime?.status === 'skipped';
 
 /**
  * How a realtime prediction should read, e.g. "On time" / "4 min late".
@@ -30,15 +33,18 @@ export function delayLabel(realtime: RealtimePrediction): string {
 
 /** Why a rider can't take this trip: it's canceled, or skips either end */
 export function tripTrouble(trip: DirectTrip): { realtime: RealtimePrediction; at: 'origin' | 'destination' } | null {
-  if (trip.realtime && isOff(trip.realtime)) return { realtime: trip.realtime, at: 'origin' };
-  if (trip.realtime_arrival && isOff(trip.realtime_arrival)) return { realtime: trip.realtime_arrival, at: 'destination' };
+  if (trip.departure.realtime && isOff(trip.departure)) return { realtime: trip.departure.realtime, at: 'origin' };
+  if (trip.arrival.realtime && isOff(trip.arrival)) return { realtime: trip.arrival.realtime, at: 'destination' };
   return null;
 }
 
 /** Minutes on board: as it's running when both ends are predicted, else as scheduled */
 export function rideMinutes(trip: DirectTrip): number {
-  const departs = trip.realtime?.predicted_time;
-  const arrives = trip.realtime_arrival?.predicted_time;
-  if (!departs || !arrives) return trip.duration_minutes;
-  return Math.max(0, Math.round((Date.parse(arrives) - Date.parse(departs)) / 60000));
+  if (!trip.departure.realtime?.predicted_time || !trip.arrival.realtime?.predicted_time) return trip.duration_minutes;
+  return Math.max(0, Math.round((expectedMs(trip.arrival) - expectedMs(trip.departure)) / 60000));
+}
+
+/** The next train a rider can take: not canceled or skipping them, and not already gone */
+export function nextTrip(trips: readonly DirectTrip[], now: number): DirectTrip | null {
+  return trips.find((trip) => !tripTrouble(trip) && expectedMs(trip.departure) > now - 60_000) ?? null;
 }

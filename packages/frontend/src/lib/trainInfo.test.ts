@@ -17,10 +17,8 @@ const trip = (overrides: Partial<GetTripDetailsResponse>, realtime: Record<numbe
   stop_index: null,
   stops: ['17:00', '17:20', '17:40'].map((time, i) => ({
     stop: createMockStop({ stop_id: String(i) }),
-    arrival_time: `2026-11-27T${time}:00-06:00`,
-    departure_time: `2026-11-27T${time}:00-06:00`,
     stop_sequence: i + 1,
-    realtime: realtime[i],
+    call: { scheduled: `2026-11-27T${time}:00-06:00`, realtime: realtime[i] },
   })),
   ...overrides,
 });

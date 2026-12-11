@@ -8,6 +8,4 @@ export const API_CONFIG = {
    * e.g. http://localhost:3000 for a local server.
    */
   origin: import.meta.env.VITE_API_ORIGIN || 'https://api.chicagorail.app',
-
-  timeout: 30_000, // 30 seconds
 } as const;

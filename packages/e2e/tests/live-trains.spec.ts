@@ -46,9 +46,9 @@ test.describe('Live trains', () => {
     await liveTrains(page).click();
     // Arrivals at the last stop: 1301 5:32, 1299 5:34 (5:12 + 22 late), 2101 6:23 (6:20 + 3 late)
     await expect(rows(page)).toHaveText([
-      /1301 to Aurora.*5:32.*Lisle in 10 min/,
-      /1299 to Aurora.*5:34.*Lisle in 12 min/,
-      /2101 to Fox Lake.*6:23.*Glenview in 23 min/,
+      /1301 to Aurora.*5:32.*Lisle in 9 min/,
+      /1299 to Aurora.*5:34.*Lisle in 11 min/,
+      /2101 to Fox Lake.*6:23.*Glenview in 22 min/,
     ]);
   });
 
@@ -67,7 +67,7 @@ test.describe('Live trains', () => {
     await liveTrains(page).click();
     await page.getByRole('tab', { name: /To downtown/ }).click();
     // 1200 is between Western Avenue and Union Station, due 5:28
-    await expect(rows(page).filter({ hasText: '1200' })).toContainText('Arriving in 28 min');
+    await expect(rows(page).filter({ hasText: '1200' })).toContainText('Arriving in 27 min');
     await expect(rows(page).filter({ hasText: '1200' })).not.toContainText('Chicago Union Station in');
   });
 

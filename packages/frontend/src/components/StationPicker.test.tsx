@@ -16,7 +16,7 @@ function Planner() {
   const params = useTripParams();
   const location = useLocation();
   return <>
-    <TripFields fromStop={params.fromId ? northbrook : null} toStop={params.toId ? union : null} fromRoutes={[]}
+    <TripFields fromStop={params.fromId ? northbrook : null} toStop={params.toId ? union : null}
       onClearFrom={() => params.setFrom(null)} onClearTo={() => params.setTo(null)} onSwap={params.swap} />
     <output data-testid="url">{location.search}</output>
   </>;

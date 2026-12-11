@@ -10,6 +10,7 @@
 import createClient from 'openapi-fetch';
 import type { components, paths } from './api-schema';
 import type {
+  BoardKind,
   BoardRow,
   Direction,
   FindDirectTripsResponse,
@@ -24,7 +25,7 @@ import type {
 } from '@/types/transit';
 import { API_CONFIG } from '@/config';
 import { ApiError, NetworkError, logger } from '@/shared/lib';
-import { inService, windowFor } from './serviceDay';
+import { chicagoToday } from './time';
 
 type Schemas = components['schemas'];
 
@@ -117,17 +118,14 @@ const direction = (trip: Schemas['TripRef']): Direction => (trip.direction_id ==
 
 const headsign = (trip: Schemas['TripRef']) => trip.headsign ?? trip.destination.name;
 
-const toCall = (c: Schemas['TimedCall']): LiveCall => ({ scheduled: c.scheduled, realtime: toPrediction(c.realtime) });
-
-export type BoardKind = 'departures' | 'arrivals';
+const toCall = (c: Pick<Schemas['TimedCall'], 'scheduled' | 'realtime'>): LiveCall => ({ scheduled: c.scheduled, realtime: toPrediction(c.realtime) });
 
 const toBoardRow = (kind: BoardKind) => (e: Schemas['StopEvent']): BoardRow => ({
   tripId: e.trip.trip_id,
   serviceDate: e.service_date,
-  time: e.scheduled,
+  call: toCall(e),
   route: toRoute(e.route),
   place: kind === 'departures' ? headsign(e.trip) : e.trip.origin.name,
-  realtime: toPrediction(e.realtime),
   ...(kind === 'departures' ? { inbound: direction(e.trip) === 'inbound' } : {}),
 });
 
@@ -146,10 +144,6 @@ const toRunningTrain = (v: Schemas['VehicleInService']): RunningTrain => ({
   departs: toCall(v.origin_departure),
   arrives: toCall(v.destination_arrival),
 });
-
-/** The most the API gives at once: a board, and a whole service day between two stations */
-const BOARD_LIMIT = '100';
-const TRIPS_LIMIT = '50';
 
 // ---------------------------------------------------------------------------
 // Client
@@ -205,9 +199,8 @@ class ApiClient {
         params: {
           path: { stop_id: stopId },
           query: {
-            ...windowFor(params?.date),
+            service_date: params?.date ?? chicagoToday(),
             ...(params?.routeId ? { route_id: params.routeId } : {}),
-            limit: BOARD_LIMIT,
           },
         },
         signal: options?.signal,
@@ -215,7 +208,7 @@ class ApiClient {
     );
     return {
       stop: toStop(data.stop),
-      rows: data.events.filter(inService(params?.date)).map(toBoardRow(kind)),
+      rows: data.events.map(toBoardRow(kind)),
       realtimeAvailable: data.realtime.available,
     };
   }
@@ -233,8 +226,7 @@ class ApiClient {
           query: {
             origin: originStopId,
             destination: destinationStopId,
-            ...windowFor(params?.date),
-            limit: TRIPS_LIMIT,
+            service_date: params?.date ?? chicagoToday(),
           },
         },
         signal: options?.signal,
@@ -243,18 +235,17 @@ class ApiClient {
     return {
       origin: toStop(data.origin),
       destination: toStop(data.destination),
-      trips: data.trips.filter(inService(params?.date)).map((t) => ({
+      trips: data.trips.map((t) => ({
         route: toRoute(t.route),
         trip_id: t.trip.trip_id,
         train_number: t.trip.short_name,
         trip_headsign: headsign(t.trip),
         service_date: t.service_date,
-        origin_departure: t.departure.scheduled,
-        destination_arrival: t.arrival.scheduled,
+        departure: toCall(t.departure),
+        arrival: toCall(t.arrival),
         duration_minutes: Math.round(t.scheduled_duration_seconds / 60),
-        realtime: toPrediction(t.departure.realtime),
-        realtime_arrival: toPrediction(t.arrival.realtime),
       })),
+      realtimeAvailable: data.realtime.available,
     };
   }
 
@@ -296,12 +287,10 @@ class ApiClient {
       service_date: data.service_date,
       canceled: data.canceled,
       direction: direction(data.trip),
-      stops: data.calls.map((c) => ({
+      stops: data.calls.map((c, index) => ({
         stop: refToStop(c.stop),
-        arrival_time: c.arrival.scheduled,
-        departure_time: c.departure.scheduled,
         stop_sequence: c.stop_sequence,
-        realtime: toPrediction(c.arrival.realtime),
+        call: toCall(index === 0 ? c.departure : c.arrival),
       })),
       // Missing from API versions before it was added
       stop_index: data.stop_index ?? null,

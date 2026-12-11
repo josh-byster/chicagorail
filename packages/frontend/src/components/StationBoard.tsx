@@ -9,8 +9,7 @@ import { RouteFilterButtons } from './RouteFilterButtons';
 import { ScheduleBoard } from './ScheduleBoard';
 import { useStationBoard } from '@/hooks/useStationBoard';
 import { stationTitle } from '@/lib/stationTitle';
-import type { BoardKind } from '@/lib/api';
-import type { Stop } from '@/types/transit';
+import type { BoardKind, Stop } from '@/types/transit';
 
 const HEADINGS = {
   departures: { label: 'Departures', time: 'Departs', place: 'Destination', noun: 'departures from' },

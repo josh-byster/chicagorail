@@ -32,7 +32,7 @@ jobs:
           node-version: '24'
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - name: Lint and test the website
+      - name: Check the website
         run: pnpm check:web
       - name: Install Chromium for Playwright
         run: pnpm --filter @chicagorail/e2e exec playwright install --with-deps chromium

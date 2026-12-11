@@ -6,10 +6,10 @@ import { getErrorMessage } from '@/shared/lib';
 export function useTripDetails(tripId: string | null, serviceDate?: string) {
   const { data, isLoading, error, dataUpdatedAt } = useQuery(queries.train(tripId ?? '', serviceDate));
   return {
+    /** Null until there's an answer; a failed refresh leaves the last one */
     data: data ?? null,
     isLoading,
-    // A failed refresh keeps the last answer
-    error: error && !data ? getErrorMessage(error) : null,
+    error: error ? getErrorMessage(error) : null,
     /** When the data was last fetched (ms) */
     updatedAt: dataUpdatedAt,
   };

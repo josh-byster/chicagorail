@@ -8,70 +8,69 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowRight, Bookmark, BookmarkCheck, ChevronRight, TrainTrack } from 'lucide-react';
-import type { DirectTrip, Route, Stop } from '@/types/transit';
+import type { DirectTrip, Stop } from '@/types/transit';
 import * as utils from '@/lib/time';
 import { RouteFilterButtons } from './RouteFilterButtons';
 import { RouteBadge } from './RouteBadge';
 import { Card, CardFooter, CardHeader } from './ui/card';
 import { Badge } from './ui/badge';
 import { Button } from './ui/button';
+import { LiveStatus } from './LiveStatus';
+import { useDirectTrips } from '@/hooks/useTrips';
 import { useSavedTrips } from '@/hooks/useSavedTrips';
-import { effectiveTime, rideMinutes, tripTrouble } from '@/lib/liveTime';
+import { expected, isShifted, rideMinutes, tripTrouble } from '@/lib/liveTime';
 import { trainPath } from '@/lib/links';
-import { formatDuration, relativeDeparture } from '@/lib/trainInfo';
 import { useNow } from '@/hooks/useNow';
-import { RealtimeNote, StatusBadge } from './Realtime';
+import { StatusBadge } from './Realtime';
 
 /** Later trains are a fallback, not the answer — only a few earn a row up front */
 const LATER_SHOWN = 5;
 
 interface TripsResultsProps {
-  trips: DirectTrip[];
-  filteredTrips: DirectTrip[];
-  tripRoutes: Route[];
-  isLoading: boolean;
-  error: string | null;
-  selectedRoute: string | undefined;
-  onRouteFilterChange: (routeId: string | undefined) => void;
+  from: string;
+  to: string;
   fromStop: Stop | null;
   toStop: Stop | null;
+  routeId: string | undefined;
+  onRouteChange: (routeId: string | undefined) => void;
+  date: string;
   dateLabel: string;
   isToday: boolean;
-  /** Carried into train links so the detail page can offer a way back */
-  contextSearch?: string;
+  /** The current query, so a train opened from here comes back to it */
+  contextSearch: string;
 }
 
 export function TripsResults({
-  trips,
-  filteredTrips,
-  tripRoutes,
-  isLoading,
-  error,
-  selectedRoute,
-  onRouteFilterChange,
+  from,
+  to,
   fromStop,
   toStop,
+  routeId,
+  onRouteChange,
+  date,
   dateLabel,
   isToday,
-  contextSearch = '',
+  contextSearch,
 }: TripsResultsProps) {
   const navigate = useNavigate();
   const [visibleLater, setVisibleLater] = useState(LATER_SHOWN);
+  const { trips, error, updatedAt, live } = useDirectTrips(from, to, date);
 
-  if (isLoading) {
+  // A failed refresh keeps the last answer (and says how old it is); only no answer is an error
+  if (!trips && error) {
+    return (
+      <Card className="border-destructive/40 p-4 text-sm text-destructive" role="alert">
+        {error}
+      </Card>
+    );
+  }
+
+  if (!trips) {
     return (
       <div className="flex flex-col gap-3" role="status" aria-label="Finding trains">
         <div className="h-[212px] animate-pulse rounded-xl border bg-muted/50" />
         <div className="h-40 animate-pulse rounded-xl border bg-muted/50" />
       </div>
-    );
-  }
-
-  if (error) {
-    return (
-      <Card className="border-destructive/40 p-4 text-sm text-destructive" role="alert">
-        {error}
-      </Card>
     );
   }
 
@@ -92,16 +91,19 @@ export function TripsResults({
     );
   }
 
-  const [next, ...later] = filteredTrips;
-  const lastTrip = filteredTrips[filteredTrips.length - 1];
+  const lines = Array.from(new Map(trips.map((t) => [t.route.route_id, t.route])).values());
+  const shown = routeId ? trips.filter((t) => t.route.route_id === routeId) : trips;
+  const [next, ...later] = shown;
+  const lastTrip = shown[shown.length - 1];
 
   return (
     <div className="flex flex-col gap-3">
-      {tripRoutes.length > 1 && (
+      {isToday && <LiveStatus updatedAt={updatedAt} live={live} onlyWhenStale />}
+      {lines.length > 1 && (
         <RouteFilterButtons
-          routes={tripRoutes}
-          selectedRoute={selectedRoute}
-          onFilterChange={onRouteFilterChange}
+          routes={lines}
+          selectedRoute={routeId}
+          onFilterChange={onRouteChange}
           allLabel="All lines"
         />
       )}
@@ -122,13 +124,13 @@ export function TripsResults({
             <h3 className="text-sm font-medium">{isToday ? 'Later today' : 'More trains'}</h3>
             {lastTrip && (
               <span className="text-xs text-muted-foreground tabular-nums">
-                Last train {utils.formatTime(lastTrip.origin_departure)}
+                Last train {utils.formatTime(expected(lastTrip.departure))}
               </span>
             )}
           </CardHeader>
           <ul className="divide-y">
             {later.slice(0, visibleLater).map((trip) => (
-              <li key={`${trip.trip_id}-${trip.origin_departure}`}>
+              <li key={`${trip.trip_id}-${trip.service_date}`}>
                 <button
                   type="button"
                   onClick={() => navigate(trainPath(trip.trip_id, trip.service_date, contextSearch), { viewTransition: true })}
@@ -136,14 +138,14 @@ export function TripsResults({
                 >
                   <span className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
                     <span className="font-heading text-[15px] font-bold tabular-nums">
-                      {utils.formatTime(effectiveTime(trip.origin_departure, trip.realtime))}
+                      {utils.formatTime(expected(trip.departure))}
                     </span>
                     <ArrowRight className="size-3.5 text-muted-foreground" />
                     <span className="text-sm tabular-nums text-muted-foreground">
-                      {utils.formatTime(effectiveTime(trip.destination_arrival, trip.realtime_arrival))}
+                      {utils.formatTime(expected(trip.arrival))}
                     </span>
                     <span className="text-xs text-muted-foreground">
-                      &middot; {formatDuration(rideMinutes(trip))}
+                      &middot; {utils.formatDuration(rideMinutes(trip))}
                     </span>
                     <TripBadge trip={trip} />
                   </span>
@@ -170,7 +172,7 @@ export function TripsResults({
 
 /** How the trip is running; trouble at either end comes first */
 function TripBadge({ trip }: { trip: DirectTrip }) {
-  const realtime = tripTrouble(trip)?.realtime ?? trip.realtime;
+  const realtime = tripTrouble(trip)?.realtime ?? trip.departure.realtime;
   return realtime ? <StatusBadge realtime={realtime} /> : null;
 }
 
@@ -187,8 +189,8 @@ function NextTrainCard({ trip, fromStop, toStop, isToday, onOpen }: NextTrainCar
   const saved = !!fromStop && !!toStop && isSaved(fromStop.stop_id, toStop.stop_id);
   const now = useNow();
   const number = trip.train_number;
-  const departs = effectiveTime(trip.origin_departure, trip.realtime);
-  const arrives = effectiveTime(trip.destination_arrival, trip.realtime_arrival);
+  const departs = expected(trip.departure);
+  const arrives = expected(trip.arrival);
   const trouble = tripTrouble(trip);
   const off = trouble !== null;
   const troublePlace = trouble?.at === 'destination' ? toStop : fromStop;
@@ -212,7 +214,7 @@ function NextTrainCard({ trip, fromStop, toStop, isToday, onOpen }: NextTrainCar
         </span>
         <span className="ml-auto flex items-center gap-1.5">
           <TripBadge trip={trip} />
-          {isToday && !off && <Badge variant="secondary" className="tabular-nums">{relativeDeparture(departs, now)}</Badge>}
+          {isToday && !off && <Badge variant="secondary" className="tabular-nums">{utils.relativeDeparture(departs, now)}</Badge>}
         </span>
       </div>
 
@@ -223,11 +225,11 @@ function NextTrainCard({ trip, fromStop, toStop, isToday, onOpen }: NextTrainCar
       </div>
 
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
-        <span>{formatDuration(rideMinutes(trip))} ride</span>
-        {trip.realtime && trip.realtime.status !== 'on_time' && !off && (
+        <span>{utils.formatDuration(rideMinutes(trip))} ride</span>
+        {isShifted(trip.departure) && !off && (
           <>
             <span aria-hidden="true">&middot;</span>
-            <RealtimeNote realtime={trip.realtime} scheduled={trip.origin_departure} />
+            <span className="tabular-nums">scheduled {utils.formatTime(trip.departure.scheduled)}</span>
           </>
         )}
         {trouble && (

@@ -13,9 +13,8 @@ import { RouteBadge } from './RouteBadge';
 import { Card, CardFooter } from './ui/card';
 import { Button } from './ui/button';
 import { StatusBadge } from './Realtime';
-import { effectiveTime, isOff } from '@/lib/liveTime';
+import { expected, isOff } from '@/lib/liveTime';
 import { trainPath } from '@/lib/links';
-import { relativeDeparture } from '@/lib/trainInfo';
 import { useNow } from '@/hooks/useNow';
 import { APP_CONFIG } from '@/config';
 import { DirectionSwitch } from './DirectionSwitch';
@@ -114,7 +113,7 @@ export function ScheduleBoard({
 
         <ul aria-label={placeHeading} className="divide-y">
           {shown.map((row) => (
-            <li key={`${row.tripId}-${row.time}`}>
+            <li key={`${row.tripId}-${row.serviceDate}`}>
               <button
                 type="button"
                 onClick={() =>
@@ -126,15 +125,17 @@ export function ScheduleBoard({
                   {/* The live time, with how far off schedule it is right beside it */}
                   <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                     <span
-                      className={`font-heading text-[15px] font-bold whitespace-nowrap tabular-nums ${row.realtime?.status === 'canceled' ? 'text-muted-foreground line-through' : ''}`}
+                      className={`font-heading text-[15px] font-bold whitespace-nowrap tabular-nums ${row.call.realtime?.status === 'canceled' ? 'text-muted-foreground line-through' : ''}`}
                     >
-                      {utils.formatTime(effectiveTime(row.time, row.realtime))}
+                      {utils.formatTime(expected(row.call))}
                     </span>
-                    {row.realtime && row.realtime.status !== 'on_time' && <StatusBadge realtime={row.realtime} />}
+                    {row.call.realtime && row.call.realtime.status !== 'on_time' && (
+                      <StatusBadge realtime={row.call.realtime} />
+                    )}
                   </span>
-                  {isToday && !isOff(row.realtime) && (
+                  {isToday && !isOff(row.call) && (
                     <span className="text-xs whitespace-nowrap text-muted-foreground tabular-nums">
-                      {relativeDeparture(effectiveTime(row.time, row.realtime), now)}
+                      {utils.relativeDeparture(expected(row.call), now)}
                     </span>
                   )}
                 </div>

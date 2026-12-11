@@ -8,22 +8,21 @@ import { ArrowUpDown, CalendarDays, CircleDot, MapPin, X } from 'lucide-react';
 import { format } from 'date-fns';
 import { Calendar } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { RouteDot } from '@/components/RouteBadge';
+import { RouteBadge } from '@/components/RouteBadge';
+import { StationDots } from '@/components/StationDots';
 import { useStationPicker, type StationField } from '@/hooks/useStationPicker';
 import { APP_CONFIG } from '@/config';
 import { cn } from '@/lib/utils';
 import { numberOf } from '@/lib/vehicles';
 import { calendarDate, tomorrow } from '@/lib/serviceDay';
-import { chicagoToday } from '@/lib/time';
-import { delayLabel, expected } from '@/lib/liveTime';
-import { formatClock, journeyFraction, minutesUntil } from '@/lib/trainInfo';
-import type { Route, Stop } from '@/types/transit';
-import type { Vehicle } from '@/hooks/useVehicles';
+import { chicagoToday, formatClock, relativeDeparture } from '@/lib/time';
+import { delayLabel, expected, expectedMs } from '@/lib/liveTime';
+import { journeyFraction } from '@/lib/trainInfo';
+import type { RunningTrain, Stop } from '@/types/transit';
 
 interface TripFieldsProps {
   fromStop: Stop | null;
   toStop: Stop | null;
-  fromRoutes: Route[];
   onClearFrom: () => void;
   onClearTo: () => void;
   onSwap: () => void;
@@ -32,7 +31,7 @@ interface TripFieldsProps {
 }
 
 /** From and To, each opening the station search, with a swap between them */
-export function TripFields({ fromStop, toStop, fromRoutes, onClearFrom, onClearTo, onSwap, onEdit }: TripFieldsProps) {
+export function TripFields({ fromStop, toStop, onClearFrom, onClearTo, onSwap, onEdit }: TripFieldsProps) {
   const picker = useStationPicker();
   const openPicker = onEdit ?? picker;
   const canSwap = !!fromStop && !!toStop;
@@ -47,15 +46,7 @@ export function TripFields({ fromStop, toStop, fromRoutes, onClearFrom, onClearT
           onOpen={() => openPicker('from')}
           onClear={onClearFrom}
           clearLabel="Clear origin"
-          trailing={
-            fromRoutes.length > 0 && (
-              <span className="flex shrink-0 gap-1" aria-hidden="true">
-                {fromRoutes.map((route) => (
-                  <RouteDot key={route.route_id} route={route} />
-                ))}
-              </span>
-            )
-          }
+          trailing={fromStop && <StationDots stopId={fromStop.stop_id} />}
         />
         <StationField
           label="To"
@@ -203,12 +194,12 @@ function DateSegment({ selectedDate, isPreset, onDateChange }: DateSegmentProps)
 }
 
 /** A running train: its line, number, destination, next stop and how it's running */
-export function TrainRow({ v, active, onSelect }: { v: Vehicle; active: boolean; onSelect: (v: Vehicle) => void }) {
+export function TrainRow({ v, active, onSelect }: { v: RunningTrain; active: boolean; onSelect: (v: RunningTrain) => void }) {
   const status = v.next?.realtime ? delayLabel(v.next.realtime) : null;
   const arrives = expected(v.arrives);
-  const nextIn = v.next ? minutesUntil(expected(v.next)) : null;
+  const nextIn = v.next ? relativeDeparture(expected(v.next)) : null;
   // By time, the same way as the train view's bar; moves along with each vehicles refresh
-  const progress = journeyFraction(Date.parse(expected(v.departs)), Date.parse(arrives));
+  const progress = journeyFraction(expectedMs(v.departs), expectedMs(v.arrives));
   return (
     <button
       type="button"
@@ -220,17 +211,7 @@ export function TrainRow({ v, active, onSelect }: { v: Vehicle; active: boolean;
     >
       {/* The line's colour appears once, as the badge's dot; the rest of the row stays neutral */}
       <span className="w-[4.5rem] shrink-0">
-        <span
-          className="inline-flex h-6 items-center gap-1.5 rounded-md border bg-background px-2 text-xs font-medium whitespace-nowrap dark:bg-input/30"
-          title={v.route.route_long_name}
-        >
-          <span
-            aria-hidden="true"
-            className="size-2 shrink-0 rounded-full"
-            style={{ backgroundColor: `#${v.route.route_color}` }}
-          />
-          {v.route.route_short_name}
-        </span>
+        <RouteBadge route={v.route} />
       </span>
       <span className="flex min-w-0 flex-1 flex-col gap-1.5 leading-tight">
         <span className="flex items-baseline gap-3">
@@ -266,7 +247,7 @@ export function TrainRow({ v, active, onSelect }: { v: Vehicle; active: boolean;
           {v.next && (
             <>
               {v.next.isLast ? 'Arriving' : v.next.name}
-              {nextIn !== null && (nextIn <= 0 ? ' now' : ` in ${nextIn} min`)}
+              {nextIn === 'Now' ? ' now' : ` ${nextIn}`}
             </>
           )}
         </span>

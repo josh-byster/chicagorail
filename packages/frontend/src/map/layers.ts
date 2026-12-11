@@ -235,8 +235,6 @@ export function addMetraLayers(map: MapLibre, theme: MapTheme): void {
     source: 'metra-trains',
     layout: {
       'icon-image': ['get', 'icon'],
-      'icon-rotate': ['get', 'rotate'],
-      'icon-rotation-alignment': 'map',
       'icon-allow-overlap': true,
       'icon-ignore-placement': true,
       'icon-size': ['interpolate', ['linear'], ['zoom'], 8, 1, 13, 1.3],

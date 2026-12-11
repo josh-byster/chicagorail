@@ -49,27 +49,3 @@ export function linesThrough(stationIds: readonly string[]): string[] | null {
   const shared = each[0].filter((line) => each.every((at) => at.includes(line)));
   return shared.length > 0 ? shared : each.flat();
 }
-
-/** Heading (degrees clockwise from north) of the track nearest a point on a line */
-export function trackBearing(routeId: string, lon: number, lat: number): number {
-  const line = network.lines.find((l) => l.id === routeId);
-  if (!line) return 90;
-  const k = Math.cos((lat * Math.PI) / 180);
-  let best = Infinity;
-  let bearing = 90;
-  for (const shape of line.shapes) {
-    for (let i = 1; i < shape.length; i++) {
-      const [ax, ay] = [shape[i - 1][0] * k, shape[i - 1][1]];
-      const [bx, by] = [shape[i][0] * k, shape[i][1]];
-      const [px, py] = [lon * k, lat];
-      const [dx, dy] = [bx - ax, by - ay];
-      const t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy || 1)));
-      const d = Math.hypot(ax + t * dx - px, ay + t * dy - py);
-      if (d < best) {
-        best = d;
-        bearing = (Math.atan2(dx, dy) * 180) / Math.PI;
-      }
-    }
-  }
-  return bearing;
-}

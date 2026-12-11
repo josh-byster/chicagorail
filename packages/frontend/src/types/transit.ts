@@ -32,6 +32,9 @@ export interface RealtimePrediction {
   predicted_time?: string;
 }
 
+/** A station's trains: those leaving it, or those reaching it */
+export type BoardKind = 'departures' | 'arrivals';
+
 export type Direction = 'inbound' | 'outbound';
 
 /** One train on a station's board */
@@ -39,12 +42,11 @@ export interface BoardRow {
   tripId: string;
   /** The agency service day the train belongs to (YYYY-MM-DD); differs from the calendar date after midnight */
   serviceDate: string;
-  /** Scheduled time at this station */
-  time: string;
+  /** When it leaves (or gets to) this station */
+  call: LiveCall;
   route: Route;
   /** Headsign for departures, origin station for arrivals */
   place: string;
-  realtime?: RealtimePrediction;
   /** Toward downtown; when given for both directions, the board splits by it */
   inbound?: boolean;
 }
@@ -76,19 +78,19 @@ export interface DirectTrip {
   train_number: string | null;
   trip_headsign: string;
   service_date: string;
-  origin_departure: string;
-  destination_arrival: string;
+  /** Leaving where the rider gets on */
+  departure: LiveCall;
+  /** Reaching where they get off */
+  arrival: LiveCall;
+  /** As scheduled */
   duration_minutes: number;
-  realtime?: RealtimePrediction;
-  realtime_arrival?: RealtimePrediction;
 }
 
 export interface TripStop {
   stop: Stop;
-  arrival_time: string;
-  departure_time: string;
   stop_sequence: number;
-  realtime?: RealtimePrediction;
+  /** When it leaves the first stop, or gets to any other */
+  call: LiveCall;
 }
 
 export interface StationBoardResponse {
@@ -102,6 +104,7 @@ export interface FindDirectTripsResponse {
   origin: Stop;
   destination: Stop;
   trips: DirectTrip[];
+  realtimeAvailable: boolean;
 }
 
 export interface GetTripDetailsResponse {

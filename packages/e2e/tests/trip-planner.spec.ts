@@ -60,6 +60,17 @@ test.describe('Choosing a destination in place', () => {
     await expect(field(page, 'To')).toContainText('Fox Lake');
   });
 
+  test('going back puts the search away', async ({ page }) => {
+    await at(page);
+    await page.goto('/?from=NBROOK');
+    await field(page, 'To').click();
+    await page.getByRole('button', { name: 'Back', exact: true }).click();
+    await page.getByRole('textbox', { name: /Search stations/ }).fill('northbrook');
+    await page.getByRole('button', { name: /^Northbrook/ }).click();
+    await expect(field(page, 'From')).toContainText('Northbrook');
+    await expect(stationSearch(page)).toHaveCount(0);
+  });
+
   test('the search box stays put while the list scrolls', async ({ page }) => {
     await at(page);
     await page.setViewportSize({ width: 1440, height: 420 });

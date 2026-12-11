@@ -1,11 +1,13 @@
 import { useNow } from '@/hooks/useNow';
-import { formatAgo, secondsAgo } from '@/lib/trainInfo';
+import { formatAgo, secondsAgo } from '@/lib/time';
 
 interface LiveStatusProps {
   /** Epoch ms of the last successful departures fetch */
   updatedAt: number;
   /** That answer was fed by Metra's realtime */
   live: boolean;
+  /** Say nothing unless the answer has gone stale */
+  onlyWhenStale?: boolean;
 }
 
 /**
@@ -16,10 +18,13 @@ interface LiveStatusProps {
  */
 const STALE_AFTER_SECONDS = 120;
 
-export function LiveStatus({ updatedAt, live }: LiveStatusProps) {
+export function LiveStatus({ updatedAt, live, onlyWhenStale = false }: LiveStatusProps) {
   const now = useNow(5000);
 
-  if (!updatedAt) return null;
+  const age = secondsAgo(updatedAt, now);
+  const stale = age >= STALE_AFTER_SECONDS;
+
+  if (!updatedAt || (onlyWhenStale && !stale)) return null;
 
   return (
     <div className="flex items-center gap-2 text-xs text-muted-foreground tabular-nums">
@@ -34,8 +39,8 @@ export function LiveStatus({ updatedAt, live }: LiveStatusProps) {
       <span>
         {live ? 'Live' : 'Scheduled'}
         {/* Only worth saying when it has gone stale */}
-        {secondsAgo(updatedAt, now) >= STALE_AFTER_SECONDS && (
-          <> &middot; updated {formatAgo(secondsAgo(updatedAt, now))}</>
+        {stale && (
+          <> &middot; updated {formatAgo(age)}</>
         )}
       </span>
     </div>

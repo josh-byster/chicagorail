@@ -8,7 +8,8 @@
  */
 
 import { queryOptions } from '@tanstack/react-query';
-import { api, type BoardKind } from './api';
+import type { BoardKind } from '@/types/transit';
+import { api } from './api';
 
 const SCHEDULE = { staleTime: 5 * 60_000 };
 const LIVE = { staleTime: 10_000, refetchInterval: 30_000 };

@@ -77,7 +77,7 @@ test.describe('Realtime Metra gets wrong or leaves out', () => {
     await page.goto('/');
     await liveTrains(page).click();
     const row = liveRows(page).filter({ hasText: '2101' });
-    await expect(row).toContainText('Northbrook in 29 min');
+    await expect(row).toContainText('Northbrook in 28 min');
     await expect(row).not.toContainText('Glenview');
   });
 

@@ -27,8 +27,8 @@ import {
 import { Card } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
 import { setDark, useDark } from '@/lib/theme';
-import { network } from '@/map/network';
 import { StationBoard } from '@/components/StationBoard';
+import { StationDots } from '@/components/StationDots';
 import { DateChooser, TrainRow, TripFields } from '@/components/TripPlanner';
 import { StationSearch } from '@/components/StationPicker';
 import { DirectionSwitch } from '@/components/DirectionSwitch';
@@ -42,10 +42,8 @@ import { useVehicles } from '@/hooks/useVehicles';
 import { TripsResults } from '@/components/TripsResults';
 import { BottomSheet, type BottomSheetHandle } from '@/components/BottomSheet';
 import { useStop } from '@/hooks/useStop';
-import { useLinesAt } from '@/hooks/useStationBoard';
 import { useStationSearch } from '@/hooks/useStations';
 import { aliasFor } from '@/lib/stations';
-import { useDirectTrips } from '@/hooks/useTrips';
 import { useSavedTrips } from '@/hooks/useSavedTrips';
 import { useTripParams } from '@/hooks/useTripParams';
 import { chicagoHour } from '@/lib/serviceDay';
@@ -125,14 +123,11 @@ export function Home() {
   const { data: fromStop } = useStop(fromId);
   const { data: toStop } = useStop(toId);
   const { data: savedTrips } = useSavedTrips();
-  const routesAtOrigin = useLinesAt('departures', fromId, dateString);
 
   const showTrips = !!fromId && !!toId;
   const showDepartures = !!fromId && !toId;
   const showArrivals = !fromId && !!toId;
   const isEmpty = !fromId && !toId;
-
-  const { data: trips, isLoading: tripsLoading, error: tripsError } = useDirectTrips(fromId, toId, dateString);
 
   useSEO(
     useMemo(() => {
@@ -156,16 +151,6 @@ export function Home() {
       }
       return {};
     }, [showTrips, showDepartures, showArrivals, fromStop, toStop])
-  );
-
-  const filteredTrips = useMemo(
-    () => (routeId ? trips.filter((t) => t.route.route_id === routeId) : trips),
-    [trips, routeId]
-  );
-
-  const tripRoutes = useMemo(
-    () => Array.from(new Map(trips.map((t) => [t.route.route_id, t.route])).values()),
-    [trips]
   );
 
   const boardId = showArrivals ? toId : fromId;
@@ -227,15 +212,13 @@ export function Home() {
           aria-label={`Trains from ${fromStop?.stop_name ?? 'origin'} to ${toStop?.stop_name ?? 'destination'}`}
         >
           <TripsResults
-            trips={trips}
-            filteredTrips={filteredTrips}
-            tripRoutes={tripRoutes}
-            isLoading={tripsLoading}
-            error={tripsError}
-            selectedRoute={routeId}
-            onRouteFilterChange={setRoute}
+            from={fromId}
+            to={toId}
             fromStop={fromStop}
             toStop={toStop}
+            routeId={routeId}
+            onRouteChange={setRoute}
+            date={dateString}
             dateLabel={dateLabel}
             isToday={isToday}
             contextSearch={search}
@@ -367,11 +350,7 @@ export function Home() {
               {aliasFor(st, query) && (
                 <span className="truncate text-xs text-muted-foreground">{aliasFor(st, query)}</span>
               )}
-              <span className="flex shrink-0 gap-1" aria-hidden="true">
-                {network.stationById.get(st.stop_id)?.lines.map((id) => (
-                  <span key={id} className="size-2.5 rounded-full" style={{ background: network.lineById.get(id)?.color }} />
-                ))}
-              </span>
+              <StationDots stopId={st.stop_id} />
             </button>
           ))}
         </section>
@@ -415,6 +394,12 @@ export function Home() {
 
   // Tapping From or To turns that field into the search, right where it is
   const [editing, setEditing] = useState<StationField | null>(null);
+  // Asking something else (Back, the map, ⌘K) puts the search away
+  const [editedAt, setEditedAt] = useState(search);
+  if (editedAt !== search) {
+    setEditedAt(search);
+    setEditing(null);
+  }
   const pickInline = (stop: Stop) => {
     if (editing === 'to') setTo(stop);
     else setFrom(stop);
@@ -447,7 +432,6 @@ export function Home() {
             key={`${trainId}-${serviceDate ?? ''}`}
             tripId={trainId}
             serviceDate={serviceDate ?? undefined}
-            dateParam={dateString}
             onStationSelect={pickStation}
           />
         ) : (
@@ -482,7 +466,6 @@ export function Home() {
                     }}
                     fromStop={fromStop}
                     toStop={toStop}
-                    fromRoutes={routesAtOrigin}
                     onClearFrom={() => setFrom(null)}
                     onClearTo={() => setTo(null)}
                     onSwap={swap}
@@ -525,9 +508,9 @@ export function Home() {
             vehicles={vehicles}
             selected={selected}
             activeTrain={trainId}
+            activeRoute={openTrip?.route}
             tripStops={tripStops}
             inset={inset}
-            freeScroll
             onSelectStation={pickStation}
             onSelectTrain={(v) => openTrain(v.trip_id, v.service_date)}
             className="absolute inset-0"
@@ -552,9 +535,9 @@ export function Home() {
           vehicles={vehicles}
           selected={selected}
           activeTrain={trainId}
+          activeRoute={openTrip?.route}
           tripStops={tripStops}
           inset={inset}
-          freeScroll
           onSelectStation={pickStation}
           onSelectTrain={(v) => openTrain(v.trip_id, v.service_date)}
           className="absolute inset-0"

@@ -7,7 +7,6 @@
  */
 
 import { useEffect, useMemo, useRef } from 'react';
-import { X } from 'lucide-react';
 import * as utils from '@/lib/time';
 import type { TripStop } from '@/types/transit';
 import { RouteBadge } from '@/components/RouteBadge';
@@ -17,7 +16,7 @@ import { useSEO } from '@/hooks/useSEO';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { StatusBadge } from '@/components/Realtime';
-import { effectiveTime } from '@/lib/liveTime';
+import { expected, isShifted } from '@/lib/liveTime';
 import * as serviceDay from '@/lib/serviceDay';
 import { tripProgress } from '@/lib/trainInfo';
 import { JourneyBar } from '@/components/JourneyBar';
@@ -26,28 +25,11 @@ interface TrainViewProps {
   tripId: string;
   /** Which day's run of this train; after midnight it is the previous calendar day */
   serviceDate?: string;
-  /** The planner's date (yyyy-MM-dd), for "Today" vs a dated badge */
-  dateParam?: string;
-  /** Shows a close button; leave out when something around it already offers a way back */
-  onClose?: () => void;
   /** Tapping a stop opens that station's board */
   onStationSelect?: (stopId: string) => void;
 }
 
-function CloseButton({ onClose }: { onClose: () => void }) {
-  return (
-    <button
-      type="button"
-      onClick={onClose}
-      aria-label="Close train"
-      className="flex size-8 items-center justify-center self-end rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
-    >
-      <X className="size-4" />
-    </button>
-  );
-}
-
-export function TrainView({ tripId, serviceDate, dateParam, onClose, onStationSelect }: TrainViewProps) {
+export function TrainView({ tripId, serviceDate, onStationSelect }: TrainViewProps) {
   const now = useNow();
 
   const { data: trip, isLoading, error } = useTripDetails(tripId, serviceDate);
@@ -60,8 +42,6 @@ export function TrainView({ tripId, serviceDate, dateParam, onClose, onStationSe
     nextRow.current?.scrollIntoView({ block: 'center' });
   }, [loaded, tripId]);
 
-  // The train's own day, not whatever date the search pane is on
-  const day = trip?.service_date ?? serviceDate ?? serviceDay.dayFrom(dateParam ?? null);
   const number = trip?.train_number;
 
   useSEO(
@@ -80,7 +60,6 @@ export function TrainView({ tripId, serviceDate, dateParam, onClose, onStationSe
   if (isLoading) {
     return (
       <Screen>
-        {onClose && <CloseButton onClose={onClose} />}
         <div className="flex flex-col gap-3" role="status" aria-label="Loading train">
           <div className="h-6 w-40 animate-pulse rounded bg-muted" />
           <div className="h-8 w-72 animate-pulse rounded bg-muted" />
@@ -90,10 +69,9 @@ export function TrainView({ tripId, serviceDate, dateParam, onClose, onStationSe
     );
   }
 
-  if (error || !trip) {
+  if (!trip) {
     return (
       <Screen>
-        {onClose && <CloseButton onClose={onClose} />}
         <Card className="border-destructive/40 p-4 text-sm text-destructive" role="alert">
           {error || 'That train is not in the current schedule.'}
         </Card>
@@ -111,7 +89,6 @@ export function TrainView({ tripId, serviceDate, dateParam, onClose, onStationSe
 
   return (
     <Screen>
-      {onClose && <CloseButton onClose={onClose} />}
 
       <div className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center gap-2">
@@ -122,11 +99,11 @@ export function TrainView({ tripId, serviceDate, dateParam, onClose, onStationSe
           <span className="ml-auto flex items-center gap-1.5">
             {trip.canceled ? (
               <Badge variant="destructive">Canceled</Badge>
-            ) : nextStop?.realtime ? (
-              <StatusBadge realtime={nextStop.realtime} />
+            ) : nextStop?.call.realtime ? (
+              <StatusBadge realtime={nextStop.call.realtime} />
             ) : (
               <Badge variant="outline">
-                {serviceDay.dayLabel(day)}
+                {serviceDay.dayLabel(trip.service_date)}
               </Badge>
             )}
           </span>
@@ -138,10 +115,8 @@ export function TrainView({ tripId, serviceDate, dateParam, onClose, onStationSe
         </div>
         {origin && terminus && !trip.canceled && (
           <JourneyBar
-            departScheduled={origin.departure_time}
-            departExpected={effectiveTime(origin.departure_time, origin.realtime)}
-            arriveScheduled={terminus.arrival_time}
-            arriveExpected={effectiveTime(terminus.arrival_time, terminus.realtime)}
+            departs={origin.call}
+            arrives={terminus.call}
             color={`#${trip.route.route_color}`}
             now={now}
             running={isRunning}
@@ -191,17 +166,15 @@ interface StopRowProps {
 }
 
 function StopRow({ ref, stop, routeColor, isFirst, isLast, isPast, isNext, onSelect }: StopRowProps) {
-  // Cross out the scheduled time only when there's a different one to show instead
-  const changed = effectiveTime(stop.arrival_time, stop.realtime) !== stop.arrival_time;
   const row = (
     <>
       <span
         className={`flex flex-col py-2.5 text-sm font-medium tabular-nums ${isPast ? 'text-muted-foreground' : ''}`}
       >
-        {utils.formatTime(effectiveTime(stop.arrival_time, stop.realtime))}
-        {changed && (
+        {utils.formatTime(expected(stop.call))}
+        {isShifted(stop.call) && (
           <span className="text-xs font-normal text-muted-foreground line-through">
-            {utils.formatTime(stop.arrival_time)}
+            {utils.formatTime(stop.call.scheduled)}
           </span>
         )}
       </span>
@@ -230,10 +203,10 @@ function StopRow({ ref, stop, routeColor, isFirst, isLast, isPast, isNext, onSel
         >
           {stop.stop.stop_name}
         </span>
-        {(isNext || stop.realtime?.status === 'skipped') && (
+        {(isNext || stop.call.realtime?.status === 'skipped') && (
           <span className="flex">
-            {stop.realtime ? (
-              <StatusBadge realtime={stop.realtime} />
+            {stop.call.realtime ? (
+              <StatusBadge realtime={stop.call.realtime} />
             ) : (
               <span className="text-xs text-muted-foreground">Next stop, on schedule</span>
             )}

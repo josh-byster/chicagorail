@@ -7,7 +7,7 @@
 
 import { format } from 'date-fns';
 import { APP_CONFIG } from '@/config';
-import { AGENCY_TIME_ZONE, addDays, chicagoMidnight, chicagoToday } from './time';
+import { AGENCY_TIME_ZONE, addDays, chicagoToday } from './time';
 
 /** The day as the calendar widget's `Date` */
 export function calendarDate(day: string): Date {
@@ -39,19 +39,3 @@ export const chicagoHour = (now: Date = new Date()): number =>
   Number(
     new Intl.DateTimeFormat('en-US', { timeZone: AGENCY_TIME_ZONE, hour: 'numeric', hourCycle: 'h23' }).format(now)
   );
-
-/**
- * The window to ask the API for: from now (today) or midnight Chicago time
- * (other days) until 4 AM the next morning, which covers the day's
- * after-midnight trains without reaching into the next day's service.
- */
-export function windowFor(day: string = chicagoToday()): { after?: string; before: string } {
-  const before = chicagoMidnight(addDays(day, 1)).replace('T00:00:00', 'T04:00:00');
-  return isToday(day) ? { before } : { after: chicagoMidnight(day), before };
-}
-
-/** Keeps the day's service (and last night's trains still to come) */
-export const inService =
-  (day: string = chicagoToday()) =>
-  (item: { service_date: string }) =>
-    item.service_date <= day;

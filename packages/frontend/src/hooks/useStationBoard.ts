@@ -4,10 +4,9 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
-import type { BoardKind } from '@/lib/api';
 import { queries } from '@/lib/queries';
 import { getErrorMessage } from '@/shared/lib';
-import type { BoardRow, Route } from '@/types/transit';
+import type { BoardKind, BoardRow, Route } from '@/types/transit';
 
 /** The lines with a train at a station that day, whichever one is being shown */
 export function useLinesAt(kind: BoardKind, stopId: string | null, date: string): Route[] {
