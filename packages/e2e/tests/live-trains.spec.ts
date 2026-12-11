@@ -21,7 +21,6 @@ test.describe('Live trains', () => {
     await at(page);
     await page.goto('/');
     await expect(liveTrains(page)).toHaveAccessibleName(/Live trains\s*5/);
-    await expect(liveTrains(page)).toHaveAttribute('aria-expanded', 'false');
   });
 
   test('opens to trains leaving downtown in the evening, split by direction with counts', async ({ page }) => {
@@ -71,13 +70,17 @@ test.describe('Live trains', () => {
     await expect(rows(page).filter({ hasText: '1200' })).not.toContainText('Chicago Union Station in');
   });
 
-  test('collapses again', async ({ page }) => {
+  test('Back leaves the list, and returns to it from a train', async ({ page }) => {
     await at(page);
     await page.goto('/');
     await liveTrains(page).click();
-    await expect(page.getByRole('tablist')).toBeVisible();
-    await liveTrains(page).click();
+    await rows(page).filter({ hasText: '1299' }).click();
+    await expect(page.getByRole('heading', { name: 'Chicago Union Station → Aurora' })).toBeVisible();
+    await page.getByRole('button', { name: 'Back', exact: true }).click();
+    await expect(rows(page)).toHaveCount(3);
+    await page.getByRole('button', { name: 'Back', exact: true }).click();
     await expect(page.getByRole('tablist')).toBeHidden();
+    await expect(liveTrains(page)).toBeVisible();
   });
 
   test('a train row opens that train', async ({ page }) => {

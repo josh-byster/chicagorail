@@ -1,11 +1,11 @@
 /**
- * Trip state lives in the URL: ?from=&to=&date=&route=
+ * Trip state lives in the URL: ?from=&to=&date=&route=&view=
  */
 
 import { useCallback, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import * as serviceDay from '@/lib/serviceDay';
-import { forStations, withQuery, type HomeQuery } from '@/lib/links';
+import { entryPointFrom, forStations, withQuery, type EntryPoint, type HomeQuery } from '@/lib/links';
 import { chicagoToday } from '@/lib/time';
 import { useRecentStops } from '@/hooks/useRecent';
 import type { Stop } from '@/types/transit';
@@ -35,7 +35,11 @@ export interface UseTripParamsResult {
   serviceDate: string | null;
   /** Open a train in place (null closes it) */
   setTrain: (train: { tripId: string; serviceDate: string } | null) => void;
-  setStops: (stops: { from?: string | null; to?: string | null }) => void;
+  /** Leaves the start page's way in, unless `view` keeps it */
+  setStops: (stops: Pick<HomeQuery, 'from' | 'to' | 'view'>) => void;
+  /** The way in taken from the start page, if any */
+  entry: EntryPoint | null;
+  enter: (entry: EntryPoint) => void;
 }
 
 export function useTripParams(): UseTripParamsResult {
@@ -48,6 +52,7 @@ export function useTripParams(): UseTripParamsResult {
   const routeId = searchParams.get('route') ?? undefined;
   const trainId = searchParams.get('train');
   const serviceDate = searchParams.get('service_date');
+  const entry = entryPointFrom(searchParams.get('view'));
 
   const dateString = serviceDay.dayFrom(dateParam);
   const selectedDate = useMemo(() => serviceDay.calendarDate(dateString), [dateString]);
@@ -101,10 +106,12 @@ export function useTripParams(): UseTripParamsResult {
 
   /** Set origin and/or destination by id in one URL update (null clears) */
   const setStops = useCallback(
-    (stops: { from?: string | null; to?: string | null }) =>
-      updateUrl(forStations(stops)),
+    ({ view = null, ...stations }: Pick<HomeQuery, 'from' | 'to' | 'view'>) =>
+      updateUrl({ ...forStations(stations), view }),
     [updateUrl]
   );
+
+  const enter = useCallback((view: EntryPoint) => updateUrl({ view }), [updateUrl]);
 
   const setTrain = useCallback(
     (train: { tripId: string; serviceDate: string } | null) =>
@@ -144,6 +151,8 @@ export function useTripParams(): UseTripParamsResult {
     setRoute,
     swap,
     setStops,
+    entry,
+    enter,
     trainId,
     serviceDate,
     setTrain,

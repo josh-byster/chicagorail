@@ -2,8 +2,17 @@
  * The home page's URL: the question it's answering.
  *
  * ?from= &to= stations, &date= the service day, &route= one line only, and
- * &train= &service_date= the train open over it all.
+ * &train= &service_date= the train open over it all. &view= is the way in from
+ * the start page, until there's a question to answer.
  */
+
+const ENTRY_POINTS = ['trip', 'departures', 'arrivals', 'live'] as const;
+
+/** A way in from the start page: plan a trip, find a station's trains, or see what's running */
+export type EntryPoint = (typeof ENTRY_POINTS)[number];
+
+export const entryPointFrom = (view: string | null): EntryPoint | null =>
+  ENTRY_POINTS.find((entry) => entry === view) ?? null;
 
 export interface HomeQuery {
   from?: string | null;
@@ -12,6 +21,7 @@ export interface HomeQuery {
   route?: string | null;
   train?: string | null;
   service_date?: string | null;
+  view?: EntryPoint | null;
 }
 
 /** A query with some parts changed: null takes a part out, undefined leaves it */
@@ -30,6 +40,7 @@ export const forStations = (stations: Pick<HomeQuery, 'from' | 'to'>): HomeQuery
   route: null,
   train: null,
   service_date: null,
+  view: null,
 });
 
 /** The home page, with changes to the query it's coming from */

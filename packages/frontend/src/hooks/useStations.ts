@@ -19,7 +19,7 @@ const BUNDLED: Stop[] = network.stations.map(({ id, name }) => ({
 }));
 
 /** Every station */
-function useStations(): Stop[] {
+export function useStations(): Stop[] {
   const { data } = useQuery(queries.stations());
   return data ?? BUNDLED;
 }

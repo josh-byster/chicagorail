@@ -16,7 +16,7 @@ import { useTripParams } from '@/hooks/useTripParams';
 import { cn } from '@/lib/utils';
 import { MapPin, Search, X } from 'lucide-react';
 import { Command, CommandEmpty, CommandGroup, CommandItem, CommandList } from '@/components/ui/command';
-import { useStationSearch } from '@/hooks/useStations';
+import { useStationSearch, useStations } from '@/hooks/useStations';
 import {
   StationPickerContext,
   type OpenPicker,
@@ -111,6 +111,7 @@ export function StationSearch({
     fixedId ? { stopId: fixedId, field, date: dateString } : null
   );
   const { data: recentStops } = useRecentStops();
+  const allStations = useStations();
   const hasQuery = query.trim().length >= APP_CONFIG.search.minQueryLength;
   const groupClass = 'px-2 [&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-muted-foreground';
 
@@ -220,7 +221,15 @@ export function StationSearch({
                 {recentStops.map(stop => <StationRow key={stop.stop_id} stop={stop} query={query} onSelect={onSelect} />)}
               </CommandGroup>
             )}
-            {!hasQuery && recentStops.length === 0 && (
+            {!hasQuery && inline && (
+              <CommandGroup heading={recentStops.length > 0 ? 'All stations' : undefined} className={groupClass}>
+                {allStations
+                  .filter((stop) => !recentStops.some((recent) => recent.stop_id === stop.stop_id))
+                  .sort((a, b) => a.stop_name.localeCompare(b.stop_name))
+                  .map(stop => <StationRow key={stop.stop_id} stop={stop} query={query} onSelect={onSelect} />)}
+              </CommandGroup>
+            )}
+            {!hasQuery && !inline && recentStops.length === 0 && (
               <p className="px-4 py-6 text-center text-sm text-muted-foreground">Type at least {APP_CONFIG.search.minQueryLength} characters to search.</p>
             )}
           </>

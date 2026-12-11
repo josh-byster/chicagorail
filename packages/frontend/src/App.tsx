@@ -7,7 +7,7 @@ import { Home } from './pages/Home';
 import { Saved } from './pages/Saved';
 
 /** Old pages, now all the home page. `names`: what each of their parameters is called now */
-function OldPage({ names }: { names: Record<string, keyof HomeQuery> }) {
+function OldPage({ names }: { names: Record<string, Exclude<keyof HomeQuery, 'view'>> }) {
   const { tripId } = useParams();
   const [params] = useSearchParams();
   const query: HomeQuery = { train: tripId };

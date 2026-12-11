@@ -8,13 +8,14 @@
  *   from only      -> everything leaving that station
  *   to only        -> everything arriving into that station
  *   from + to      -> the next train between them
+ *
+ * Before that, the start page's tiles each lead in to one of these.
  */
 
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
-  ChevronDown,
   Bookmark,
   CircleDot,
   MapPin,
@@ -25,15 +26,16 @@ import {
   X,
 } from 'lucide-react';
 import { Card } from '@/components/ui/card';
-import { cn } from '@/lib/utils';
 import { setDark, useDark } from '@/lib/theme';
 import { StationBoard } from '@/components/StationBoard';
+import { EntryPoints } from '@/components/EntryPoints';
 import { StationDots } from '@/components/StationDots';
 import { DateChooser, TrainRow, TripFields } from '@/components/TripPlanner';
 import { StationSearch } from '@/components/StationPicker';
 import { DirectionSwitch } from '@/components/DirectionSwitch';
 import type { StationField } from '@/hooks/useStationPicker';
-import type { Stop } from '@/types/transit';
+import type { RunningTrain, Stop } from '@/types/transit';
+import type { EntryPoint } from '@/lib/links';
 import { bySoonestArrival, defaultInbound, trainMatches } from '@/lib/vehicles';
 import { TrainView } from '@/components/TrainView';
 import { useTripDetails } from '@/hooks/useTripDetails';
@@ -44,6 +46,7 @@ import { BottomSheet, type BottomSheetHandle } from '@/components/BottomSheet';
 import { useStop } from '@/hooks/useStop';
 import { useStationSearch } from '@/hooks/useStations';
 import { aliasFor } from '@/lib/stations';
+import { useRecentStops } from '@/hooks/useRecent';
 import { useSavedTrips } from '@/hooks/useSavedTrips';
 import { useTripParams } from '@/hooks/useTripParams';
 import { chicagoHour } from '@/lib/serviceDay';
@@ -79,6 +82,8 @@ export function Home() {
     setRoute,
     swap,
     setStops,
+    entry,
+    enter,
     trainId,
     serviceDate,
     setTrain,
@@ -110,8 +115,24 @@ export function Home() {
   /** An answer opened from the map: make sure the sheet is up far enough to see it */
   const showResults = () => sheet.current?.reveal(1);
 
+  const isEmpty = !fromId && !toId;
+  /** Which station a way in is waiting for; null once it has what it needs */
+  const asking: StationField | null =
+    entry === 'trip'
+      ? !fromId ? 'from' : !toId ? 'to' : null
+      : entry === 'departures' && isEmpty ? 'from'
+      : entry === 'arrivals' && isEmpty ? 'to'
+      : null;
+
+  /** Answers what's being asked; planning a trip then asks for the other end */
+  const answer = (id: string) => {
+    if (asking === 'from') setStops({ from: id, view: entry === 'trip' && !toId ? 'trip' : null });
+    else if (id !== fromId) setStops({ to: id });
+  };
+
   const pickStation = (id: string) => {
-    setStops({ from: id, to: null });
+    if (asking && !trainId) answer(id);
+    else setStops({ from: id, to: null });
     if (!large) showResults();
   };
 
@@ -123,11 +144,11 @@ export function Home() {
   const { data: fromStop } = useStop(fromId);
   const { data: toStop } = useStop(toId);
   const { data: savedTrips } = useSavedTrips();
+  const { addRecentStop } = useRecentStops();
 
   const showTrips = !!fromId && !!toId;
   const showDepartures = !!fromId && !toId;
   const showArrivals = !fromId && !!toId;
-  const isEmpty = !fromId && !toId;
 
   useSEO(
     useMemo(() => {
@@ -156,12 +177,13 @@ export function Home() {
   const boardId = showArrivals ? toId : fromId;
 
   /** Nothing chosen yet: the map is the page. Once there's an answer it steps back to a hero above it. */
-  const exploring = isEmpty && !trainId;
+  const exploring = isEmpty && !trainId && !entry;
 
   /** One step back: from a train to whatever was open under it, from an answer to the start (and today) */
   const goBack = () => {
-    // From a train opened off a board or trip, back to that; otherwise back to the start
-    if (trainId && (fromId || toId)) setTrain(null);
+    // From a train opened off a board, trip or list, back to that; otherwise back to the start
+    if (trainId && (fromId || toId || entry)) setTrain(null);
+    else if (entry === 'trip' && asking === 'to') setStops({ from: null, view: 'trip' });
     else reset();
   };
   const goBackRef = useRef(goBack);
@@ -235,7 +257,6 @@ export function Home() {
   // The start page's one search box: stations and running trains together
   const dark = useDark();
   const [query, setQuery] = useState('');
-  const [showRunning, setShowRunning] = useState(false);
   const q = query.trim().toLowerCase();
   const stationHits = useStationSearch(query).stops.slice(0, 6);
   const running = useMemo(() => [...vehicles].sort(bySoonestArrival), [vehicles]);
@@ -247,13 +268,31 @@ export function Home() {
   const inbound =
     chosenInbound ?? ((preferInbound ? towardDowntown : awayFromDowntown).length > 0 ? preferInbound : !preferInbound);
   const trainHits = useMemo(
-    () => (q ? running.filter((v) => trainMatches(v, q)) : inbound ? towardDowntown : awayFromDowntown),
-    [running, q, inbound, towardDowntown, awayFromDowntown]
+    () => (q ? running.filter((v) => trainMatches(v, q)) : []),
+    [running, q]
   );
+  const trainRows = (trains: RunningTrain[]) =>
+    trains.map((v) => (
+      <TrainRow
+        key={`${v.trip_id}-${v.service_date}`}
+        v={v}
+        active={false}
+        onSelect={(t) => {
+          setQuery('');
+          openTrain(t.trip_id, t.service_date);
+        }}
+      />
+    ));
+
+  const onEnter = (next: EntryPoint) => {
+    enter(next);
+    // A station search needs the room; the live list shares the screen with the map
+    if (!large) sheet.current?.reveal(next === 'live' ? 1 : 2);
+  };
   const sectionLabel = 'px-2 pb-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase';
 
   const start = (
-    <div className="flex flex-col gap-6 p-5">
+    <div className="flex flex-col gap-4 p-5 pt-2 lg:gap-6 lg:pt-5">
       <div className="flex items-center gap-2.5">
         <span className="flex size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
           <TrainFront className="size-4.5" />
@@ -294,8 +333,10 @@ export function Home() {
         )}
       </label>
 
+      {!q && <EntryPoints running={vehicles.length} onEnter={onEnter} />}
+
       {!q && savedTrips.length > 0 && (
-        <div className="-mt-2 flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-2">
           {savedTrips.slice(0, 3).map((t) => (
             <button
               key={`${t.origin.stop_id}-${t.destination.stop_id}`}
@@ -310,26 +351,6 @@ export function Home() {
             </button>
           ))}
         </div>
-      )}
-
-      {!q && vehicles.length > 0 && (
-        <button
-          type="button"
-          onClick={() => setShowRunning((open) => !open)}
-          aria-expanded={showRunning}
-          className="group -mx-2 -mb-3 flex items-center gap-2 rounded-lg px-2 py-2 text-left transition-colors hover:bg-accent"
-        >
-          <span className="font-heading text-lg font-bold tracking-tight">Live trains</span>
-          <span className="font-heading text-lg font-semibold text-muted-foreground tabular-nums">
-            {vehicles.length}
-          </span>
-          <ChevronDown
-            className={cn(
-              'ml-auto size-5 text-muted-foreground transition-transform group-hover:text-foreground',
-              showRunning && 'rotate-180'
-            )}
-          />
-        </button>
       )}
 
       {stationHits.length > 0 && (
@@ -356,29 +377,10 @@ export function Home() {
         </section>
       )}
 
-      {(q ? trainHits.length > 0 : showRunning && vehicles.length > 0) && (
+      {trainHits.length > 0 && (
         <section className="-mx-2 flex flex-col">
-          {q ? (
-            <h2 className={sectionLabel}>Trains</h2>
-          ) : (
-            <DirectionSwitch
-              className="mx-2 mb-2"
-              inbound={inbound}
-              onChange={setInbound}
-              counts={{ inbound: towardDowntown.length, outbound: awayFromDowntown.length }}
-            />
-          )}
-          {trainHits.map((v) => (
-            <TrainRow
-              key={`${v.trip_id}-${v.service_date}`}
-              v={v}
-              active={false}
-              onSelect={(t) => {
-                setQuery('');
-                openTrain(t.trip_id, t.service_date);
-              }}
-            />
-          ))}
+          <h2 className={sectionLabel}>Trains</h2>
+          {trainRows(trainHits)}
         </section>
       )}
 
@@ -394,19 +396,40 @@ export function Home() {
 
   // Tapping From or To turns that field into the search, right where it is
   const [editing, setEditing] = useState<StationField | null>(null);
+  const [stationQuery, setStationQuery] = useState('');
   // Asking something else (Back, the map, ⌘K) puts the search away
   const [editedAt, setEditedAt] = useState(search);
   if (editedAt !== search) {
     setEditedAt(search);
     setEditing(null);
+    setStationQuery('');
   }
+  const searching = asking ?? editing;
   const pickInline = (stop: Stop) => {
-    if (editing === 'to') setTo(stop);
+    if (asking) {
+      addRecentStop(stop);
+      answer(stop.stop_id);
+    } else if (editing === 'to') setTo(stop);
     else setFrom(stop);
     setEditing(null);
     setStationQuery('');
   };
-  const [stationQuery, setStationQuery] = useState('');
+
+  /** Trains in service, the live way in */
+  const live =
+    vehicles.length > 0 ? (
+      <section className="-mx-2 flex flex-col">
+        <DirectionSwitch
+          className="mx-2 mb-2"
+          inbound={inbound}
+          onChange={setInbound}
+          counts={{ inbound: towardDowntown.length, outbound: awayFromDowntown.length }}
+        />
+        {trainRows(inbound ? towardDowntown : awayFromDowntown)}
+      </section>
+    ) : (
+      <p className="text-sm text-muted-foreground">No live trains right now.</p>
+    );
 
   /** Everything past the start: a back arrow, then the question and its answer */
   const detail = (
@@ -434,15 +457,20 @@ export function Home() {
             serviceDate={serviceDate ?? undefined}
             onStationSelect={pickStation}
           />
+        ) : entry === 'live' && isEmpty ? (
+          live
         ) : (
           <>
-            {editing ? (
+            {searching ? (
               <StationSearch
+                key={searching}
                 variant="inline"
-                field={editing}
-                label={editing === 'to' ? 'To' : 'From'}
+                field={searching}
+                label={
+                  searching === 'from' ? 'From' : asking && fromStop ? `${fromStop.stop_name} to` : 'To'
+                }
                 icon={
-                  editing === 'to' ? (
+                  searching === 'to' ? (
                     <MapPin className="size-5 shrink-0 text-muted-foreground" />
                   ) : (
                     <CircleDot className="size-5 shrink-0 text-muted-foreground" />
@@ -452,6 +480,7 @@ export function Home() {
                 onQueryChange={setStationQuery}
                 onSelect={pickInline}
                 onClose={() => {
+                  if (asking) goBack();
                   setEditing(null);
                   setStationQuery('');
                 }}
