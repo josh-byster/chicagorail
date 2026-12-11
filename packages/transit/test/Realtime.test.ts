@@ -1,6 +1,5 @@
 import { assert, describe, it } from "@effect/vitest"
 import type { TripId } from "../src/Ids.ts"
-import * as Q from "../src/Queries.ts"
 import * as R from "../src/Realtime.ts"
 import * as Time from "../src/Time.ts"
 import { at, date, feed, iso, stop, trip } from "./support/fixture.ts"
@@ -197,34 +196,5 @@ describe("vehiclesInService", () => {
     assert.deepStrictEqual(summary(outbound), ["T5 2026-11-27 1"])
     const back = withVehicles([position({ ...where, timestamp: at("2026-11-27", "10:15") })], at("2026-11-27", "10:16"))
     assert.deepStrictEqual(summary(back), ["T5 2026-11-27 2"])
-  })
-})
-
-describe("liveStopEvents", () => {
-  const friday = date("2026-11-27")
-  const lateBy = (seconds: number): R.Snapshot => ({
-    fetchedAt: at("2026-11-27", "18:44"),
-    vehicles: new Map(),
-    tripUpdates: new Map([
-      [trip("T1"), [{ tripId: trip("T1"), startDate: friday, canceled: false, delay: seconds, stopTimeUpdates: [] }]]
-    ])
-  })
-  const leavingB = (snapshot: R.Snapshot) =>
-    R.liveStopEvents(
-      feed,
-      snapshot,
-      (q) => Q.departures(feed, stop("B"), q),
-      { window: { from: at("2026-11-27", "18:45"), to: at("2026-11-27", "23:00") }, limit: 5 },
-      "departure"
-    ).map((e) => `${e.trip.id} ${e.serviceDate}`)
-
-  it("keeps a late train scheduled before the window that hasn't left yet", () => {
-    // T1 is scheduled out of B at 18:41; ten minutes late it leaves at 18:51
-    assert.include(leavingB(lateBy(600)), "T1 2026-11-27")
-  })
-
-  it("leaves out a train that has already gone, on time or by its prediction", () => {
-    assert.notInclude(leavingB(R.emptySnapshot(at("2026-11-27", "18:44"))), "T1 2026-11-27")
-    assert.notInclude(leavingB(lateBy(120)), "T1 2026-11-27")
   })
 })

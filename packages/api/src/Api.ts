@@ -152,6 +152,15 @@ export class ServiceGroup extends HttpApiGroup.make("service")
       summary: "Direct trains between two stops",
       description: "One train, no transfers, departing the origin within the window, ordered by departure."
     })),
+    HttpApiEndpoint.get("getCurrentTrip", "/trips/:trip_id", {
+      params: { trip_id: TripId },
+      success: Model.TripInstanceResponse,
+      error: [Errors.TripNotFound, Errors.TripNotRunning]
+    }).annotateMerge(OpenApi.annotations({
+      summary: "One trip's current run, with every stop and the train's position",
+      description:
+        "Today's run, or yesterday's while that train is still out after midnight. The response's `service_date` says which."
+    })),
     HttpApiEndpoint.get("getTrip", "/trips/:trip_id/:service_date", {
       params: { trip_id: TripId, service_date: Model.ServiceDate },
       success: Model.TripInstanceResponse,

@@ -682,6 +682,76 @@
         "summary": "Direct trains between two stops"
       }
     },
+    "/v1/trips/{trip_id}": {
+      "get": {
+        "tags": [
+          "Service"
+        ],
+        "operationId": "service.getCurrentTrip",
+        "parameters": [
+          {
+            "name": "trip_id",
+            "in": "path",
+            "schema": {
+              "$ref": "#/components/schemas/TripId"
+            },
+            "required": true
+          }
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "TripInstanceResponse",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TripInstanceResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BadRequestProblemEncoded"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Trip not found | Trip does not run on this service date",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/TripNotFoundEncoded"
+                    },
+                    {
+                      "$ref": "#/components/schemas/TripNotRunningEncoded"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalServerErrorProblemEncoded"
+                }
+              }
+            }
+          }
+        },
+        "description": "Today's run, or yesterday's while that train is still out after midnight. The response's `service_date` says which.",
+        "summary": "One trip's current run, with every stop and the train's position"
+      }
+    },
     "/v1/trips/{trip_id}/{service_date}": {
       "get": {
         "tags": [
@@ -1624,7 +1694,7 @@
                 "type": "null"
               }
             ],
-            "description": "Public train number, when the feed has one"
+            "description": "The number riders know the train by, e.g. 1200"
           },
           "direction_id": {
             "anyOf": [

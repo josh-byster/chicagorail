@@ -5,7 +5,8 @@
   "type": "module",
   "description": "Pure GTFS domain model and schedule queries for Chicago Rail",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./StationNames": "./src/StationNames.ts"
   },
   "scripts": {
     "typecheck": "effect-tsgo tsc -p tsconfig.json",

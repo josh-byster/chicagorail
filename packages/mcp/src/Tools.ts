@@ -5,8 +5,8 @@
  */
 import { InstantParam } from "@chicagorail/api/Api"
 import type * as Model from "@chicagorail/api/Model"
-import { Queries, RouteId, StopId, Time, TripId } from "@chicagorail/transit"
-import { Clock, DateTime, Effect, Option, Schema } from "effect"
+import { RouteId, StationNames, Time, TripId } from "@chicagorail/transit"
+import { Effect, Option, Schema } from "effect"
 import { Tool, Toolkit } from "effect/ai"
 import { Rail } from "./Rail.ts"
 
@@ -247,10 +247,8 @@ const toToolError = (e: { readonly _tag: string; readonly message?: string }): T
   }
 }
 
-const decodeStopId = Schema.decodeUnknownOption(StopId)
 const decodeRouteId = Schema.decodeUnknownOption(RouteId)
 const decodeTripId = Schema.decodeUnknownOption(TripId)
-const CHICAGO = DateTime.zoneMakeNamedUnsafe("America/Chicago")
 
 export const RailToolkitLayer = RailToolkit.toLayer(Effect.gen(function*() {
   const rail = yield* Rail
@@ -267,16 +265,9 @@ export const RailToolkitLayer = RailToolkit.toLayer(Effect.gen(function*() {
   /** A station id, or a name resolved by search; ambiguous names fail with candidates */
   const resolveStation = Effect.fnUntraced(function*(input: string) {
     const trimmed = input.trim()
-    const asId = decodeStopId(trimmed.toUpperCase())
-    if (Option.isSome(asId)) {
-      const byId = yield* rail.schedule.getStop({ params: { stop_id: asId.value } }).pipe(Effect.option)
-      if (Option.isSome(byId)) return byId.value
-    }
     const { stops } = yield* call(rail.schedule.listStops({ query: { q: trimmed, limit: 10 } }))
-    const wanted = Queries.normalize(trimmed)
-    const exact = stops.filter((s) => [s.name, ...s.also_known_as].some((n) => Queries.normalize(n) === wanted))
-    const [only] = exact.length === 1 ? exact : stops.length === 1 ? stops : []
-    if (only !== undefined) return only
+    const resolved = StationNames.resolve(stops, trimmed, (s) => ({ id: s.stop_id, name: s.name, aliases: s.also_known_as }))
+    if (resolved._tag === "One") return resolved.station
     const candidates = stops.map((s) => ({ station_id: s.stop_id, name: s.name }))
     return yield* candidates.length === 0
       ? fail("station_not_found", `No Metra station matches "${input}"; try find_stations with a shorter name`)
@@ -377,15 +368,11 @@ export const RailToolkitLayer = RailToolkit.toLayer(Effect.gen(function*() {
         onNone: () => fail("trip_not_found", "trip_id is empty"),
         onSome: Effect.succeed
       })
-      const get = (date: Time.ServiceDate) => call(rail.service.getTrip({ params: { trip_id: id, service_date: date } }))
-      let res: Wire<typeof Model.TripInstanceResponse>
-      if (service_date !== undefined) {
-        res = yield* get(service_date)
-      } else {
-        // A train still running after midnight belongs to yesterday's service day
-        const today = Time.localDateOf(Time.instantFromMillis(yield* Clock.currentTimeMillis), CHICAGO)
-        res = yield* get(today).pipe(Effect.catch(() => get(Time.addDays(today, -1))))
-      }
+      const res = yield* call(
+        service_date === undefined
+          ? rail.service.getCurrentTrip({ params: { trip_id: id } })
+          : rail.service.getTrip({ params: { trip_id: id, service_date } })
+      )
       const bySequence = new Map(res.calls.map((c) => [c.stop_sequence, c.stop.name]))
       return {
         trip_id: res.trip.trip_id,

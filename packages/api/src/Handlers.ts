@@ -3,8 +3,8 @@
  * matters) a realtime snapshot, runs a pure query from @chicagorail/transit,
  * and presents the result. "Now" comes only from Clock, so tests control it.
  */
-import type { RouteId, StopId } from "@chicagorail/transit"
-import { Feed as F, Queries, Realtime, Time } from "@chicagorail/transit"
+import type { RouteId, StopId, TripId } from "@chicagorail/transit"
+import { Feed as F, Queries, Realtime, Time, Timetable } from "@chicagorail/transit"
 import { Clock, Effect, Layer, Option, Result } from "effect"
 import { HttpApiBuilder } from "effect/http-api"
 import { metraAliases } from "./Aliases.ts"
@@ -117,12 +117,33 @@ export const ServiceHandlers = HttpApiBuilder.group(
     const context = Effect.gen(function*() {
       const { feed } = yield* schedule.current
       const snapshot = yield* realtime.snapshot
-      const live: Present.Live = {
-        configured: realtime.configured,
-        available: Option.isSome(snapshot),
+      const timetable: Timetable.Timetable = {
+        feed,
         snapshot: Option.getOrElse(snapshot, () => Realtime.emptySnapshot(Time.instantFromMillis(0)))
       }
-      return { feed, live }
+      const status = Present.realtimeStatus(
+        feed,
+        realtime.configured,
+        Option.map(snapshot, (s) => s.fetchedAt)
+      )
+      return { feed, timetable, status }
+    })
+
+    const trainResponse = Effect.fnUntraced(function*(
+      tripId: TripId,
+      find: (timetable: Timetable.Timetable) => Result.Result<
+        Timetable.TrainRun,
+        Queries.TripNotFound | Queries.TripNotRunning
+      >
+    ) {
+      const { feed, status, timetable } = yield* context
+      const run = yield* Effect.fromResult(
+        Result.mapError(find(timetable), (e) =>
+          e._tag === "TripNotFound"
+            ? new Errors.TripNotFound({ trip_id: tripId })
+            : new Errors.TripNotRunning({ trip_id: tripId, service_date: e.serviceDate }))
+      )
+      return { ...Present.trainRun(feed, run), realtime: status, generated_at: yield* generatedAt(feed) }
     })
 
     const stopEvents = (kind: "arrival" | "departure") =>
@@ -137,24 +158,22 @@ export const ServiceHandlers = HttpApiBuilder.group(
     }) =>
       Effect.gen(function*() {
         const window = yield* resolveWindow(query.after, query.before)
-        const { feed, live } = yield* context
+        const { feed, status, timetable } = yield* context
         const stop = yield* findStop(feed, params.stop_id)
         if (query.route_id !== undefined) yield* findRoute(feed, query.route_id)
-        const events = Realtime.liveStopEvents(
-          feed,
-          live.snapshot,
-          (q) => (kind === "departure" ? Queries.departures : Queries.arrivals)(feed, stop.id, q),
-          { window, routeId: query.route_id, limit: query.limit ?? 20 },
-          kind
-        )
+        const events = Timetable.stopEvents(timetable, stop.id, kind, {
+          window,
+          routeId: query.route_id,
+          limit: query.limit ?? 20
+        })
         return {
           stop: Present.stop(feed, stop),
-          events: events.map((e) => Present.stopEvent(feed, live, e, kind)),
+          events: events.map((e) => Present.stopEvent(feed, e)),
           window: {
             after: Time.formatInstant(window.from, feed.timeZone),
             before: Time.formatInstant(window.to, feed.timeZone)
           },
-          realtime: Present.realtimeStatus(live, feed),
+          realtime: status,
           generated_at: yield* generatedAt(feed)
         }
       })
@@ -169,71 +188,48 @@ export const ServiceHandlers = HttpApiBuilder.group(
             return yield* new Errors.InvalidRequest({ detail: "`origin` and `destination` must be different stops" })
           }
           const window = yield* resolveWindow(query.after, query.before)
-          const { feed, live } = yield* context
+          const { feed, status, timetable } = yield* context
           const origin = yield* findStop(feed, query.origin)
           const destination = yield* findStop(feed, query.destination)
-          // Late trains scheduled before the window but leaving in it count too
-          const trips = Queries.directTrips(feed, origin.id, destination.id, {
-            window: Realtime.widenForLateTrains(window),
-            limit: Number.POSITIVE_INFINITY
+          const trips = Timetable.directTrips(timetable, origin.id, destination.id, {
+            window,
+            limit: query.limit ?? 10
           })
-            .map((t) => ({
-              t,
-              at: Realtime.expectedAt(
-                Realtime.predict(feed, live.snapshot, t.trip, t.serviceDate, t.fromIndex, "departure"),
-                t.departAt
-              )
-            }))
-            .filter(({ at }) => Queries.inWindow(window, at))
-            .sort((a, b) => a.at - b.at || a.t.departAt - b.t.departAt)
-            .slice(0, query.limit ?? 10)
-            .map(({ t }) => t)
           return {
             origin: Present.stop(feed, origin),
             destination: Present.stop(feed, destination),
-            trips: trips.map((t) => Present.directTrip(feed, live, t)),
+            trips: trips.map((t) => Present.directTrip(feed, t)),
             window: {
               after: Time.formatInstant(window.from, feed.timeZone),
               before: Time.formatInstant(window.to, feed.timeZone)
             },
-            realtime: Present.realtimeStatus(live, feed),
+            realtime: status,
             generated_at: yield* generatedAt(feed)
           }
         }),
 
       listVehicles: ({ query }) =>
         Effect.gen(function*() {
-          const { feed, live } = yield* context
+          const { feed, status, timetable } = yield* context
           if (query.route_id !== undefined) yield* findRoute(feed, query.route_id)
-          const vehicles = Realtime.vehiclesInService(feed, live.snapshot)
+          const vehicles = Timetable.runningTrains(timetable)
             .filter((v) => query.route_id === undefined || v.trip.routeId === query.route_id)
-            .map((v) => Present.vehicleInService(feed, live, v))
+            .map((v) => Present.runningTrain(feed, v))
             .sort((a, b) => a.route.route_id.localeCompare(b.route.route_id) || a.trip.trip_id.localeCompare(b.trip.trip_id))
           return {
             vehicles,
-            realtime: Present.realtimeStatus(live, feed),
+            realtime: status,
             generated_at: yield* generatedAt(feed)
           }
         }),
 
+      getCurrentTrip: Effect.fnUntraced(function*({ params }) {
+        const now = Time.instantFromMillis(yield* Clock.currentTimeMillis)
+        return yield* trainResponse(params.trip_id, (t) => Timetable.currentTrainRun(t, params.trip_id, now))
+      }),
+
       getTrip: ({ params }) =>
-        Effect.gen(function*() {
-          const { feed, live } = yield* context
-          const instance = yield* Effect.fromResult(
-            Result.mapError(
-              Queries.tripInstance(feed, params.trip_id, params.service_date),
-              (e) =>
-                e._tag === "TripNotFound"
-                  ? new Errors.TripNotFound({ trip_id: params.trip_id })
-                  : new Errors.TripNotRunning({ trip_id: params.trip_id, service_date: params.service_date })
-            )
-          )
-          return {
-            ...Present.tripInstance(feed, live, instance),
-            realtime: Present.realtimeStatus(live, feed),
-            generated_at: yield* generatedAt(feed)
-          }
-        })
+        trainResponse(params.trip_id, (t) => Timetable.trainRun(t, params.trip_id, params.service_date))
     })
   })
 )
@@ -262,14 +258,11 @@ export const SystemHandlers = HttpApiBuilder.group(
               loaded_at: Time.formatInstant(Time.instantFromMillis(current.loadedAt), feed.timeZone),
               last_refresh_error: Option.getOrNull(lastRefreshError)
             },
-            realtime: {
-              configured: realtime.configured,
-              available: Option.isSome(snapshot),
-              fetched_at: Option.match(snapshot, {
-                onNone: () => null,
-                onSome: (s) => Time.formatInstant(s.fetchedAt, feed.timeZone)
-              })
-            }
+            realtime: Present.realtimeStatus(
+              feed,
+              realtime.configured,
+              Option.map(snapshot, (s) => s.fetchedAt)
+            )
           }
         }),
 

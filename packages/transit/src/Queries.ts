@@ -7,10 +7,11 @@
  * service as 24:30:00), so each query checks every service date that could
  * reach into the window, and keeps the events that actually fall inside it.
  */
-import { Option, Result, Schema } from "effect"
+import { Result, Schema } from "effect"
 import type { Feed, Route, Stop, StopTime, StopVisit, Trip } from "./Feed.ts"
 import { runsOn } from "./Feed.ts"
 import type { RouteId, StopId, TripId } from "./Ids.ts"
+import * as StationNames from "./StationNames.ts"
 import * as Time from "./Time.ts"
 import type { Instant, ServiceDate } from "./Time.ts"
 
@@ -215,42 +216,16 @@ export const reachableStops = (
 // Stop search
 // ---------------------------------------------------------------------------
 
-/** Lowercase, strip accents and punctuation, collapse spaces */
-export const normalize = (s: string): string =>
-  s.normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim()
-
-const nameScore = (name: string, q: string): Option.Option<number> => {
-  const n = normalize(name)
-  if (n === q) return Option.some(0)
-  if (n.startsWith(q)) return Option.some(1)
-  if (n.split(" ").some((word) => word.startsWith(q))) return Option.some(2)
-  if (n.includes(q)) return Option.some(3)
-  return Option.none()
-}
-
-const matchScore = (stop: Stop, q: string, aliases: ReadonlyArray<string>): Option.Option<number> => {
-  if (normalize(stop.id) === q) return Option.some(0)
-  const scores = [stop.name, ...aliases].flatMap((name) => Option.toArray(nameScore(name, q)))
-  return scores.length === 0 ? Option.none() : Option.some(Math.min(...scores))
-}
-
 /** Other names riders use for stops, e.g. "Ogilvie" for "Chicago OTC" */
 export type StopAliases = ReadonlyMap<StopId, ReadonlyArray<string>>
 
 /** Stops whose name, alias or id matches the query, best matches first */
-export const searchStops = (feed: Feed, query: string, aliases: StopAliases = new Map()): ReadonlyArray<Stop> => {
-  const q = normalize(query)
-  if (q === "") return []
-  return feed.stops
-    .flatMap((stop) =>
-      Option.match(matchScore(stop, q, aliases.get(stop.id) ?? []), {
-        onNone: () => [],
-        onSome: (score) => [{ stop, score }]
-      })
-    )
-    .sort((a, b) => a.score - b.score || a.stop.name.localeCompare(b.stop.name))
-    .map(({ stop }) => stop)
-}
+export const searchStops = (feed: Feed, query: string, aliases: StopAliases = new Map()): ReadonlyArray<Stop> =>
+  StationNames.search(feed.stops, query, (stop) => ({
+    id: stop.id,
+    name: stop.name,
+    aliases: aliases.get(stop.id) ?? []
+  }))
 
 /** Great-circle distance in meters */
 export const distanceMeters = (lat1: number, lon1: number, lat2: number, lon2: number): number => {

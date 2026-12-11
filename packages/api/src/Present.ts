@@ -1,9 +1,10 @@
 /**
  * Pure conversions from domain values to the wire format in Model.ts.
  */
-import type { Feed as F, Queries, StopId } from "@chicagorail/transit"
+import type { Queries, Realtime, StopId, Timetable } from "@chicagorail/transit"
 import { metraAliases } from "./Aliases.ts"
-import { Realtime, Time } from "@chicagorail/transit"
+import { Feed as F, Time } from "@chicagorail/transit"
+import { Option } from "effect"
 import type * as Model from "./Model.ts"
 
 type Wire<S extends { readonly Type: unknown }> = S["Type"]
@@ -57,7 +58,7 @@ export const tripRef = (feed: F.Feed, trip: F.Trip): Wire<typeof Model.TripRef> 
   trip_id: trip.id,
   route_id: trip.routeId,
   headsign: nullable(trip.headsign),
-  short_name: nullable(trip.shortName),
+  short_name: nullable(F.trainNumber(trip)),
   direction_id: direction(trip.directionId),
   origin: stopRefById(feed, (trip.stopTimes[0] as F.StopTime).stopId),
   destination: stopRefById(feed, (trip.stopTimes[trip.stopTimes.length - 1] as F.StopTime).stopId)
@@ -72,134 +73,85 @@ export const realtime = (prediction: Realtime.Prediction, feed: F.Feed): Wire<ty
       predicted: Time.formatInstant(prediction.predictedAt, feed.timeZone)
     }
 
-export interface Live {
-  readonly configured: boolean
-  /** An empty snapshot when realtime is unavailable, so predictions come out "scheduled" */
-  readonly snapshot: Realtime.Snapshot
-  readonly available: boolean
-}
-
-export const realtimeStatus = (live: Live, feed: F.Feed): Wire<typeof Model.RealtimeStatus> => ({
-  configured: live.configured,
-  available: live.available,
-  fetched_at: live.available ? Time.formatInstant(live.snapshot.fetchedAt, feed.timeZone) : null
+/** `fetchedAt` is none when realtime is unavailable */
+export const realtimeStatus = (
+  feed: F.Feed,
+  configured: boolean,
+  fetchedAt: Option.Option<Time.Instant>
+): Wire<typeof Model.RealtimeStatus> => ({
+  configured,
+  available: Option.isSome(fetchedAt),
+  fetched_at: Option.getOrNull(Option.map(fetchedAt, (at) => Time.formatInstant(at, feed.timeZone)))
 })
 
-export const stopEvent = (
-  feed: F.Feed,
-  live: Live,
-  event: Queries.StopEvent,
-  kind: "arrival" | "departure"
-): Wire<typeof Model.StopEvent> => {
-  const st = event.trip.stopTimes[event.index] as F.StopTime
-  return {
-    trip: tripRef(feed, event.trip),
-    route: routeRef(routeOf(feed, event.trip)),
-    service_date: event.serviceDate,
-    stop_sequence: st.sequence,
-    scheduled: Time.formatInstant(event.at, feed.timeZone),
-    realtime: realtime(Realtime.predict(feed, live.snapshot, event.trip, event.serviceDate, event.index, kind), feed),
-    pickup: boarding(st.pickupType),
-    drop_off: boarding(st.dropOffType)
-  }
-}
+const liveTime = (feed: F.Feed, time: Timetable.LiveTime) => ({
+  scheduled: Time.formatInstant(time.scheduled, feed.timeZone),
+  realtime: realtime(time.prediction, feed)
+})
 
-export const directTrip = (feed: F.Feed, live: Live, t: Queries.DirectTrip): Wire<typeof Model.DirectTrip> => {
-  const call = (index: number, at: Time.Instant, kind: "arrival" | "departure") => ({
-    stop_sequence: (t.trip.stopTimes[index] as F.StopTime).sequence,
-    scheduled: Time.formatInstant(at, feed.timeZone),
-    realtime: realtime(Realtime.predict(feed, live.snapshot, t.trip, t.serviceDate, index, kind), feed)
-  })
-  return {
-    trip: tripRef(feed, t.trip),
-    route: routeRef(routeOf(feed, t.trip)),
-    service_date: t.serviceDate,
-    departure: call(t.fromIndex, t.departAt, "departure"),
-    arrival: call(t.toIndex, t.arriveAt, "arrival"),
-    scheduled_duration_seconds: Math.round((t.arriveAt - t.departAt) / 1000),
-    stops_between: t.toIndex - t.fromIndex - 1
-  }
-}
+const call = (feed: F.Feed, c: Timetable.LiveCall): Wire<typeof Model.TimedCall> => ({
+  stop_sequence: c.stopTime.sequence,
+  ...liveTime(feed, c.time)
+})
 
-export const tripInstance = (
-  feed: F.Feed,
-  live: Live,
-  instance: Queries.TripInstance
-): Omit<Wire<typeof Model.TripInstanceResponse>, "realtime" | "generated_at"> => {
-  const { serviceDate, trip } = instance
-  const update = Realtime.updateFor(feed, live.snapshot, trip, serviceDate)
-  const vehicle = Realtime.vehicleFor(feed, live.snapshot, trip, serviceDate)
-  const predicted = (index: number, kind: "arrival" | "departure") =>
-    realtime(Realtime.predict(feed, live.snapshot, trip, serviceDate, index, kind), feed)
-  return {
-    trip: tripRef(feed, trip),
-    route: routeRef(routeOf(feed, trip)),
-    service_date: serviceDate,
-    canceled: update?.canceled === true,
-    calls: instance.calls.map((call) => ({
-      stop: stopRefById(feed, call.stopTime.stopId),
-      stop_sequence: call.stopTime.sequence,
-      arrival: { scheduled: Time.formatInstant(call.arriveAt, feed.timeZone), realtime: predicted(call.index, "arrival") },
-      departure: {
-        scheduled: Time.formatInstant(call.departAt, feed.timeZone),
-        realtime: predicted(call.index, "departure")
-      },
-      pickup: boarding(call.stopTime.pickupType),
-      drop_off: boarding(call.stopTime.dropOffType)
-    })),
-    vehicle: vehicle === undefined ? null : {
-      lat: vehicle.latitude,
-      lon: vehicle.longitude,
-      bearing: nullable(vehicle.bearing),
-      current_stop_sequence: nullable(vehicle.currentStopSequence),
-      current_status: nullable(vehicle.currentStatus),
-      measured_at: Time.formatInstant(vehicle.timestamp, feed.timeZone)
-    }
-  }
-}
+const boardingRules = (st: F.StopTime) => ({ pickup: boarding(st.pickupType), drop_off: boarding(st.dropOffType) })
 
-export const vehicleInService = (
+const train = (feed: F.Feed, t: { readonly trip: F.Trip; readonly serviceDate: Time.ServiceDate }) => ({
+  trip: tripRef(feed, t.trip),
+  route: routeRef(routeOf(feed, t.trip)),
+  service_date: t.serviceDate
+})
+
+const position = (feed: F.Feed, v: Realtime.VehiclePosition): Wire<typeof Model.VehiclePosition> => ({
+  lat: v.latitude,
+  lon: v.longitude,
+  bearing: nullable(v.bearing),
+  current_stop_sequence: nullable(v.currentStopSequence),
+  current_status: nullable(v.currentStatus),
+  measured_at: Time.formatInstant(v.timestamp, feed.timeZone)
+})
+
+export const stopEvent = (feed: F.Feed, e: Timetable.StopEvent): Wire<typeof Model.StopEvent> => ({
+  ...train(feed, e),
+  ...call(feed, e),
+  ...boardingRules(e.stopTime)
+})
+
+export const directTrip = (feed: F.Feed, t: Timetable.DirectTrip): Wire<typeof Model.DirectTrip> => ({
+  ...train(feed, t),
+  departure: call(feed, t.departure),
+  arrival: call(feed, t.arrival),
+  scheduled_duration_seconds: Math.round((t.arrival.time.scheduled - t.departure.time.scheduled) / 1000),
+  stops_between: t.stopsBetween
+})
+
+export const trainRun = (
   feed: F.Feed,
-  live: Live,
-  v: Realtime.VehicleInService
-): Wire<typeof Model.VehicleInService> => {
-  const st = v.stopIndex === undefined ? undefined : v.trip.stopTimes[v.stopIndex]
-  const lastIndex = v.trip.stopTimes.length - 1
-  const callAt = (index: number, kind: "arrival" | "departure") => {
-    const call = v.trip.stopTimes[index] as F.StopTime
-    return {
-      stop_sequence: call.sequence,
-      scheduled: Time.formatInstant(Time.instantOf(v.serviceDate, call[kind], feed.timeZone), feed.timeZone),
-      realtime: realtime(Realtime.predict(feed, live.snapshot, v.trip, v.serviceDate, index, kind), feed)
-    }
-  }
-  const arrivalAt = (index: number) => callAt(index, "arrival")
-  return {
-    trip: tripRef(feed, v.trip),
-    route: routeRef(routeOf(feed, v.trip)),
-    service_date: v.serviceDate,
-    position: {
-      lat: v.vehicle.latitude,
-      lon: v.vehicle.longitude,
-      bearing: nullable(v.vehicle.bearing),
-      current_stop_sequence: nullable(v.vehicle.currentStopSequence),
-      current_status: nullable(v.vehicle.currentStatus),
-      measured_at: Time.formatInstant(v.vehicle.timestamp, feed.timeZone)
-    },
-    stop: st === undefined ? null : stopRefById(feed, st.stopId),
-    realtime: realtime(
-      v.stopIndex === undefined
-        ? { state: "scheduled" }
-        : Realtime.predict(feed, live.snapshot, v.trip, v.serviceDate, v.stopIndex, "arrival"),
-      feed
-    ),
-    stop_arrival: v.stopIndex === undefined ? null : arrivalAt(v.stopIndex),
-    stop_index: nullable(v.stopIndex),
-    stop_count: v.trip.stopTimes.length,
-    origin_departure: callAt(0, "departure"),
-    destination_arrival: arrivalAt(lastIndex)
-  }
-}
+  run: Timetable.TrainRun
+): Omit<Wire<typeof Model.TripInstanceResponse>, "realtime" | "generated_at"> => ({
+  ...train(feed, run),
+  canceled: run.canceled,
+  calls: run.calls.map((c) => ({
+    stop: stopRefById(feed, c.stopTime.stopId),
+    stop_sequence: c.stopTime.sequence,
+    arrival: liveTime(feed, c.arrival),
+    departure: liveTime(feed, c.departure),
+    ...boardingRules(c.stopTime)
+  })),
+  vehicle: run.vehicle === undefined ? null : position(feed, run.vehicle)
+})
+
+export const runningTrain = (feed: F.Feed, t: Timetable.RunningTrain): Wire<typeof Model.VehicleInService> => ({
+  ...train(feed, t),
+  position: position(feed, t.vehicle),
+  stop: t.next === undefined ? null : stopRefById(feed, t.next.stopTime.stopId),
+  realtime: realtime(t.next?.time.prediction ?? { state: "scheduled" }, feed),
+  stop_arrival: t.next === undefined ? null : call(feed, t.next),
+  stop_index: nullable(t.next?.index),
+  stop_count: t.trip.stopTimes.length,
+  origin_departure: call(feed, t.origin),
+  destination_arrival: call(feed, t.destination)
+})
 
 export const pattern = (feed: F.Feed, p: Queries.Pattern): Wire<typeof Model.Pattern> => ({
   direction_id: direction(p.directionId),

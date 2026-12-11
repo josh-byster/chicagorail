@@ -99,6 +99,18 @@ layer(ClientServices())("schedule-only", (it) => {
       assert.isNull(res.vehicle)
     }))
 
+  it.effect("a trip without a date is the run still out after midnight", () =>
+    Effect.gen(function*() {
+      const api = yield* client
+      // T2 runs every weekday: at 00:30 on Wednesday, Tuesday's is still on its way
+      yield* TestClock.setTime(at("2026-11-25", "00:30"))
+      const lastNight = yield* api.service.getCurrentTrip({ params: { trip_id: trip("T2") } })
+      assert.strictEqual(lastNight.service_date, "2026-11-24")
+      yield* TestClock.setTime(at("2026-11-25", "12:00"))
+      const tonight = yield* api.service.getCurrentTrip({ params: { trip_id: trip("T2") } })
+      assert.strictEqual(tonight.service_date, "2026-11-25")
+    }))
+
   it.effect("typed errors: unknown stop, unknown route, trip not running, bad window", () =>
     Effect.gen(function*() {
       const api = yield* client

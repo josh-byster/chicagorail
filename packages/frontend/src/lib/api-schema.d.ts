@@ -152,6 +152,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/trips/{trip_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One trip's current run, with every stop and the train's position
+         * @description Today's run, or yesterday's while that train is still out after midnight. The response's `service_date` says which.
+         */
+        get: operations["service.getCurrentTrip"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/trips/{trip_id}/{service_date}": {
         parameters: {
             query?: never;
@@ -403,7 +423,7 @@ export interface components {
             trip_id: components["schemas"]["TripId"];
             route_id: components["schemas"]["RouteId"];
             headsign: string | null;
-            /** @description Public train number, when the feed has one */
+            /** @description The number riders know the train by, e.g. 1200 */
             short_name: string | null;
             direction_id: (0 | 1) | null;
             origin: components["schemas"]["StopRef"];
@@ -1035,6 +1055,55 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["StopNotFoundEncoded"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["InternalServerErrorProblemEncoded"];
+                };
+            };
+        };
+    };
+    "service.getCurrentTrip": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                trip_id: components["schemas"]["TripId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description TripInstanceResponse */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TripInstanceResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["BadRequestProblemEncoded"];
+                };
+            };
+            /** @description Trip not found | Trip does not run on this service date */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["TripNotFoundEncoded"] | components["schemas"]["TripNotRunningEncoded"];
                 };
             };
             /** @description Internal Server Error */

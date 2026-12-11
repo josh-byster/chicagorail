@@ -3,20 +3,27 @@ import { Api } from "@chicagorail/api/Api"
 import { HandlersLayer } from "@chicagorail/api/Handlers"
 import { RealtimeFeed } from "@chicagorail/api/RealtimeFeed"
 import { ScheduleFeed } from "@chicagorail/api/ScheduleFeed"
-import { Effect, Layer, Option } from "effect"
+import { Effect, Layer, Option, Result } from "effect"
 import { McpProtocol, McpServer, McpTest } from "effect/ai"
+import { TestClock } from "effect/testing"
 import { HttpServer } from "effect/http"
 import { HttpApiMiddleware, HttpApiTest } from "effect/http-api"
-import { feed } from "../../transit/test/support/fixture.ts"
+import { at, build, files } from "../../transit/test/support/fixture.ts"
 import { Rail } from "../src/Rail.ts"
 import { INSTRUCTIONS } from "../src/Server.ts"
 import { RailToolkit, RailToolkitLayer } from "../src/Tools.ts"
+
+/** The fixture with one trip id written the way Metra writes them */
+const metraIds = (text: string | undefined) => (text ?? "").replaceAll("T1,", "BNSF_BN1200_V1_A,")
+const railFeed = Result.getOrThrow(
+  build({ "trips.txt": metraIds(files["trips.txt"]), "stop_times.txt": metraIds(files["stop_times.txt"]) })
+)
 
 /** The real API handlers over the synthetic fixture feed, called in memory */
 const RailTest = Layer.effect(Rail, HttpApiTest.groups(Api, ["schedule", "service", "system"])).pipe(
   Layer.provide(Layer.mergeAll(HandlersLayer, HttpServer.layerServices)),
   Layer.provide(HttpApiMiddleware.layerProblemDetails({ includeDetails: true })),
-  Layer.provide(Layer.mergeAll(ScheduleFeed.layerStatic(feed), RealtimeFeed.layerStatic(Option.none())))
+  Layer.provide(Layer.mergeAll(ScheduleFeed.layerStatic(railFeed), RealtimeFeed.layerStatic(Option.none())))
 )
 
 const registrations = McpServer.toolkit(RailToolkit).pipe(Layer.provide(RailToolkitLayer), Layer.provide(RailTest))
@@ -68,9 +75,11 @@ describe("MCP tools", () => {
       assert.isFalse(isError)
       assert.deepStrictEqual(body["from"], { station_id: "A", name: "Aurora" })
       const [trip] = body.trips ?? []
-      assert.strictEqual(trip?.["trip_id"], "T1")
+      assert.strictEqual(trip?.["trip_id"], "BNSF_BN1200_V1_A")
       assert.strictEqual(trip?.["departs"], "2026-11-27T18:30:00-06:00")
       assert.strictEqual(trip?.["duration_minutes"], 30)
+      // Metra's feed has no trip_short_name; the number is in the id
+      assert.strictEqual(trip?.["train_number"], "1200")
       assert.strictEqual((trip?.["departure_status"] as { status: string }).status, "scheduled")
     }).pipe(Effect.scoped))
 
@@ -106,9 +115,16 @@ describe("MCP tools", () => {
       assert.isFalse(body["live_data"])
     }).pipe(Effect.scoped))
 
+  it.effect("without a date, trip status is the train still out after midnight", () =>
+    Effect.gen(function*() {
+      yield* TestClock.setTime(at("2026-11-25", "00:30"))
+      const { body } = yield* call("trip_status", { trip_id: "T2" })
+      assert.strictEqual(body["service_date"], "2026-11-24")
+    }).pipe(Effect.scoped))
+
   it.effect("a train that doesn't run that day is trip_not_found", () =>
     Effect.gen(function*() {
-      const { body } = yield* call("trip_status", { trip_id: "T1", service_date: "2026-11-26" })
+      const { body } = yield* call("trip_status", { trip_id: "BNSF_BN1200_V1_A", service_date: "2026-11-26" })
       assert.strictEqual(body["error"], "trip_not_found")
     }).pipe(Effect.scoped))
 })

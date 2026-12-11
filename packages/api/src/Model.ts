@@ -71,7 +71,7 @@ export const TripRef = Schema.Struct({
   trip_id: TripId,
   route_id: RouteId,
   headsign: nullable(Schema.String),
-  short_name: nullable(Schema.String).annotate({ description: "Public train number, when the feed has one" }),
+  short_name: nullable(Schema.String).annotate({ description: "The number riders know the train by, e.g. 1200" }),
   direction_id: nullable(Schema.Literals([0, 1])),
   origin: StopRef,
   destination: StopRef

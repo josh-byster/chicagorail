@@ -116,6 +116,13 @@ export const isServiceActive = (service: Service, date: ServiceDate): boolean =>
   })
 }
 
+/**
+ * The number riders know a train by. Metra leaves trip_short_name empty and
+ * puts it in the trip id's second part: `BNSF_BN1200_V4_A` is train 1200.
+ */
+export const trainNumber = (trip: Trip): string | undefined =>
+  trip.shortName ?? /\d+/.exec(trip.id.split("_")[1] ?? "")?.[0]
+
 /** Whether a trip runs on a service date. Total over a built feed: every trip's service exists. */
 export const runsOn = (feed: Feed, trip: Trip, date: ServiceDate): boolean => {
   const service = feed.servicesById.get(trip.serviceId)
