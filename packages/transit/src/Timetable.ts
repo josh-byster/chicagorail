@@ -55,8 +55,27 @@ const callAt = (
   }
 }
 
-/** How long before a window a late train can be scheduled and still come in it */
-const LATE_LOOKBACK_MS = 2 * 60 * 60 * 1000
+/** Which trains are meant: those expected in a window, and perhaps none of a later service day's */
+export interface When {
+  readonly window: Queries.Window
+  readonly through?: ServiceDate | undefined
+}
+
+/**
+ * A day as riders mean it: what is still to come if that's today, else from
+ * midnight, until its last train is in. So it starts with the night before's
+ * trains, has its own that run past midnight, and none of the next day's.
+ */
+export const serviceDay = (feed: Feed, date: ServiceDate, now: Instant): When => ({
+  window: {
+    from: date === Time.localDateOf(now, feed.timeZone) ? now : Time.midnightOf(date, feed.timeZone),
+    to: Time.midnightOf(Time.addDays(date, 2), feed.timeZone)
+  },
+  through: date
+})
+
+/** How long before a window a late train can be scheduled and still come in it: later than any train runs */
+const LATE_LOOKBACK_MS = 12 * 60 * 60 * 1000
 
 /** A window reaching back far enough to catch late trains still to come in it */
 const widen = (window: Queries.Window): Queries.Window => ({
@@ -65,12 +84,13 @@ const widen = (window: Queries.Window): Queries.Window => ({
 })
 
 /** What is expected inside the window, in the order it will actually happen */
-const asExpected = <A>(
+const asExpected = <A extends { readonly serviceDate: ServiceDate }>(
   items: ReadonlyArray<A>,
   timeOf: (a: A) => LiveTime,
-  query: { readonly window: Queries.Window; readonly limit: number }
+  query: When & { readonly limit: number }
 ): ReadonlyArray<A> =>
   items
+    .filter((item) => query.through === undefined || item.serviceDate <= query.through)
     .map((item) => ({ item, at: expected(timeOf(item)), scheduled: timeOf(item).scheduled }))
     .filter(({ at }) => Queries.inWindow(query.window, at))
     .sort((a, b) => a.at - b.at || a.scheduled - b.scheduled)
@@ -91,7 +111,7 @@ export const stopEvents = (
   timetable: Timetable,
   stopId: StopId,
   kind: Kind,
-  query: { readonly window: Queries.Window; readonly routeId?: RouteId | undefined; readonly limit: number }
+  query: When & { readonly routeId?: RouteId | undefined; readonly limit: number }
 ): ReadonlyArray<StopEvent> => {
   const scheduled = (kind === "departure" ? Queries.departures : Queries.arrivals)(timetable.feed, stopId, {
     window: widen(query.window),
@@ -122,7 +142,7 @@ export const directTrips = (
   timetable: Timetable,
   origin: StopId,
   destination: StopId,
-  query: { readonly window: Queries.Window; readonly limit: number }
+  query: When & { readonly limit: number }
 ): ReadonlyArray<DirectTrip> =>
   asExpected(
     Queries.directTrips(timetable.feed, origin, destination, {

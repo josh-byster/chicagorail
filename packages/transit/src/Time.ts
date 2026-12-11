@@ -169,6 +169,16 @@ export const localDateOf = (instant: Instant, zone: DateTime.TimeZone): ServiceD
   return formatCivil({ year: parts.year, month: parts.month, day: parts.day })
 }
 
+const HOUR_MS = 3600 * 1000
+
+/** The first instant of a calendar date. Where a service day starts, except on the days the clocks change. */
+export const midnightOf = (date: ServiceDate, zone: DateTime.TimeZone): Instant => {
+  const start = serviceDayStart(date, zone)
+  const before = instantFromMillis(start - HOUR_MS)
+  if (localDateOf(before, zone) === date) return before
+  return localDateOf(start, zone) === date ? start : instantFromMillis(start + HOUR_MS)
+}
+
 /** ISO 8601 with the zone's UTC offset and whole seconds, e.g. 2026-11-27T17:42:00-06:00 */
 export const formatInstant = (instant: Instant, zone: DateTime.TimeZone): string => {
   const iso = DateTime.formatIsoOffset(DateTime.makeZonedUnsafe(instant, { timeZone: zone }))

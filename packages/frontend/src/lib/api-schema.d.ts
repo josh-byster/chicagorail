@@ -101,7 +101,7 @@ export interface paths {
         };
         /**
          * Trains a rider can board at a stop
-         * @description Ordered by scheduled departure. Excludes trains ending here and stops where pickup is not allowed. Includes trains of the previous service day that run past midnight.
+         * @description Ordered by when they are expected to leave. Excludes trains ending here and stops where pickup is not allowed. Includes trains of the previous service day that run past midnight. With `service_date` instead of `after` and `before`: that whole service day (what's still to come, if it's today), through its trains after midnight, with no limit unless `limit` is given.
          */
         get: operations["service.departures"];
         put?: never;
@@ -121,7 +121,7 @@ export interface paths {
         };
         /**
          * Trains a rider can get off at a stop
-         * @description Ordered by scheduled arrival. Excludes trains starting here and stops where drop off is not allowed.
+         * @description Ordered by when they are expected to arrive. Excludes trains starting here and stops where drop off is not allowed. With `service_date` instead of `after` and `before`: that whole service day (what's still to come, if it's today), through its trains after midnight, with no limit unless `limit` is given.
          */
         get: operations["service.arrivals"];
         put?: never;
@@ -141,7 +141,7 @@ export interface paths {
         };
         /**
          * Direct trains between two stops
-         * @description One train, no transfers, departing the origin within the window, ordered by departure.
+         * @description One train, no transfers, departing the origin within the window, ordered by when they are expected to leave. With `service_date` instead of `after` and `before`: that whole service day (what's still to come, if it's today), through its trains after midnight, with no limit unless `limit` is given.
          */
         get: operations["service.directTrips"];
         put?: never;
@@ -916,6 +916,7 @@ export interface operations {
                 after?: string;
                 before?: string;
                 route_id?: components["schemas"]["RouteId"];
+                service_date?: components["schemas"]["ServiceDate_1"];
                 limit?: string;
             };
             header?: never;
@@ -970,6 +971,7 @@ export interface operations {
                 after?: string;
                 before?: string;
                 route_id?: components["schemas"]["RouteId"];
+                service_date?: components["schemas"]["ServiceDate_1"];
                 limit?: string;
             };
             header?: never;
@@ -1025,6 +1027,7 @@ export interface operations {
                 destination: components["schemas"]["StopId"];
                 after?: string;
                 before?: string;
+                service_date?: components["schemas"]["ServiceDate_1"];
                 limit?: string;
             };
             header?: never;

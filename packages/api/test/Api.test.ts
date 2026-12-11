@@ -62,6 +62,26 @@ layer(ClientServices())("schedule-only", (it) => {
       assert.deepStrictEqual(res.events.map((e) => e.trip.trip_id), ["T1", "T2", "T7"])
     }))
 
+  it.effect("a service day runs past midnight, in full unless limited, and can't also be a window", () =>
+    Effect.gen(function*() {
+      yield* TestClock.setTime(FRIDAY_5PM)
+      const api = yield* client
+      const service_date = date("2026-11-27")
+      const day = (limit?: number) =>
+        api.service.directTrips({
+          query: { origin: stop("B"), destination: stop("D"), service_date, ...(limit === undefined ? {} : { limit }) }
+        })
+      const times = (res: { readonly trips: ReadonlyArray<{ readonly departure: { readonly scheduled: string } }> }) =>
+        res.trips.map((t) => t.departure.scheduled)
+      assert.deepStrictEqual(times(yield* day()), ["2026-11-27T18:41:00-06:00", "2026-11-28T00:05:00-06:00"])
+      assert.deepStrictEqual(times(yield* day(1)), ["2026-11-27T18:41:00-06:00"])
+      const both = yield* Effect.flip(api.service.departures({
+        params: { stop_id: stop("B") },
+        query: { service_date, after: FRIDAY_5PM }
+      }))
+      assert.strictEqual(both._tag, "InvalidRequest")
+    }))
+
   it.effect("arrivals exclude stops where drop off is not allowed", () =>
     Effect.gen(function*() {
       const api = yield* client
@@ -292,7 +312,9 @@ describe("HTTP", () => {
     assert.strictEqual(first.headers.get("cache-control"), "public, max-age=3600")
     assert.strictEqual(first.headers.get("access-control-allow-origin"), "*")
     const etag = first.headers.get("etag") ?? ""
-    assert.strictEqual(etag, `W/"${feed.version}"`)
+    // Of the answer, not only the schedule's version: a deploy can change one without the other
+    assert.notStrictEqual(etag, "")
+    assert.notStrictEqual((await request("/v1/openapi.json")).headers.get("etag"), etag)
     const second = await request("/v1/routes", { "if-none-match": etag })
     assert.strictEqual(second.status, 304)
   })

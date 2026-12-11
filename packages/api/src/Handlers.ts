@@ -24,14 +24,41 @@ const findStop = (feed: F.Feed, id: StopId) =>
 const findRoute = (feed: F.Feed, id: RouteId) =>
   Effect.fromResult(Result.mapError(Queries.findRoute(feed, id), () => new Errors.RouteNotFound({ route_id: id })))
 
-const resolveWindow = Effect.fnUntraced(function*(after: number | undefined, before: number | undefined) {
-  const from = after ?? (yield* Clock.currentTimeMillis)
+interface WhenQuery {
+  readonly after?: number
+  readonly before?: number
+  readonly service_date?: Time.ServiceDate
+  readonly limit?: number
+}
+
+/** Which trains a request is about: a whole service day, or a window (the next 24 hours if it doesn't say) */
+const resolveWhen = Effect.fnUntraced(function*(feed: F.Feed, query: WhenQuery, fallbackLimit: number) {
+  const { after, before, service_date } = query
+  const now = yield* Clock.currentTimeMillis
+  if (service_date !== undefined) {
+    if (after !== undefined || before !== undefined) {
+      return yield* new Errors.InvalidRequest({ detail: "Use `service_date`, or `after` and `before`, but not both" })
+    }
+    return {
+      ...Timetable.serviceDay(feed, service_date, Time.instantFromMillis(now)),
+      limit: query.limit ?? Number.POSITIVE_INFINITY
+    }
+  }
+  const from = after ?? now
   const to = before ?? from + DEFAULT_WINDOW
   if (to <= from) return yield* new Errors.InvalidRequest({ detail: "`before` must be later than `after`" })
   if (to - from > MAX_WINDOW) {
     return yield* new Errors.InvalidRequest({ detail: "The window from `after` to `before` can be at most 48 hours" })
   }
-  return { from: Time.instantFromMillis(from), to: Time.instantFromMillis(to) }
+  return {
+    window: { from: Time.instantFromMillis(from), to: Time.instantFromMillis(to) },
+    limit: query.limit ?? fallbackLimit
+  }
+})
+
+const presentWindow = (feed: F.Feed, window: Queries.Window) => ({
+  after: Time.formatInstant(window.from, feed.timeZone),
+  before: Time.formatInstant(window.to, feed.timeZone)
 })
 
 const generatedAt = (feed: F.Feed) =>
@@ -149,30 +176,21 @@ export const ServiceHandlers = HttpApiBuilder.group(
     const stopEvents = (kind: "arrival" | "departure") =>
     ({ params, query }: {
       readonly params: { readonly stop_id: StopId }
-      readonly query: {
-        readonly after?: number
-        readonly before?: number
-        readonly route_id?: RouteId
-        readonly limit?: number
-      }
+      readonly query: WhenQuery & { readonly route_id?: RouteId }
     }) =>
       Effect.gen(function*() {
-        const window = yield* resolveWindow(query.after, query.before)
         const { feed, status, timetable } = yield* context
+        const when = yield* resolveWhen(feed, query, 20)
         const stop = yield* findStop(feed, params.stop_id)
         if (query.route_id !== undefined) yield* findRoute(feed, query.route_id)
         const events = Timetable.stopEvents(timetable, stop.id, kind, {
-          window,
-          routeId: query.route_id,
-          limit: query.limit ?? 20
+          ...when,
+          routeId: query.route_id
         })
         return {
           stop: Present.stop(feed, stop),
           events: events.map((e) => Present.stopEvent(feed, e)),
-          window: {
-            after: Time.formatInstant(window.from, feed.timeZone),
-            before: Time.formatInstant(window.to, feed.timeZone)
-          },
+          window: presentWindow(feed, when.window),
           realtime: status,
           generated_at: yield* generatedAt(feed)
         }
@@ -187,22 +205,16 @@ export const ServiceHandlers = HttpApiBuilder.group(
           if (query.origin === query.destination) {
             return yield* new Errors.InvalidRequest({ detail: "`origin` and `destination` must be different stops" })
           }
-          const window = yield* resolveWindow(query.after, query.before)
           const { feed, status, timetable } = yield* context
+          const when = yield* resolveWhen(feed, query, 10)
           const origin = yield* findStop(feed, query.origin)
           const destination = yield* findStop(feed, query.destination)
-          const trips = Timetable.directTrips(timetable, origin.id, destination.id, {
-            window,
-            limit: query.limit ?? 10
-          })
+          const trips = Timetable.directTrips(timetable, origin.id, destination.id, when)
           return {
             origin: Present.stop(feed, origin),
             destination: Present.stop(feed, destination),
             trips: trips.map((t) => Present.directTrip(feed, t)),
-            window: {
-              after: Time.formatInstant(window.from, feed.timeZone),
-              before: Time.formatInstant(window.to, feed.timeZone)
-            },
+            window: presentWindow(feed, when.window),
             realtime: status,
             generated_at: yield* generatedAt(feed)
           }

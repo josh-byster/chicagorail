@@ -41,6 +41,24 @@ describe("stopEvents", () => {
   })
 })
 
+describe("serviceDay", () => {
+  const day = (d: string, now: R.Snapshot["fetchedAt"]) =>
+    T.stopEvents({ feed, snapshot: noRealtime }, stop("B"), "departure", {
+      ...T.serviceDay(feed, date(d), now),
+      limit: Number.POSITIVE_INFINITY
+    }).map((e) => `${e.trip.id} ${e.serviceDate}`)
+
+  it("is what's still to come today, through tonight's last train and no further", () => {
+    assert.deepStrictEqual(day("2026-11-27", at("2026-11-27", "18:40")), ["T1 2026-11-27", "T2 2026-11-27"])
+  })
+
+  it("is all of another day, from the night before's trains on", () => {
+    const now = at("2026-11-26", "12:00")
+    assert.deepStrictEqual(day("2026-11-28", now), ["T2 2026-11-27", "T4 2026-11-28"])
+    assert.strictEqual(day("2026-11-27", now).at(-1), "T2 2026-11-27")
+  })
+})
+
 describe("directTrips", () => {
   const trips = (snapshot: R.Snapshot, from: string, limit = 5) =>
     T.directTrips({ feed, snapshot }, stop("A"), stop("D"), {

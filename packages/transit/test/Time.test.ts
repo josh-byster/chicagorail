@@ -71,6 +71,14 @@ describe("instants in America/Chicago", () => {
     assert.strictEqual(at("2026-11-01", "22:15:00"), "2026-11-01T22:15:00-06:00")
   })
 
+  it("finds midnight, on the days the clocks change too", () => {
+    const midnight = (d: string) => Time.formatInstant(Time.midnightOf(date(d), chicago), chicago)
+    assert.strictEqual(midnight("2026-11-27"), "2026-11-27T00:00:00-06:00")
+    assert.strictEqual(midnight("2026-03-08"), "2026-03-08T00:00:00-06:00")
+    assert.strictEqual(midnight("2026-03-09"), "2026-03-09T00:00:00-05:00")
+    assert.strictEqual(midnight("2026-11-01"), "2026-11-01T00:00:00-05:00")
+  })
+
   it("finds the local date of an instant, including late evening", () => {
     // 23:30 Chicago is 05:30 UTC the next day: the local date must not roll over
     const lateEvening = Time.instantOf(date("2026-11-27"), time("23:30:00"), chicago)

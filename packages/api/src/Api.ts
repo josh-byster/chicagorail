@@ -62,12 +62,22 @@ const NearParam = Schema.String.annotate({ description: "A point as `lat,lon`, e
   )
 )
 
+/**
+ * A whole service day instead of a window: what's still to come today, or all
+ * of another day, including trains after the next midnight
+ */
+const ServiceDay = Schema.optionalKey(Model.ServiceDate)
+
+const SERVICE_DAY =
+  "With `service_date` instead of `after` and `before`: that whole service day (what's still to come, if it's today), through its trains after midnight, with no limit unless `limit` is given."
+
 const eventQuery = {
   after: Schema.optionalKey(InstantParam).annotate({ description: "Start of the window (inclusive). Default: now" }),
   before: Schema.optionalKey(InstantParam).annotate({
     description: "End of the window (exclusive). Default: 24 hours after `after`. At most 48 hours after `after`"
   }),
   route_id: Schema.optionalKey(RouteId),
+  service_date: ServiceDay,
   limit: Schema.optionalKey(Limit(100, 20))
 }
 
@@ -127,7 +137,7 @@ export class ServiceGroup extends HttpApiGroup.make("service")
     }).annotateMerge(OpenApi.annotations({
       summary: "Trains a rider can board at a stop",
       description:
-        "Ordered by scheduled departure. Excludes trains ending here and stops where pickup is not allowed. Includes trains of the previous service day that run past midnight."
+        "Ordered by when they are expected to leave. Excludes trains ending here and stops where pickup is not allowed. Includes trains of the previous service day that run past midnight. " + SERVICE_DAY
     })),
     HttpApiEndpoint.get("arrivals", "/stops/:stop_id/arrivals", {
       params: { stop_id: StopId },
@@ -136,7 +146,9 @@ export class ServiceGroup extends HttpApiGroup.make("service")
       error: [Errors.StopNotFound, Errors.RouteNotFound, Errors.InvalidRequest]
     }).annotateMerge(OpenApi.annotations({
       summary: "Trains a rider can get off at a stop",
-      description: "Ordered by scheduled arrival. Excludes trains starting here and stops where drop off is not allowed."
+      description:
+        "Ordered by when they are expected to arrive. Excludes trains starting here and stops where drop off is not allowed. " +
+        SERVICE_DAY
     })),
     HttpApiEndpoint.get("directTrips", "/trips", {
       query: {
@@ -144,13 +156,16 @@ export class ServiceGroup extends HttpApiGroup.make("service")
         destination: StopId,
         after: eventQuery.after,
         before: eventQuery.before,
+        service_date: ServiceDay,
         limit: Schema.optionalKey(Limit(50, 10))
       },
       success: Model.DirectTripsResponse,
       error: [Errors.StopNotFound, Errors.InvalidRequest]
     }).annotateMerge(OpenApi.annotations({
       summary: "Direct trains between two stops",
-      description: "One train, no transfers, departing the origin within the window, ordered by departure."
+      description:
+        "One train, no transfers, departing the origin within the window, ordered by when they are expected to leave. " +
+        SERVICE_DAY
     })),
     HttpApiEndpoint.get("getCurrentTrip", "/trips/:trip_id", {
       params: { trip_id: TripId },

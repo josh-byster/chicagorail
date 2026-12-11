@@ -391,6 +391,14 @@
             "required": false
           },
           {
+            "name": "service_date",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/ServiceDate_1"
+            },
+            "required": false
+          },
+          {
             "name": "limit",
             "in": "query",
             "schema": {
@@ -457,7 +465,7 @@
             }
           }
         },
-        "description": "Ordered by scheduled departure. Excludes trains ending here and stops where pickup is not allowed. Includes trains of the previous service day that run past midnight.",
+        "description": "Ordered by when they are expected to leave. Excludes trains ending here and stops where pickup is not allowed. Includes trains of the previous service day that run past midnight. With `service_date` instead of `after` and `before`: that whole service day (what's still to come, if it's today), through its trains after midnight, with no limit unless `limit` is given.",
         "summary": "Trains a rider can board at a stop"
       }
     },
@@ -505,6 +513,14 @@
             "required": false
           },
           {
+            "name": "service_date",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/ServiceDate_1"
+            },
+            "required": false
+          },
+          {
             "name": "limit",
             "in": "query",
             "schema": {
@@ -571,7 +587,7 @@
             }
           }
         },
-        "description": "Ordered by scheduled arrival. Excludes trains starting here and stops where drop off is not allowed.",
+        "description": "Ordered by when they are expected to arrive. Excludes trains starting here and stops where drop off is not allowed. With `service_date` instead of `after` and `before`: that whole service day (what's still to come, if it's today), through its trains after midnight, with no limit unless `limit` is given.",
         "summary": "Trains a rider can get off at a stop"
       }
     },
@@ -615,6 +631,14 @@
               "type": "string",
               "description": "ISO 8601 date-time with an explicit offset or Z, e.g. 2026-11-27T17:00:00-06:00",
               "format": "date-time"
+            },
+            "required": false
+          },
+          {
+            "name": "service_date",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/ServiceDate_1"
             },
             "required": false
           },
@@ -678,7 +702,7 @@
             }
           }
         },
-        "description": "One train, no transfers, departing the origin within the window, ordered by departure.",
+        "description": "One train, no transfers, departing the origin within the window, ordered by when they are expected to leave. With `service_date` instead of `after` and `before`: that whole service day (what's still to come, if it's today), through its trains after midnight, with no limit unless `limit` is given.",
         "summary": "Direct trains between two stops"
       }
     },
