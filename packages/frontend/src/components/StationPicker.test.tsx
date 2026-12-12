@@ -6,18 +6,19 @@ import { render } from '@/test/utils/render';
 import { api } from '@/lib/api';
 import { StationPickerProvider } from './StationPicker';
 import { TripFields } from './TripPlanner';
-import { useTripParams } from '@/hooks/useTripParams';
+import { useHomeQuestion } from '@/hooks/useHomeQuestion';
 import type { Stop } from '@/types/transit';
 
 const northbrook: Stop = { stop_id: 'NB', stop_name: 'Northbrook', stop_desc: '', also_known_as: [] };
 const union: Stop = { ...northbrook, stop_id: 'CUS', stop_name: 'Chicago Union Station' };
 const aurora: Stop = { ...northbrook, stop_id: 'AURORA', stop_name: 'Aurora' };
 function Planner() {
-  const params = useTripParams();
+  const { question, dispatch } = useHomeQuestion();
   const location = useLocation();
   return <>
-    <TripFields fromStop={params.fromId ? northbrook : null} toStop={params.toId ? union : null}
-      onClearFrom={() => params.setFrom(null)} onClearTo={() => params.setTo(null)} onSwap={params.swap} />
+    <TripFields fromStop={question.from ? northbrook : null} toStop={question.to ? union : null}
+      onClearFrom={() => dispatch({ type: 'clear', field: 'from' })} onClearTo={() => dispatch({ type: 'clear', field: 'to' })}
+      onSwap={() => dispatch({ type: 'swap' })} />
     <output data-testid="url">{location.search}</output>
   </>;
 }

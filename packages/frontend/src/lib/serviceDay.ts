@@ -19,8 +19,8 @@ export function calendarDate(day: string): Date {
 export const dayOf = (date: Date): string => format(date, APP_CONFIG.dateFormats.url);
 
 /** The day a URL asks for; today when it doesn't say or isn't a real date */
-export function dayFrom(param: string | null): string {
-  return param && /^\d{4}-\d{2}-\d{2}$/.test(param) && dayOf(calendarDate(param)) === param ? param : chicagoToday();
+export function dayFrom(param: string | null, today: string = chicagoToday()): string {
+  return param && /^\d{4}-\d{2}-\d{2}$/.test(param) && dayOf(calendarDate(param)) === param ? param : today;
 }
 
 export const isToday = (day: string) => day === chicagoToday();

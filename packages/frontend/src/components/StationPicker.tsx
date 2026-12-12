@@ -10,9 +10,10 @@ import { useCallback, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import * as Dialog from '@radix-ui/react-dialog';
 import { Command as CommandPrimitive } from 'cmdk';
-import { forStations, homePath } from '@/lib/links';
+import { pathAfter } from '@/lib/homeQuestion';
 import { aliasFor } from '@/lib/stations';
-import { useTripParams } from '@/hooks/useTripParams';
+import { chicagoToday } from '@/lib/time';
+import { useHomeQuestion } from '@/hooks/useHomeQuestion';
 import { cn } from '@/lib/utils';
 import { MapPin, Search, X } from 'lucide-react';
 import { Command, CommandEmpty, CommandGroup, CommandItem, CommandList } from '@/components/ui/command';
@@ -46,7 +47,10 @@ export function StationPickerProvider({ children }: { children: React.ReactNode 
       addRecentStop(stop);
 
       close();
-      navigate(homePath(forStations({ [field]: stop.stop_id }), searchParams), { viewTransition: true });
+      // From any page, the home page's question with this station in it
+      navigate(pathAfter(searchParams, { type: 'choose', field, stopId: stop.stop_id }, chicagoToday()), {
+        viewTransition: true,
+      });
     },
     [field, addRecentStop, searchParams, navigate, close]
   );
@@ -104,7 +108,7 @@ export function StationSearch({
   icon,
 }: StationSearchProps) {
   const inline = variant === 'inline';
-  const { fromId, toId, dateString } = useTripParams();
+  const { from: fromId, to: toId, date: dateString } = useHomeQuestion().question;
   const fixedId = field === 'to' ? fromId : toId;
   const { stops, unreachable, connectsWith, isChecking, isUnchecked, retry } = useStationSearch(
     query,

@@ -34,15 +34,6 @@ export function withQuery(search: string | URLSearchParams, changes: HomeQuery):
   return params;
 }
 
-/** Asking about other stations: whatever train or line was being looked at no longer applies */
-export const forStations = (stations: Pick<HomeQuery, 'from' | 'to'>): HomeQuery => ({
-  ...stations,
-  route: null,
-  train: null,
-  service_date: null,
-  view: null,
-});
-
 /** The home page, with changes to the query it's coming from */
 export function homePath(changes: HomeQuery, search: string | URLSearchParams = ''): string {
   const query = withQuery(search, changes).toString();

@@ -3,8 +3,9 @@
  */
 
 import { createContext, useContext } from 'react';
+import type { StationField } from '@/lib/homeQuestion';
 
-export type StationField = 'from' | 'to';
+export type { StationField };
 
 export type OpenPicker = (field: StationField) => void;
 

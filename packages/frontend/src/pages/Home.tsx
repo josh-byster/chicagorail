@@ -33,7 +33,6 @@ import { StationDots } from '@/components/StationDots';
 import { DateChooser, TrainRow, TripFields } from '@/components/TripPlanner';
 import { StationSearch } from '@/components/StationPicker';
 import { DirectionSwitch } from '@/components/DirectionSwitch';
-import type { StationField } from '@/hooks/useStationPicker';
 import type { RunningTrain, Stop } from '@/types/transit';
 import type { EntryPoint } from '@/lib/links';
 import { bySoonestArrival, defaultInbound, trainMatches } from '@/lib/vehicles';
@@ -45,10 +44,10 @@ import { BottomSheet, type BottomSheetHandle } from '@/components/BottomSheet';
 import { useStop } from '@/hooks/useStop';
 import { useStationSearch } from '@/hooks/useStations';
 import { aliasFor } from '@/lib/stations';
-import { useRecentStops } from '@/hooks/useRecent';
 import { useSavedTrips } from '@/hooks/useSavedTrips';
-import { useTripParams } from '@/hooks/useTripParams';
-import { chicagoHour } from '@/lib/serviceDay';
+import { useHomeQuestion } from '@/hooks/useHomeQuestion';
+import type { StationField } from '@/lib/homeQuestion';
+import { chicagoHour, dayOf } from '@/lib/serviceDay';
 import { useSEO } from '@/hooks/useSEO';
 
 function useMediaQuery(query: string) {
@@ -65,29 +64,12 @@ function useMediaQuery(query: string) {
 const LiveMap = lazy(() => import('@/components/LiveMap'));
 
 export function Home() {
-  const {
-    fromId,
-    toId,
-    routeId,
-    selectedDate,
-    dateString,
-    isToday,
-    isTomorrow,
-    dateLabel,
-    search,
-    setFrom,
-    setTo,
-    setDate,
-    setRoute,
-    swap,
-    setStops,
-    entry,
-    enter,
-    trainId,
-    serviceDate,
-    setTrain,
-    reset,
-  } = useTripParams();
+  const { question, screen, asking, dispatch, choose, selectedDate, isToday, isTomorrow, dateLabel, search } =
+    useHomeQuestion();
+  const { from: fromId, to: toId, route: routeId, date: dateString } = question;
+  const trainId = question.train?.tripId ?? null;
+  const serviceDate = question.train?.serviceDate ?? null;
+  const setRoute = (route: string | undefined) => dispatch({ type: 'setRoute', route });
 
   const { vehicles } = useVehicles();
   const large = useMediaQuery('(min-width: 1024px)');
@@ -114,36 +96,19 @@ export function Home() {
   /** An answer opened from the map: make sure the sheet is up far enough to see it */
   const showResults = () => sheet.current?.reveal(1);
 
-  const isEmpty = !fromId && !toId;
-  /** Which station a way in is waiting for; null once it has what it needs */
-  const asking: StationField | null =
-    entry === 'trip'
-      ? !fromId ? 'from' : !toId ? 'to' : null
-      : entry === 'departures' && isEmpty ? 'from'
-      : entry === 'arrivals' && isEmpty ? 'to'
-      : null;
-
-  /** Answers what's being asked; planning a trip then asks for the other end */
-  const answer = (id: string) => {
-    if (asking === 'from') setStops({ from: id, view: entry === 'trip' && !toId ? 'trip' : null });
-    else if (id !== fromId) setStops({ to: id });
-  };
-
-  const pickStation = (id: string) => {
-    if (asking && !trainId) answer(id);
-    else setStops({ from: id, to: null });
+  const pickStation = (stopId: string) => {
+    dispatch({ type: 'pickStation', stopId });
     if (!large) showResults();
   };
 
   const openTrain = (tripId: string, day: string) => {
-    setTrain({ tripId, serviceDate: day });
+    dispatch({ type: 'openTrain', tripId, serviceDate: day });
     if (!large) showResults();
   };
 
   const { data: fromStop } = useStop(fromId);
   const { data: toStop } = useStop(toId);
   const { data: savedTrips } = useSavedTrips();
-  const { addRecentStop } = useRecentStops();
 
   const showTrips = !!fromId && !!toId;
   const showDepartures = !!fromId && !toId;
@@ -176,15 +141,10 @@ export function Home() {
   const boardId = showArrivals ? toId : fromId;
 
   /** Nothing chosen yet: the map is the page. Once there's an answer it steps back to a hero above it. */
-  const exploring = isEmpty && !trainId && !entry;
+  const exploring = screen.kind === 'start';
 
   /** One step back: from a train to whatever was open under it, from an answer to the start (and today) */
-  const goBack = () => {
-    // From a train opened off a board, trip or list, back to that; otherwise back to the start
-    if (trainId && (fromId || toId || entry)) setTrain(null);
-    else if (entry === 'trip' && asking === 'to') setStops({ from: null, view: 'trip' });
-    else reset();
-  };
+  const goBack = () => dispatch({ type: 'back' });
   const goBackRef = useRef(goBack);
   useEffect(() => {
     goBackRef.current = goBack;
@@ -284,7 +244,7 @@ export function Home() {
     ));
 
   const onEnter = (next: EntryPoint) => {
-    enter(next);
+    dispatch({ type: 'enter', entry: next });
     // A station search needs the room; the live list shares the screen with the map
     if (!large) sheet.current?.reveal(next === 'live' ? 1 : 2);
   };
@@ -340,7 +300,7 @@ export function Home() {
             <button
               key={`${t.origin.stop_id}-${t.destination.stop_id}`}
               type="button"
-              onClick={() => setStops({ from: t.origin.stop_id, to: t.destination.stop_id })}
+              onClick={() => dispatch({ type: 'pickTrip', from: t.origin.stop_id, to: t.destination.stop_id })}
               className="inline-flex h-9 max-w-full items-center gap-1.5 rounded-full border bg-background px-3.5 text-sm font-medium shadow-xs transition-colors hover:bg-accent"
             >
               <Bookmark className="size-3.5 shrink-0 text-muted-foreground" />
@@ -361,7 +321,7 @@ export function Home() {
               type="button"
               onClick={() => {
                 setQuery('');
-                setStops({ from: st.stop_id, to: null });
+                dispatch({ type: 'pickStation', stopId: st.stop_id });
               }}
               className="flex items-center gap-3 rounded-lg px-2 py-2.5 text-left transition-colors hover:bg-accent"
             >
@@ -405,11 +365,7 @@ export function Home() {
   }
   const searching = asking ?? editing;
   const pickInline = (stop: Stop) => {
-    if (asking) {
-      addRecentStop(stop);
-      answer(stop.stop_id);
-    } else if (editing === 'to') setTo(stop);
-    else setFrom(stop);
+    if (searching) choose(searching, stop);
     setEditing(null);
     setStationQuery('');
   };
@@ -456,7 +412,7 @@ export function Home() {
             serviceDate={serviceDate ?? undefined}
             onStationSelect={pickStation}
           />
-        ) : entry === 'live' && isEmpty ? (
+        ) : screen.kind === 'live' ? (
           live
         ) : (
           <>
@@ -494,16 +450,16 @@ export function Home() {
                     }}
                     fromStop={fromStop}
                     toStop={toStop}
-                    onClearFrom={() => setFrom(null)}
-                    onClearTo={() => setTo(null)}
-                    onSwap={swap}
+                    onClearFrom={() => dispatch({ type: 'clear', field: 'from' })}
+                    onClearTo={() => dispatch({ type: 'clear', field: 'to' })}
+                    onSwap={() => dispatch({ type: 'swap' })}
                   />
                   <div>
                     <DateChooser
                       selectedDate={selectedDate}
                       isToday={isToday}
                       isTomorrow={isTomorrow}
-                      onDateChange={setDate}
+                      onDateChange={(date) => date && dispatch({ type: 'setDate', date: dayOf(date) })}
                     />
                   </div>
                 </div>
