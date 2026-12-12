@@ -53,6 +53,8 @@ test.describe('Ways in @phone', () => {
     await pick(page, 'northb', 'Northbrook');
     await back(page);
     await expect(page).toHaveURL(/\?view=trip$/);
+    // The URL changes before the screen does
+    await expect(page.getByText('From', { exact: true })).toBeVisible();
     await back(page);
     await expect(page).toHaveURL(/\/$/);
     await page.getByRole('button', { name: 'Station' }).click();
@@ -72,10 +74,14 @@ test.describe('Ways in @phone', () => {
 
 test('the search box keeps focus from one end of a trip to the other', async ({ page }) => {
   await enter(page, 'Plan a trip');
+  const search = (name: string) => page.getByRole('combobox', { name });
+  await expect(search('From: search stations')).toBeFocused();
   await page.keyboard.type('northb');
+  await expect(page.getByRole('option')).toHaveCount(1);
   await page.keyboard.press('Enter');
-  await expect(page.getByText('Northbrook to', { exact: true })).toBeVisible();
+  await expect(search('Northbrook to: search stations')).toBeFocused();
   await page.keyboard.type('deer');
+  await expect(page.getByRole('option')).toHaveCount(1);
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/to=DEERFIELD/);
 });
