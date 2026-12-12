@@ -22,13 +22,13 @@ import {
   Moon,
   Search,
   Sun,
-  TrainFront,
   X,
 } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { setDark, useDark } from '@/lib/theme';
 import { StationBoard } from '@/components/StationBoard';
 import { EntryPoints } from '@/components/EntryPoints';
+import { Logo } from '@/components/Logo';
 import { StationDots } from '@/components/StationDots';
 import { DateChooser, TrainRow, TripFields } from '@/components/TripPlanner';
 import { StationSearch } from '@/components/StationPicker';
@@ -243,9 +243,7 @@ export function Home() {
   const start = (
     <div className="flex flex-col gap-4 p-5 pt-2 lg:gap-6 lg:pt-5">
       <div className="flex items-center gap-2.5">
-        <span className="flex size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-          <TrainFront className="size-4.5" />
-        </span>
+        <Logo className="size-8" />
         <span className="font-semibold tracking-tight">Chicago Rail</span>
         <button
           type="button"
@@ -390,7 +388,7 @@ export function Home() {
           <ArrowLeft className="size-5" />
         </button>
         <span className="flex items-center gap-2 font-semibold tracking-tight">
-          <TrainFront className="size-4.5 text-muted-foreground" />
+          <Logo className="size-5" />
           Chicago Rail
         </span>
       </div>

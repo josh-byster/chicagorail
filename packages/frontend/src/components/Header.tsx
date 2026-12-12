@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
-import { Bookmark, Search, TrainFront } from 'lucide-react';
+import { Bookmark, Search } from 'lucide-react';
+import { Logo } from '@/components/Logo';
 import { useStationPicker } from '@/hooks/useStationPicker';
 import { cn } from '@/lib/utils';
 
@@ -30,9 +31,7 @@ export function Header() {
     >
       <div className="mx-auto flex h-14 w-full max-w-6xl items-center gap-3 px-4 sm:px-6">
         <Link to="/" className="flex items-center gap-2 rounded-md outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
-          <span className="flex size-7 items-center justify-center rounded-md bg-primary text-primary-foreground">
-            <TrainFront className="size-4" />
-          </span>
+          <Logo className="size-7" />
           <span className="text-sm font-semibold tracking-tight">Chicago Rail</span>
         </Link>
 
