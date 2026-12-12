@@ -120,6 +120,8 @@ describe("MCP tools", () => {
       yield* TestClock.setTime(at("2026-11-25", "00:30"))
       const { body } = yield* call("trip_status", { trip_id: "T2" })
       assert.strictEqual(body["service_date"], "2026-11-24")
+      // It isn't reporting a position, so where it is comes from the clock, and says so
+      assert.deepStrictEqual(body["progress"], { state: "running", at_or_next_stop: "Chicago Union Station", source: "schedule" })
     }).pipe(Effect.scoped))
 
   it.effect("a train that doesn't run that day is trip_not_found", () =>

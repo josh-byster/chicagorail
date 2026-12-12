@@ -34,6 +34,7 @@ export const StopRef = Schema.Struct({
 
 export const RouteRef = Schema.Struct({
   route_id: RouteId,
+  name: Schema.String.annotate({ description: "What to call the line: its long name, else its short name, else its id" }),
   short_name: nullable(Schema.String),
   long_name: nullable(Schema.String),
   color: nullable(Schema.String).annotate({ description: "Six hex digits without #, e.g. 2E8B57" }),
@@ -70,9 +71,12 @@ export const StopListItem = Schema.Struct({
 export const TripRef = Schema.Struct({
   trip_id: TripId,
   route_id: RouteId,
-  headsign: nullable(Schema.String),
+  headsign: Schema.String.annotate({ description: "Where the train says it's going: its headsign, else its last stop" }),
   short_name: nullable(Schema.String).annotate({ description: "The number riders know the train by, e.g. 1200" }),
   direction_id: nullable(Schema.Literals([0, 1])),
+  direction: nullable(Schema.Literals(["inbound", "outbound"])).annotate({
+    description: "inbound: toward downtown Chicago (Metra's direction_id 1); outbound: away from it"
+  }),
   origin: StopRef,
   destination: StopRef
 }).annotate({ identifier: "TripRef" })
@@ -152,11 +156,16 @@ export const DirectTripsResponse = Schema.Struct({
   generated_at: IsoDateTime
 }).annotate({ identifier: "DirectTripsResponse" })
 
+const LiveTime = Schema.Struct({ scheduled: IsoDateTime, realtime: Realtime })
+
 export const TripCall = Schema.Struct({
   stop: StopRef,
   stop_sequence: Schema.Int,
-  arrival: Schema.Struct({ scheduled: IsoDateTime, realtime: Realtime }),
-  departure: Schema.Struct({ scheduled: IsoDateTime, realtime: Realtime }),
+  arrival: LiveTime,
+  departure: LiveTime,
+  time: LiveTime.annotate({
+    description: "The time to show for this stop: leaving it if it's the first, else reaching it"
+  }),
   pickup: BoardingRule,
   drop_off: BoardingRule
 }).annotate({ identifier: "TripCall" })
@@ -194,6 +203,19 @@ export const VehiclesResponse = Schema.Struct({
   generated_at: IsoDateTime
 }).annotate({ identifier: "VehiclesResponse" })
 
+export const Progress = Schema.Struct({
+  state: Schema.Literals(["not_started", "running", "finished", "canceled"]),
+  stop_index: nullable(Schema.Int).annotate({
+    description: "While running: which of `calls` the train is at or heading to, from 0. Never a stop it is skipping"
+  }),
+  source: nullable(Schema.Literals(["reported", "schedule"])).annotate({
+    description: "While running: reported when Metra says where the train is, schedule when it's worked out from the clock"
+  })
+}).annotate({
+  identifier: "Progress",
+  description: "Where the train is along its run as of `generated_at`, by when things are expected rather than scheduled"
+})
+
 export const TripInstanceResponse = Schema.Struct({
   trip: TripRef,
   route: RouteRef,
@@ -204,8 +226,9 @@ export const TripInstanceResponse = Schema.Struct({
   calls: Schema.Array(TripCall),
   vehicle: nullable(VehiclePosition).annotate({ description: "Where the train is, when it's out there reporting" }),
   stop_index: nullable(Schema.Int).annotate({
-    description: "Which of `calls` the train is at or heading to, from 0; null unless `vehicle` says where it is"
+    description: "Which of `calls` the train is at or heading to, from 0; null unless `vehicle` says where it is. See `progress` for every run"
   }),
+  progress: Progress,
   realtime: RealtimeStatus,
   generated_at: IsoDateTime
 }).annotate({ identifier: "TripInstanceResponse" })

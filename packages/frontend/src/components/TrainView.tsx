@@ -19,7 +19,6 @@ import { Badge } from '@/components/ui/badge';
 import { StatusBadge } from '@/components/Realtime';
 import { expected, isShifted } from '@/lib/liveTime';
 import * as serviceDay from '@/lib/serviceDay';
-import { tripProgress } from '@/lib/trainInfo';
 import { JourneyBar } from '@/components/JourneyBar';
 
 interface TrainViewProps {
@@ -84,8 +83,9 @@ export function TrainView({ tripId, serviceDate, onStationSelect }: TrainViewPro
   const origin = stops[0];
   const terminus = stops[stops.length - 1];
 
-  const { nextIndex, isRunning } = tripProgress(trip, now);
-
+  // Where it is comes from the API, the same answer the live list and the MCP server get
+  const isRunning = trip.progress.state === 'running';
+  const nextIndex = trip.progress.stop_index ?? -1;
   const nextStop = nextIndex >= 0 ? stops[nextIndex] : undefined;
 
   return (
@@ -154,7 +154,7 @@ export function TrainView({ tripId, serviceDate, onStationSelect }: TrainViewPro
         </ol>
       </Card>
 
-      {serviceDay.isToday(trip.service_date) && <LineAlerts alerts={trip.lineAlerts} />}
+      <LineAlerts alerts={trip.lineAlerts} />
     </Screen>
   );
 }

@@ -20,6 +20,7 @@ const direction = (d: number | undefined): 0 | 1 | null => (d === 0 || d === 1 ?
 
 export const routeRef = (r: F.Route): Wire<typeof Model.RouteRef> => ({
   route_id: r.id,
+  name: r.longName ?? r.shortName ?? r.id,
   short_name: nullable(r.shortName),
   long_name: nullable(r.longName),
   color: nullable(r.color),
@@ -54,15 +55,22 @@ export const stop = (feed: F.Feed, s: F.Stop): Wire<typeof Model.Stop> => ({
   route_ids: feed.routes.filter((r) => feed.routesByStop.get(s.id)?.has(r.id) === true).map((r) => r.id)
 })
 
-export const tripRef = (feed: F.Feed, trip: F.Trip): Wire<typeof Model.TripRef> => ({
-  trip_id: trip.id,
-  route_id: trip.routeId,
-  headsign: nullable(trip.headsign),
-  short_name: nullable(F.trainNumber(trip)),
-  direction_id: direction(trip.directionId),
-  origin: stopRefById(feed, (trip.stopTimes[0] as F.StopTime).stopId),
-  destination: stopRefById(feed, (trip.stopTimes[trip.stopTimes.length - 1] as F.StopTime).stopId)
-})
+/** Metra's direction_id 1 runs toward downtown Chicago */
+const towardDowntown = (d: number | undefined) => (d === 1 ? "inbound" : d === 0 ? "outbound" : null)
+
+export const tripRef = (feed: F.Feed, trip: F.Trip): Wire<typeof Model.TripRef> => {
+  const destination = stopRefById(feed, (trip.stopTimes[trip.stopTimes.length - 1] as F.StopTime).stopId)
+  return {
+    trip_id: trip.id,
+    route_id: trip.routeId,
+    headsign: trip.headsign ?? destination.name,
+    short_name: nullable(F.trainNumber(trip)),
+    direction_id: direction(trip.directionId),
+    direction: towardDowntown(trip.directionId),
+    origin: stopRefById(feed, (trip.stopTimes[0] as F.StopTime).stopId),
+    destination
+  }
+}
 
 export const realtime = (prediction: Realtime.Prediction, feed: F.Feed): Wire<typeof Model.Realtime> =>
   prediction.state === "scheduled" || prediction.state === "canceled" || prediction.state === "skipped"
@@ -134,22 +142,30 @@ export const directTrip = (feed: F.Feed, t: Timetable.DirectTrip): Wire<typeof M
   stops_between: t.stopsBetween
 })
 
+const progress = (p: Timetable.Progress): Wire<typeof Model.Progress> =>
+  p.state === "running"
+    ? { state: p.state, stop_index: p.stopIndex, source: p.source }
+    : { state: p.state, stop_index: null, source: null }
+
 export const trainRun = (
   feed: F.Feed,
   run: Timetable.TrainRun
-): Omit<Wire<typeof Model.TripInstanceResponse>, "line_alerts" | "realtime" | "generated_at"> => ({
+): Omit<Wire<typeof Model.TripInstanceResponse>, "realtime" | "generated_at"> => ({
   ...train(feed, run),
   canceled: run.canceled,
   alerts: run.alerts.map(alert),
+  line_alerts: run.lineAlerts.map(alert),
   calls: run.calls.map((c) => ({
     stop: stopRefById(feed, c.stopTime.stopId),
     stop_sequence: c.stopTime.sequence,
     arrival: liveTime(feed, c.arrival),
     departure: liveTime(feed, c.departure),
+    time: liveTime(feed, c.time),
     ...boardingRules(c.stopTime)
   })),
   vehicle: run.vehicle === undefined ? null : position(feed, run.vehicle.vehicle),
-  stop_index: nullable(run.vehicle?.stopIndex)
+  stop_index: nullable(run.vehicle?.stopIndex),
+  progress: progress(run.progress)
 })
 
 export const runningTrain = (feed: F.Feed, t: Timetable.RunningTrain): Wire<typeof Model.VehicleInService> => ({

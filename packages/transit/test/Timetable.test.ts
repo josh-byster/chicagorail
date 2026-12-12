@@ -5,7 +5,7 @@ import type { Trip } from "../src/Feed.ts"
 import type { TripId } from "../src/Ids.ts"
 import * as R from "../src/Realtime.ts"
 import * as T from "../src/Timetable.ts"
-import { at, date, feed, stop, trip } from "./support/fixture.ts"
+import { at, date, feed, route, stop, trip } from "./support/fixture.ts"
 
 const friday = date("2026-11-27")
 
@@ -114,6 +114,79 @@ describe("currentTrainRun", () => {
   it("fails for a trip that isn't running or doesn't exist", () => {
     assert.strictEqual(run("T6", "2026-11-25", "12:00"), "TripNotRunning")
     assert.strictEqual(run("NOPE", "2026-11-25", "12:00"), "TripNotFound")
+  })
+})
+
+describe("trainRun", () => {
+  // T1: A 18:30, B 18:40 (leaves 18:41), C 18:50, D 19:00
+  const runAt = (time: string, snapshot: R.Snapshot = noRealtime) =>
+    Result.getOrThrow(T.trainRun({ feed, snapshot }, trip("T1"), friday, at("2026-11-27", time)))
+  const progress = (time: string, snapshot?: R.Snapshot) => runAt(time, snapshot).progress
+
+  it("times each stop as riders mean it: leaving the first, reaching the rest", () => {
+    const { calls } = runAt("18:00")
+    assert.deepStrictEqual(calls.map((c) => c.time.scheduled), [
+      at("2026-11-27", "18:30"),
+      at("2026-11-27", "18:40"),
+      at("2026-11-27", "18:50"),
+      at("2026-11-27", "19:00")
+    ])
+  })
+
+  it("goes by the clock when the train doesn't say where it is", () => {
+    assert.deepStrictEqual(progress("18:20"), { state: "not_started" })
+    assert.deepStrictEqual(progress("18:35"), { state: "running", stopIndex: 1, source: "schedule" })
+    assert.deepStrictEqual(progress("19:10"), { state: "finished" })
+  })
+
+  it("is still running past its scheduled arrival while it is late", () => {
+    const snapshot = withUpdates(at("2026-11-27", "19:05"), late("T1", 1200))
+    assert.deepStrictEqual(progress("19:12", snapshot), { state: "running", stopIndex: 3, source: "schedule" })
+  })
+
+  it("is never heading for a stop it skips, nor anywhere when canceled", () => {
+    const skipping = withUpdates(at("2026-11-27", "18:35"), {
+      ...late("T1", 0),
+      stopTimeUpdates: [{ stopSequence: 2, relationship: "skipped" }]
+    })
+    assert.deepStrictEqual(progress("18:35", skipping), { state: "running", stopIndex: 2, source: "schedule" })
+    const canceled = withUpdates(at("2026-11-27", "18:35"), { ...late("T1", 0), canceled: true })
+    assert.deepStrictEqual(progress("18:35", canceled), { state: "canceled" })
+  })
+
+  it("is where it says it is, over the clock", () => {
+    const fetchedAt = at("2026-11-27", "18:52")
+    const snapshot: R.Snapshot = {
+      ...noRealtime,
+      fetchedAt,
+      vehicles: new Map([[trip("T1"), [{
+        tripId: trip("T1"),
+        startDate: friday,
+        latitude: 41.78,
+        longitude: -88.15,
+        currentStopSequence: 2,
+        timestamp: fetchedAt
+      }]]])
+    }
+    assert.deepStrictEqual(progress("18:52", snapshot), { state: "running", stopIndex: 1, source: "reported" })
+  })
+})
+
+describe("lineAlerts", () => {
+  const lineAlert: R.Alert = {
+    id: "line", title: "R1 works", text: "", activePeriods: [], routeIds: [route("R1")], stopIds: [], tripIds: []
+  }
+  const snapshot = { ...noRealtime, fetchedAt: at("2026-11-27", "18:00"), alerts: [lineAlert] }
+  const ids = (when: T.When) => T.lineAlerts({ feed, snapshot }, [stop("A"), stop("D")], when).map((a) => a.id)
+
+  it("are for today's trains: a window starting today, or today's whole service day", () => {
+    assert.deepStrictEqual(ids({ window: { from: at("2026-11-27", "18:00"), to: at("2026-11-28", "18:00") } }), ["line"])
+    assert.deepStrictEqual(ids(T.serviceDay(feed, friday, at("2026-11-27", "18:00"))), ["line"])
+  })
+
+  it("aren't for another day's trains", () => {
+    assert.deepStrictEqual(ids({ window: { from: at("2026-11-28", "07:00"), to: at("2026-11-28", "12:00") } }), [])
+    assert.deepStrictEqual(ids(T.serviceDay(feed, date("2026-11-28"), at("2026-11-27", "18:00"))), [])
   })
 })
 

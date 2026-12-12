@@ -12,6 +12,7 @@ const base = `${API_CONFIG.origin}/v1`;
 
 export const wireRoute = (route_id: string, long_name: string): Schemas['Route'] => ({
   route_id,
+  name: long_name,
   short_name: route_id,
   long_name,
   color: '005DAA',
@@ -47,6 +48,7 @@ export const wireEvent = (
     headsign: overrides.direction_id === 1 ? 'Chicago OTC' : 'Kenosha',
     short_name: null,
     direction_id: overrides.direction_id ?? 0,
+    direction: overrides.direction_id === 1 ? 'inbound' : 'outbound',
     origin: { stop_id: 'OTC', name: 'Chicago OTC' },
     destination: { stop_id: 'KENOSHA', name: 'Kenosha' },
   },

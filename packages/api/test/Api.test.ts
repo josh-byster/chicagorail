@@ -119,6 +119,29 @@ layer(ClientServices())("schedule-only", (it) => {
       assert.isNull(res.vehicle)
     }))
 
+  it.effect("a trip says how to show it: line name, headsign, direction, a time per stop, and where it is", () =>
+    Effect.gen(function*() {
+      const api = yield* client
+      yield* TestClock.setTime(at("2026-11-27", "18:45"))
+      const res = yield* api.service.getTrip({ params: { trip_id: trip("T1"), service_date: date("2026-11-27") } })
+      assert.deepStrictEqual(
+        [res.route.name, res.trip.headsign, res.trip.direction],
+        ["Line One", "Chicago Union Station", "inbound"]
+      )
+      // Leaving the first stop, reaching the rest: B is reached at 18:40 and left at 18:41
+      assert.deepStrictEqual(res.calls.map((c) => c.time.scheduled), [
+        "2026-11-27T18:30:00-06:00",
+        "2026-11-27T18:40:00-06:00",
+        "2026-11-27T18:50:00-06:00",
+        "2026-11-27T19:00:00-06:00"
+      ])
+      assert.deepStrictEqual(res.progress, { state: "running", stop_index: 2, source: "schedule" })
+      assert.isNull(res.stop_index)
+      const route2 = yield* api.service.getTrip({ params: { trip_id: trip("T4"), service_date: date("2026-11-28") } })
+      assert.deepStrictEqual([route2.route.name, route2.trip.direction], ["Line Two", "outbound"])
+      assert.deepStrictEqual(route2.progress, { state: "not_started", stop_index: null, source: null })
+    }))
+
   it.effect("a trip without a date is the run still out after midnight", () =>
     Effect.gen(function*() {
       const api = yield* client
@@ -258,6 +281,7 @@ describe("with realtime", () => {
         })
 
         const t1 = yield* api.service.getTrip({ params: { trip_id: trip("T1"), service_date: date("2026-11-27") } })
+        assert.deepStrictEqual(t1.progress, { state: "running", stop_index: 1, source: "reported" })
         assert.deepStrictEqual(t1.vehicle, {
           lat: 41.77,
           lon: -88.2,
@@ -296,6 +320,13 @@ describe("with realtime", () => {
         const res = yield* api.service.getTrip({ params: { trip_id: trip("T1"), service_date: date("2026-11-30") } })
         assert.isTrue(res.calls.every((c) => c.departure.realtime.state === "scheduled"))
         assert.isFalse(res.canceled)
+        // Nor do today's alerts, about the train or its line
+        assert.deepStrictEqual([res.alerts, res.line_alerts], [[], []])
+        const monday = yield* api.service.departures({
+          params: { stop_id: stop("D") },
+          query: { service_date: date("2026-11-30") }
+        })
+        assert.deepStrictEqual(monday.alerts, [])
       }))
   })
 })

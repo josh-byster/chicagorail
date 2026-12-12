@@ -26,6 +26,7 @@ const tripResponse = (service_date: string): Schemas['TripInstanceResponse'] => 
   calls: [],
   vehicle: null,
   stop_index: null,
+  progress: { state: 'not_started', stop_index: null, source: null },
   realtime: { configured: true, available: true, fetched_at: null },
   generated_at: `${service_date}T23:00:00-06:00`,
 });
@@ -83,24 +84,6 @@ describe('api', () => {
       ['2030-03-10', null],
       [chicagoToday(), null],
     ]);
-  });
-
-  it("gives a train's first stop the time it leaves, and the rest the time it gets there", async () => {
-    const realtime = (state: 'on_time' | 'late', delay_seconds: number, predicted: string) => ({ state, delay_seconds, predicted });
-    const at = '2026-11-27T17:00:00-06:00';
-    const call: Schemas['TripCall'] = {
-      stop: { stop_id: 'OTC', name: 'OTC Station' },
-      stop_sequence: 1,
-      pickup: 'regular',
-      drop_off: 'regular',
-      arrival: { scheduled: at, realtime: realtime('on_time', 0, at) },
-      departure: { scheduled: at, realtime: realtime('late', 600, '2026-11-27T17:10:00-06:00') },
-    };
-    server.use(
-      http.get(`${base}/trips/:tripId`, () => HttpResponse.json({ ...tripResponse('2026-11-27'), calls: [call, call] }))
-    );
-    const { stops } = await api.getTripDetails('T2');
-    expect(stops.map((stop) => stop.call.realtime?.delay_seconds)).toEqual([600, 0]);
   });
 
   it('leaves it to the API which run is meant when there is no service date', async () => {

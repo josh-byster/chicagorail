@@ -39,7 +39,6 @@ import type { EntryPoint } from '@/lib/links';
 import { bySoonestArrival, defaultInbound, trainMatches } from '@/lib/vehicles';
 import { TrainView } from '@/components/TrainView';
 import { useTripDetails } from '@/hooks/useTripDetails';
-import { tripProgress } from '@/lib/trainInfo';
 import { useVehicles } from '@/hooks/useVehicles';
 import { TripsResults } from '@/components/TripsResults';
 import { BottomSheet, type BottomSheetHandle } from '@/components/BottomSheet';
@@ -521,12 +520,15 @@ export function Home() {
   const selected = [fromId, toId].filter((id): id is string => id !== null);
 
   // The open train's stops for the map, those behind it filled in (shared with the train view's query)
-  const { data: openTrip, updatedAt: tripUpdatedAt } = useTripDetails(trainId, serviceDate ?? undefined);
+  const { data: openTrip } = useTripDetails(trainId, serviceDate ?? undefined);
   const tripStops = useMemo(() => {
     if (!openTrip) return [];
-    const { nextIndex, isRunning } = tripProgress(openTrip, tripUpdatedAt);
-    return openTrip.stops.map((stop, index) => ({ id: stop.stop.stop_id, passed: isRunning && index < nextIndex }));
-  }, [openTrip, tripUpdatedAt]);
+    const { state, stop_index } = openTrip.progress;
+    return openTrip.stops.map((stop, index) => ({
+      id: stop.stop.stop_id,
+      passed: state === 'running' && stop_index !== null && index < stop_index,
+    }));
+  }, [openTrip]);
 
   if (large) {
     // Desktop: the map is the page; the pane shows one thing at a time over it

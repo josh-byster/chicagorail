@@ -13,7 +13,6 @@ import type {
   Alert,
   BoardKind,
   BoardRow,
-  Direction,
   FindDirectTripsResponse,
   GetTripDetailsResponse,
   LiveCall,
@@ -78,7 +77,7 @@ async function call<T>(request: () => Promise<{ data?: T; error?: unknown; respo
 const toRoute = (r: Schemas['RouteRef']): Route => ({
   route_id: r.route_id,
   route_short_name: r.short_name ?? r.route_id,
-  route_long_name: r.long_name ?? r.short_name ?? r.route_id,
+  route_long_name: r.name,
   route_color: r.color ?? '6B7280',
   route_text_color: r.text_color ?? 'FFFFFF',
 });
@@ -114,33 +113,26 @@ export function toPrediction(rt: Schemas['Realtime']): RealtimePrediction | unde
   }
 }
 
-/** Metra's direction_id 1 runs toward downtown Chicago */
-const direction = (trip: Schemas['TripRef']): Direction => (trip.direction_id === 1 ? 'inbound' : 'outbound');
-
-const headsign = (trip: Schemas['TripRef']) => trip.headsign ?? trip.destination.name;
-
 const toCall = (c: Pick<Schemas['TimedCall'], 'scheduled' | 'realtime'>): LiveCall => ({ scheduled: c.scheduled, realtime: toPrediction(c.realtime) });
 
-/** Missing from API versions before they were added */
-const toAlerts = (alerts: readonly Schemas['Alert'][] | undefined): Alert[] =>
-  (alerts ?? []).map(({ id, title, text }) => ({ id, title, text }));
+const toAlerts = (alerts: readonly Schemas['Alert'][]): Alert[] => alerts.map(({ id, title, text }) => ({ id, title, text }));
 
 const toBoardRow = (kind: BoardKind) => (e: Schemas['StopEvent']): BoardRow => ({
   tripId: e.trip.trip_id,
   serviceDate: e.service_date,
   call: toCall(e),
   route: toRoute(e.route),
-  place: kind === 'departures' ? headsign(e.trip) : e.trip.origin.name,
+  place: kind === 'departures' ? e.trip.headsign : e.trip.origin.name,
   alerts: toAlerts(e.alerts),
-  ...(kind === 'departures' ? { inbound: direction(e.trip) === 'inbound' } : {}),
+  ...(kind === 'departures' && e.trip.direction !== null ? { inbound: e.trip.direction === 'inbound' } : {}),
 });
 
 const toRunningTrain = (v: Schemas['VehicleInService']): RunningTrain => ({
   trip_id: v.trip.trip_id,
   service_date: v.service_date,
   train_number: v.trip.short_name,
-  headsign: headsign(v.trip),
-  direction: direction(v.trip),
+  headsign: v.trip.headsign,
+  direction: v.trip.direction,
   route: toRoute(v.route),
   position: { lat: v.position.lat, lon: v.position.lon, bearing: v.position.bearing },
   next:
@@ -246,7 +238,7 @@ class ApiClient {
         route: toRoute(t.route),
         trip_id: t.trip.trip_id,
         train_number: t.trip.short_name,
-        trip_headsign: headsign(t.trip),
+        trip_headsign: t.trip.headsign,
         service_date: t.service_date,
         departure: toCall(t.departure),
         arrival: toCall(t.arrival),
@@ -292,19 +284,18 @@ class ApiClient {
       trip_id: data.trip.trip_id,
       train_number: data.trip.short_name,
       route: toRoute(data.route),
-      trip_headsign: headsign(data.trip),
+      trip_headsign: data.trip.headsign,
       service_date: data.service_date,
       canceled: data.canceled,
       alerts: toAlerts(data.alerts),
       lineAlerts: toAlerts(data.line_alerts),
-      direction: direction(data.trip),
-      stops: data.calls.map((c, index) => ({
+      direction: data.trip.direction,
+      stops: data.calls.map((c) => ({
         stop: refToStop(c.stop),
         stop_sequence: c.stop_sequence,
-        call: toCall(index === 0 ? c.departure : c.arrival),
+        call: toCall(c.time),
       })),
-      // Missing from API versions before it was added
-      stop_index: data.stop_index ?? null,
+      progress: data.progress,
     };
   }
 }

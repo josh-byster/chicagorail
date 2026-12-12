@@ -2,7 +2,7 @@ import { assert, describe, it } from "@effect/vitest"
 import * as A from "../src/Alerts.ts"
 import type { Trip } from "../src/Feed.ts"
 import * as R from "../src/Realtime.ts"
-import { at, date, feed, route, trip } from "./support/fixture.ts"
+import { at, date, feed, route, stop, trip } from "./support/fixture.ts"
 
 const alert = (a: Partial<R.Alert>): R.Alert => ({
   id: "1", title: "", text: "", activePeriods: [], routeIds: [route("R1")], stopIds: [], tripIds: [], ...a
@@ -47,6 +47,26 @@ describe("alerts", () => {
   it("about one train aren't about its whole line", () => {
     const line = alert({ id: "2", title: "Trains on the move" })
     const about = { routeIds: new Set([route("R1")]), stopIds: [] }
-    assert.deepStrictEqual(A.forLines(snapshot([named, line]), about).map((a) => a.id), ["2"])
+    assert.deepStrictEqual(A.forLines(feed, snapshot([named, line]), about, date("2026-11-27")).map((a) => a.id), ["2"])
+  })
+
+  it("about a line are about today's trains on it, like alerts about a train", () => {
+    const line = alert({ id: "2", title: "Trains on the move" })
+    const lineIds = (s: R.Snapshot, day: string) =>
+      A.forLines(feed, s, { routeIds: new Set([route("R1")]), stopIds: [] }, date(day)).map((a) => a.id)
+    assert.deepStrictEqual(lineIds(snapshot([line]), "2026-11-27"), ["2"])
+    assert.deepStrictEqual(lineIds(snapshot([line]), "2026-11-28"), [])
+    // Just after midnight, last night's trains are still the ones out there
+    assert.deepStrictEqual(lineIds(snapshot([line], at("2026-11-28", "00:30")), "2026-11-27"), ["2"])
+    assert.deepStrictEqual(lineIds(snapshot([line], at("2026-11-28", "00:30")), "2026-11-28"), [])
+  })
+
+  it("about a trip are about a line serving both its stations, or the stations themselves", () => {
+    const r2 = alert({ id: "r2", title: "R2 works", routeIds: [route("R2")] })
+    const atD = alert({ id: "d", title: "Union Station elevators", routeIds: [], stopIds: [stop("D")] })
+    const ids = (stopIds: ReadonlyArray<string>) =>
+      A.forStations(feed, snapshot([r2, atD]), stopIds.map(stop), date("2026-11-27")).map((a) => a.id)
+    assert.deepStrictEqual(ids(["A", "B"]), ["r2"])
+    assert.deepStrictEqual(ids(["B", "D"]), ["r2", "d"])
   })
 })

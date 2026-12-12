@@ -100,7 +100,7 @@ export function TripsResults({
   return (
     <div className="flex flex-col gap-3">
       {isToday && <LiveStatus updatedAt={updatedAt} live={live} onlyWhenStale />}
-      {isToday && <LineAlerts alerts={alerts} />}
+      <LineAlerts alerts={alerts} />
       {lines.length > 1 && (
         <RouteFilterButtons
           routes={lines}

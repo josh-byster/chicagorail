@@ -57,8 +57,6 @@ const statusOf = (rt: Wire<typeof Model.Realtime>): typeof Status.Type => ({
   expected: rt.predicted
 })
 
-const lineName = (route: Wire<typeof Model.RouteRef>) => route.long_name ?? route.short_name ?? route.route_id
-
 const NOTE_DIRECT =
   "Direct trains only (no transfers). Times are Chicago time. Live status covers trains Metra is tracking; others show 'scheduled'."
 
@@ -110,7 +108,7 @@ const Departure = Schema.Struct({
   ...Status.fields,
   line: Schema.String,
   line_id: Schema.String,
-  headsign: Schema.NullOr(Schema.String),
+  headsign: Schema.String,
   final_stop: Schema.String,
   train_number: Schema.NullOr(Schema.String),
   trip_id: Schema.String,
@@ -187,10 +185,17 @@ export const TripStatus = readOnly(Tool.make("trip_status", {
   success: Schema.Struct({
     trip_id: Schema.String,
     line: Schema.String,
-    headsign: Schema.NullOr(Schema.String),
+    headsign: Schema.String,
     train_number: Schema.NullOr(Schema.String),
     service_date: Schema.String,
     canceled: Schema.Boolean,
+    progress: Schema.Struct({
+      state: Schema.Literals(["not_started", "running", "finished", "canceled"]),
+      at_or_next_stop: Schema.NullOr(Schema.String).annotate({ description: "While running: the stop it's at or heading to" }),
+      source: Schema.NullOr(Schema.Literals(["reported", "schedule"])).annotate({
+        description: "reported: Metra says where the train is; schedule: worked out from the clock, so say it's an estimate"
+      })
+    }),
     alerts: Alerts,
     line_alerts: Alerts,
     stops: Schema.Array(Schema.Struct({
@@ -330,7 +335,7 @@ export const RailToolkitLayer = RailToolkit.toLayer(Effect.gen(function*() {
         departures: res.events.map((e) => ({
           time: e.scheduled,
           ...statusOf(e.realtime),
-          line: lineName(e.route),
+          line: e.route.name,
           line_id: e.route.route_id,
           headsign: e.trip.headsign,
           final_stop: e.trip.destination.name,
@@ -368,7 +373,7 @@ export const RailToolkitLayer = RailToolkit.toLayer(Effect.gen(function*() {
           arrival_status: statusOf(t.arrival.realtime),
           duration_minutes: Math.round(t.scheduled_duration_seconds / 60),
           stops_between: t.stops_between,
-          line: lineName(t.route),
+          line: t.route.name,
           line_id: t.route.route_id,
           train_number: t.trip.short_name,
           trip_id: t.trip.trip_id,
@@ -392,18 +397,23 @@ export const RailToolkitLayer = RailToolkit.toLayer(Effect.gen(function*() {
       )
       return {
         trip_id: res.trip.trip_id,
-        line: lineName(res.route),
+        line: res.route.name,
         headsign: res.trip.headsign,
         train_number: res.trip.short_name,
         service_date: res.service_date,
         canceled: res.canceled,
+        progress: {
+          state: res.progress.state,
+          at_or_next_stop: res.progress.stop_index === null ? null : res.calls[res.progress.stop_index]?.stop.name ?? null,
+          source: res.progress.source
+        },
         alerts: alertText(res.alerts),
         line_alerts: alertText(res.line_alerts),
         stops: res.calls.map((c) => ({
           station: { station_id: c.stop.stop_id, name: c.stop.name },
           arrives: c.arrival.scheduled,
           departs: c.departure.scheduled,
-          ...statusOf(c.departure.realtime)
+          ...statusOf(c.time.realtime)
         })),
         position: res.vehicle === null ? null : {
           lat: res.vehicle.lat,
@@ -418,7 +428,7 @@ export const RailToolkitLayer = RailToolkit.toLayer(Effect.gen(function*() {
 
     list_lines: Effect.fn("list_lines")(function*() {
       const { routes } = yield* call(rail.schedule.listRoutes())
-      return { lines: routes.map((r) => ({ line_id: r.route_id, name: lineName(r), color: r.color })) }
+      return { lines: routes.map((r) => ({ line_id: r.route_id, name: r.name, color: r.color })) }
     }),
 
     service_status: Effect.fn("service_status")(function*() {

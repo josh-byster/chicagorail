@@ -165,40 +165,107 @@ export const directTrips = (
     query
   )
 
-/** One train on one service date, stop by stop */
+/** One stop of a train run */
+export interface RunCall {
+  readonly stopTime: StopTime
+  readonly arrival: LiveTime
+  readonly departure: LiveTime
+  /** The moment riders mean by "at this stop": leaving it if it's the first, else reaching it */
+  readonly time: LiveTime
+}
+
+/**
+ * Where a train is along its run. Where it says it is wins; otherwise the
+ * clock, by when things are expected, not when they were scheduled. Either way
+ * it is never heading for a stop Metra says it skips.
+ */
+export type Progress =
+  | { readonly state: "canceled" }
+  | { readonly state: "not_started" }
+  | {
+    readonly state: "running"
+    /** Into `calls`: the stop it's at or heading to */
+    readonly stopIndex: number
+    /** "reported": from where Metra says it is; "schedule": from the clock */
+    readonly source: "reported" | "schedule"
+  }
+  | { readonly state: "finished" }
+
+const isOff = (time: LiveTime): boolean => time.prediction.state === "canceled" || time.prediction.state === "skipped"
+
+const progressOf = (
+  canceled: boolean,
+  calls: ReadonlyArray<RunCall>,
+  vehicle: Positions.VehicleInService | undefined,
+  at: Instant
+): Progress => {
+  const origin = calls[0]
+  if (canceled || origin === undefined) return { state: "canceled" }
+  if (vehicle?.stopIndex !== undefined) return { state: "running", stopIndex: vehicle.stopIndex, source: "reported" }
+  const stopIndex = calls.findIndex((c) => !isOff(c.time) && expected(c.time) >= at)
+  if (stopIndex === -1) return { state: "finished" }
+  if (at < expected(origin.time)) return { state: "not_started" }
+  return { state: "running", stopIndex, source: "schedule" }
+}
+
+/** One train on one service date, stop by stop, as it stands at a moment */
 export interface TrainRun {
   readonly trip: Trip
   readonly serviceDate: ServiceDate
   readonly canceled: boolean
-  readonly calls: ReadonlyArray<{
-    readonly stopTime: StopTime
-    readonly arrival: LiveTime
-    readonly departure: LiveTime
-  }>
+  readonly calls: ReadonlyArray<RunCall>
   /** Where it is, if it is out there reporting; `stopIndex` is into `calls` */
   readonly vehicle: Positions.VehicleInService | undefined
+  readonly progress: Progress
+  /** What Metra says about this train */
   readonly alerts: ReadonlyArray<Realtime.Alert>
+  /** What Metra says about its line or its stations */
+  readonly lineAlerts: ReadonlyArray<Realtime.Alert>
 }
 
 export const trainRun = (
   timetable: Timetable,
   tripId: TripId,
-  serviceDate: ServiceDate
+  serviceDate: ServiceDate,
+  at: Instant
 ): Result.Result<TrainRun, Queries.TripNotFound | Queries.TripNotRunning> => {
   const { feed, snapshot } = timetable
-  return Result.map(Queries.tripInstance(feed, tripId, serviceDate), ({ calls, trip }) => ({
-    trip,
-    serviceDate,
-    canceled: Realtime.updateFor(feed, snapshot, trip, serviceDate)?.canceled === true,
-    calls: calls.map(({ index, stopTime }) => ({
-      stopTime,
-      arrival: callAt(timetable, trip, serviceDate, index, "arrival").time,
-      departure: callAt(timetable, trip, serviceDate, index, "departure").time
-    })),
-    vehicle: Positions.vehicleFor(feed, snapshot, trip, serviceDate),
-    alerts: Alerts.forTrain(feed, snapshot, trip, serviceDate)
-  }))
+  return Result.map(Queries.tripInstance(feed, tripId, serviceDate), ({ calls: stops, trip }) => {
+    const canceled = Realtime.updateFor(feed, snapshot, trip, serviceDate)?.canceled === true
+    const calls = stops.map(({ index, stopTime }): RunCall => {
+      const arrival = callAt(timetable, trip, serviceDate, index, "arrival").time
+      const departure = callAt(timetable, trip, serviceDate, index, "departure").time
+      return { stopTime, arrival, departure, time: index === 0 ? departure : arrival }
+    })
+    const vehicle = Positions.vehicleFor(feed, snapshot, trip, serviceDate)
+    return {
+      trip,
+      serviceDate,
+      canceled,
+      calls,
+      vehicle,
+      progress: progressOf(canceled, calls, vehicle, at),
+      alerts: Alerts.forTrain(feed, snapshot, trip, serviceDate),
+      lineAlerts: Alerts.forLines(
+        feed,
+        snapshot,
+        { routeIds: new Set([trip.routeId]), stopIds: calls.map((c) => c.stopTime.stopId) },
+        serviceDate
+      )
+    }
+  })
 }
+
+/**
+ * What Metra says about the lines and stations of an answer about these
+ * stations: none unless the trains asked about are today's.
+ */
+export const lineAlerts = (
+  { feed, snapshot }: Timetable,
+  stopIds: ReadonlyArray<StopId>,
+  when: When
+): ReadonlyArray<Realtime.Alert> =>
+  Alerts.forStations(feed, snapshot, stopIds, when.through ?? Alerts.serviceDayAt(feed, when.window.from))
 
 /**
  * The run meant by a trip id alone. Most trips run every weekday, so just after
@@ -218,7 +285,7 @@ export const currentTrainRun = (
   const runsToday = trip !== undefined && runsOn(feed, trip, today)
   const stillOut = ranYesterday &&
     expected(callAt(timetable, trip, yesterday, trip.stopTimes.length - 1, "arrival").time) >= at
-  return trainRun(timetable, tripId, stillOut || (ranYesterday && !runsToday) ? yesterday : today)
+  return trainRun(timetable, tripId, stillOut || (ranYesterday && !runsToday) ? yesterday : today, at)
 }
 
 /** A train reporting its position right now */

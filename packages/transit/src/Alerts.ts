@@ -12,10 +12,20 @@ import { trainNumber } from "./Feed.ts"
 import type { RouteId, StopId } from "./Ids.ts"
 import type { Alert, Snapshot } from "./Realtime.ts"
 import * as Time from "./Time.ts"
-import type { ServiceDate } from "./Time.ts"
+import type { Instant, ServiceDate } from "./Time.ts"
 
 /** Trains still out this long after midnight are the night before's */
 const NIGHT_MS = 3 * 60 * 60 * 1000
+
+/** The service day a moment belongs to, as riders mean it: until 3 AM it is still the night before's */
+export const serviceDayAt = (feed: Feed, at: Instant): ServiceDate =>
+  Time.localDateOf(Time.instantFromMillis(at - NIGHT_MS), feed.timeZone)
+
+/**
+ * The one service day alerts are about: the one under way when the snapshot was
+ * taken. An alert gives no date, so it is about today's trains and no one else's.
+ */
+export const today = (feed: Feed, snapshot: Snapshot): ServiceDate => serviceDayAt(feed, snapshot.fetchedAt)
 
 const isActive = (alert: Alert, at: Time.Instant): boolean =>
   alert.activePeriods.length === 0 ||
@@ -42,8 +52,7 @@ export const forTrain = (
   trip: Trip,
   serviceDate: ServiceDate
 ): ReadonlyArray<Alert> => {
-  const today = Time.localDateOf(Time.instantFromMillis(snapshot.fetchedAt - NIGHT_MS), feed.timeZone)
-  if (serviceDate !== today) return []
+  if (serviceDate !== today(feed, snapshot)) return []
   const number = trainNumber(trip)
   return current(snapshot).filter((alert) =>
     alert.tripIds.includes(trip.id) ||
@@ -51,15 +60,34 @@ export const forTrain = (
   )
 }
 
-/** Alerts about these lines, or these stations, as a whole */
+/** Alerts about these lines, or these stations, as a whole, on one service day: none unless it's today */
 export const forLines = (
+  feed: Feed,
   snapshot: Snapshot,
-  about: { readonly routeIds: ReadonlySet<RouteId>; readonly stopIds: ReadonlyArray<StopId> }
+  about: { readonly routeIds: ReadonlySet<RouteId>; readonly stopIds: ReadonlyArray<StopId> },
+  serviceDate: ServiceDate
 ): ReadonlyArray<Alert> =>
-  current(snapshot).filter((alert) =>
+  serviceDate !== today(feed, snapshot) ? [] : current(snapshot).filter((alert) =>
     !namesTrain(alert) &&
     (alert.stopIds.length > 0
       ? alert.stopIds.some((id) => about.stopIds.includes(id))
       : alert.routeIds.some((id) => about.routeIds.has(id)))
   )
+
+const noRoutes: ReadonlySet<RouteId> = new Set()
+
+/**
+ * Alerts about a trip between stations (or one station's trains): about those
+ * stations, or a line that serves every one of them.
+ */
+export const forStations = (
+  feed: Feed,
+  snapshot: Snapshot,
+  stopIds: ReadonlyArray<StopId>,
+  serviceDate: ServiceDate
+): ReadonlyArray<Alert> => {
+  const [first = noRoutes, ...rest] = stopIds.map((id) => feed.routesByStop.get(id) ?? noRoutes)
+  const routeIds = new Set([...first].filter((id) => rest.every((routes) => routes.has(id))))
+  return forLines(feed, snapshot, { routeIds, stopIds }, serviceDate)
+}
 

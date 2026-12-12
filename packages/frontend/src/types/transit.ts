@@ -72,7 +72,8 @@ export interface RunningTrain {
   service_date: string;
   train_number: string | null;
   headsign: string;
-  direction: Direction;
+  /** Unknown when the schedule doesn't say */
+  direction: Direction | null;
   route: Route;
   position: { lat: number; lon: number; bearing: number | null };
   /** The stop it's at or heading to */
@@ -133,10 +134,17 @@ export interface GetTripDetailsResponse {
   alerts: Alert[];
   /** About its line */
   lineAlerts: Alert[];
-  direction: Direction;
+  direction: Direction | null;
   stops: TripStop[];
-  /** The stop it's at or heading to, as an index into `stops`, when it's reporting where it is */
+  /** Where it is along its run, as the API worked it out; `stop_index` is into `stops` */
+  progress: TripProgress;
+}
+
+export interface TripProgress {
+  state: 'not_started' | 'running' | 'finished' | 'canceled';
   stop_index: number | null;
+  /** reported: Metra says where it is; schedule: worked out from the clock */
+  source: 'reported' | 'schedule' | null;
 }
 
 /** Where a direct train goes from (or comes to) a station */

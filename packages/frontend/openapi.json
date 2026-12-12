@@ -1633,6 +1633,10 @@
           "route_id": {
             "$ref": "#/components/schemas/RouteId"
           },
+          "name": {
+            "type": "string",
+            "description": "What to call the line: its long name, else its short name, else its id"
+          },
           "short_name": {
             "anyOf": [
               {
@@ -1677,6 +1681,7 @@
         },
         "required": [
           "route_id",
+          "name",
           "short_name",
           "long_name",
           "color",
@@ -1700,14 +1705,8 @@
             "$ref": "#/components/schemas/RouteId"
           },
           "headsign": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "type": "string",
+            "description": "Where the train says it's going: its headsign, else its last stop"
           },
           "short_name": {
             "anyOf": [
@@ -1734,6 +1733,21 @@
               }
             ]
           },
+          "direction": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "inbound",
+                  "outbound"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "inbound: toward downtown Chicago (Metra's direction_id 1); outbound: away from it"
+          },
           "origin": {
             "$ref": "#/components/schemas/StopRef"
           },
@@ -1747,6 +1761,7 @@
           "headsign",
           "short_name",
           "direction_id",
+          "direction",
           "origin",
           "destination"
         ],
@@ -1893,7 +1908,10 @@
                 "type": "null"
               }
             ],
-            "description": "Which of `calls` the train is at or heading to, from 0; null unless `vehicle` says where it is"
+            "description": "Which of `calls` the train is at or heading to, from 0; null unless `vehicle` says where it is. See `progress` for every run"
+          },
+          "progress": {
+            "$ref": "#/components/schemas/Progress"
           },
           "realtime": {
             "$ref": "#/components/schemas/RealtimeStatus"
@@ -1914,10 +1932,60 @@
           "calls",
           "vehicle",
           "stop_index",
+          "progress",
           "realtime",
           "generated_at"
         ],
         "additionalProperties": false
+      },
+      "Progress": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "not_started",
+              "running",
+              "finished",
+              "canceled"
+            ]
+          },
+          "stop_index": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "While running: which of `calls` the train is at or heading to, from 0. Never a stop it is skipping"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "reported",
+                  "schedule"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "While running: reported when Metra says where the train is, schedule when it's worked out from the clock"
+          }
+        },
+        "required": [
+          "state",
+          "stop_index",
+          "source"
+        ],
+        "additionalProperties": false,
+        "description": "Where the train is along its run as of `generated_at`, by when things are expected rather than scheduled"
       },
       "TripCall": {
         "type": "object",
@@ -1966,6 +2034,25 @@
             ],
             "additionalProperties": false
           },
+          "time": {
+            "type": "object",
+            "properties": {
+              "scheduled": {
+                "type": "string",
+                "description": "ISO 8601 date-time with UTC offset, e.g. 2026-11-27T17:42:00-06:00",
+                "format": "date-time"
+              },
+              "realtime": {
+                "$ref": "#/components/schemas/Realtime"
+              }
+            },
+            "required": [
+              "scheduled",
+              "realtime"
+            ],
+            "additionalProperties": false,
+            "description": "The time to show for this stop: leaving it if it's the first, else reaching it"
+          },
           "pickup": {
             "$ref": "#/components/schemas/BoardingRule"
           },
@@ -1978,6 +2065,7 @@
           "stop_sequence",
           "arrival",
           "departure",
+          "time",
           "pickup",
           "drop_off"
         ],
@@ -2623,6 +2711,10 @@
           "route_id": {
             "$ref": "#/components/schemas/RouteId"
           },
+          "name": {
+            "type": "string",
+            "description": "What to call the line: its long name, else its short name, else its id"
+          },
           "short_name": {
             "anyOf": [
               {
@@ -2693,6 +2785,7 @@
         },
         "required": [
           "route_id",
+          "name",
           "short_name",
           "long_name",
           "color",

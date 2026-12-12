@@ -411,6 +411,8 @@ export interface components {
         };
         RouteRef: {
             route_id: components["schemas"]["RouteId"];
+            /** @description What to call the line: its long name, else its short name, else its id */
+            name: string;
             short_name: string | null;
             long_name: string | null;
             /** @description Six hex digits without #, e.g. 2E8B57 */
@@ -422,10 +424,13 @@ export interface components {
         TripRef: {
             trip_id: components["schemas"]["TripId"];
             route_id: components["schemas"]["RouteId"];
-            headsign: string | null;
+            /** @description Where the train says it's going: its headsign, else its last stop */
+            headsign: string;
             /** @description The number riders know the train by, e.g. 1200 */
             short_name: string | null;
             direction_id: (0 | 1) | null;
+            /** @description inbound: toward downtown Chicago (Metra's direction_id 1); outbound: away from it */
+            direction: ("inbound" | "outbound") | null;
             origin: components["schemas"]["StopRef"];
             destination: components["schemas"]["StopRef"];
         };
@@ -466,14 +471,24 @@ export interface components {
             calls: components["schemas"]["TripCall"][];
             /** @description Where the train is, when it's out there reporting */
             vehicle: components["schemas"]["VehiclePosition"] | null;
-            /** @description Which of `calls` the train is at or heading to, from 0; null unless `vehicle` says where it is */
+            /** @description Which of `calls` the train is at or heading to, from 0; null unless `vehicle` says where it is. See `progress` for every run */
             stop_index: number | null;
+            progress: components["schemas"]["Progress"];
             realtime: components["schemas"]["RealtimeStatus"];
             /**
              * Format: date-time
              * @description ISO 8601 date-time with UTC offset, e.g. 2026-11-27T17:42:00-06:00
              */
             generated_at: string;
+        };
+        /** @description Where the train is along its run as of `generated_at`, by when things are expected rather than scheduled */
+        Progress: {
+            /** @enum {string} */
+            state: "not_started" | "running" | "finished" | "canceled";
+            /** @description While running: which of `calls` the train is at or heading to, from 0. Never a stop it is skipping */
+            stop_index: number | null;
+            /** @description While running: reported when Metra says where the train is, schedule when it's worked out from the clock */
+            source: ("reported" | "schedule") | null;
         };
         TripCall: {
             stop: components["schemas"]["StopRef"];
@@ -487,6 +502,15 @@ export interface components {
                 realtime: components["schemas"]["Realtime"];
             };
             departure: {
+                /**
+                 * Format: date-time
+                 * @description ISO 8601 date-time with UTC offset, e.g. 2026-11-27T17:42:00-06:00
+                 */
+                scheduled: string;
+                realtime: components["schemas"]["Realtime"];
+            };
+            /** @description The time to show for this stop: leaving it if it's the first, else reaching it */
+            time: {
                 /**
                  * Format: date-time
                  * @description ISO 8601 date-time with UTC offset, e.g. 2026-11-27T17:42:00-06:00
@@ -667,6 +691,8 @@ export interface components {
         };
         Route: {
             route_id: components["schemas"]["RouteId"];
+            /** @description What to call the line: its long name, else its short name, else its id */
+            name: string;
             short_name: string | null;
             long_name: string | null;
             /** @description Six hex digits without #, e.g. 2E8B57 */

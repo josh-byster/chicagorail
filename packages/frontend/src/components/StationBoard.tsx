@@ -77,7 +77,7 @@ export function StationBoard({
         <RouteFilterButtons routes={lines} selectedRoute={routeId} onFilterChange={onRouteChange} />
       )}
 
-      {isToday && <LineAlerts alerts={board.alerts} />}
+      <LineAlerts alerts={board.alerts} />
 
       <ScheduleBoard
         rows={board.rows}
