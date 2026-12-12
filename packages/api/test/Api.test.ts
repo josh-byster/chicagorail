@@ -1,11 +1,11 @@
 import { assert, describe, it, layer } from "@effect/vitest"
 import type { Realtime } from "@chicagorail/transit"
 import { Time } from "@chicagorail/transit"
-import { Effect, Layer, Option } from "effect"
+import { Context, Effect, Layer, Option } from "effect"
 import { TestClock } from "effect/testing"
 import { HttpRouter, HttpServer } from "effect/http"
-import { HttpApiMiddleware, HttpApiTest } from "effect/http-api"
-import { Api } from "../src/Api.ts"
+import { HttpApi, HttpApiMiddleware, HttpApiTest } from "effect/http-api"
+import { Api, Caching } from "../src/Api.ts"
 import { HandlersLayer } from "../src/Handlers.ts"
 import { RealtimeFeed } from "../src/RealtimeFeed.ts"
 import { ScheduleFeed } from "../src/ScheduleFeed.ts"
@@ -393,5 +393,20 @@ describe("HTTP", () => {
     assert.deepStrictEqual(cachePolicy("/v1/stops/A"), { _tag: "schedule" })
     assert.deepStrictEqual(cachePolicy("/v1/feed"), { _tag: "noStore" })
     assert.deepStrictEqual(cachePolicy("/health"), { _tag: "noStore" })
+    assert.deepStrictEqual(cachePolicy("/v1/stops/A/reachable"), { _tag: "maxAge", seconds: 300 })
+    assert.deepStrictEqual(cachePolicy("/v1/trips"), { _tag: "maxAge", seconds: 15 })
+    assert.deepStrictEqual(cachePolicy("/v1/openapi.json"), { _tag: "schedule" })
+    assert.deepStrictEqual(cachePolicy("/v1/nope"), { _tag: "noStore" })
+  })
+
+  it("every endpoint says how its answers may be cached", () => {
+    const undeclared: Array<string> = []
+    HttpApi.reflect(Api, {
+      onGroup: () => {},
+      onEndpoint: ({ endpoint, mergedAnnotations }) => {
+        if (Option.isNone(Context.getOption(mergedAnnotations, Caching))) undeclared.push(endpoint.name)
+      }
+    })
+    assert.deepStrictEqual(undeclared, [])
   })
 })

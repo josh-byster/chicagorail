@@ -2,33 +2,45 @@
  * The HTTP application: API routes, docs, CORS and caching, without a socket.
  * main.ts binds it to a Node server; tests drive it through a web handler.
  */
-import { Effect, Layer } from "effect"
+import { Context, Effect, Layer } from "effect"
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
-import { HttpApiBuilder, HttpApiMiddleware, HttpApiScalar } from "effect/http-api"
-import { Api } from "./Api.ts"
+import { HttpApi, HttpApiBuilder, HttpApiMiddleware, HttpApiScalar } from "effect/http-api"
+import { Api, type CachePolicy, Caching } from "./Api.ts"
 import { HandlersLayer } from "./Handlers.ts"
 import { createHash } from "node:crypto"
 
-type CachePolicy =
-  /** Changes only with the schedule or a deploy: long max-age, then an ETag of what it says */
-  | { readonly _tag: "schedule" }
-  /** Changes with the date or with realtime data */
-  | { readonly _tag: "maxAge"; readonly seconds: number }
-  | { readonly _tag: "noStore" }
-
 const SCHEDULE_MAX_AGE = 3600
-const REALTIME_MAX_AGE = 15
 
-export const cachePolicy = (path: string): CachePolicy => {
-  if (/^\/v1\/stops\/[^/]+\/(departures|arrivals)$/.test(path) || /^\/v1\/trips(\/|$)/.test(path)) {
-    return { _tag: "maxAge", seconds: REALTIME_MAX_AGE }
-  }
-  if (path === "/v1/vehicles") return { _tag: "maxAge", seconds: 10 }
-  // Without service_date, reachable means "today", which changes at midnight
-  if (/^\/v1\/stops\/[^/]+\/reachable$/.test(path)) return { _tag: "maxAge", seconds: 300 }
-  if (/^\/v1\/(routes|stops)(\/[^/]+)?$/.test(path) || path === "/v1/openapi.json") return { _tag: "schedule" }
-  return { _tag: "noStore" }
+const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+
+/** "/v1/stops/:stop_id" matches "/v1/stops/CUS" */
+const patternOf = (path: string) =>
+  new RegExp(`^${path.split("/").map((part) => (part.startsWith(":") ? "[^/]+" : escapeRegExp(part))).join("/")}$`)
+
+interface Route {
+  readonly pattern: RegExp
+  readonly policy: CachePolicy
 }
+
+/** Each endpoint's path, with the caching it declares in Api.ts */
+const routes: ReadonlyArray<Route> = (() => {
+  const found: Array<Route> = []
+  HttpApi.reflect(Api, {
+    onGroup: () => {},
+    onEndpoint: ({ endpoint, mergedAnnotations }) =>
+      found.push({
+        pattern: patternOf(endpoint.path),
+        policy: Context.getOrElse(mergedAnnotations, Caching, (): CachePolicy => ({ _tag: "noStore" }))
+      })
+  })
+  return found
+})()
+
+/** The OpenAPI document changes only with a deploy */
+const extras: ReadonlyMap<string, CachePolicy> = new Map([["/v1/openapi.json", { _tag: "schedule" }]])
+
+export const cachePolicy = (path: string): CachePolicy =>
+  extras.get(path) ?? routes.find((r) => r.pattern.test(path))?.policy ?? { _tag: "noStore" }
 
 const etagMatches = (header: string | undefined, etag: string) =>
   header !== undefined && header.split(",").some((tag) => tag.trim() === etag || tag.trim() === "*")

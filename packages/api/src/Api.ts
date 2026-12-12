@@ -6,10 +6,25 @@
  * generate their types from is derived from it. It must not import server code.
  */
 import { RouteId, StopId, TripId } from "@chicagorail/transit"
-import { DateTime, Effect, Option, Schema, SchemaIssue, SchemaTransformation } from "effect"
+import { Context, DateTime, Effect, Option, Schema, SchemaIssue, SchemaTransformation } from "effect"
 import { HttpApi, HttpApiEndpoint, HttpApiGroup, HttpApiMiddleware, OpenApi } from "effect/http-api"
 import * as Errors from "./Errors.ts"
 import * as Model from "./Model.ts"
+
+/** How long an answer stays true, and so how long it may be cached */
+export type CachePolicy =
+  /** Changes only with the schedule or a deploy: long max-age, then an ETag of what it says */
+  | { readonly _tag: "schedule" }
+  /** Changes with the date or with realtime data */
+  | { readonly _tag: "maxAge"; readonly seconds: number }
+  | { readonly _tag: "noStore" }
+
+/** Every endpoint says how its answers may be cached; the server's cache headers follow it */
+export class Caching extends Context.Service<Caching, CachePolicy>()("@chicagorail/api/Api/Caching") {}
+
+const SCHEDULE: CachePolicy = { _tag: "schedule" }
+const LIVE: CachePolicy = { _tag: "maxAge", seconds: 15 }
+const NO_STORE: CachePolicy = { _tag: "noStore" }
 
 const isoWithOffset = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,9})?)?(Z|[+-]\d{2}:\d{2})$/
 
@@ -85,12 +100,12 @@ export class ScheduleGroup extends HttpApiGroup.make("schedule")
   .add(
     HttpApiEndpoint.get("listRoutes", "/routes", {
       success: Model.RoutesResponse
-    }).annotateMerge(OpenApi.annotations({ summary: "All routes (lines)" })),
+    }).annotate(Caching, SCHEDULE).annotateMerge(OpenApi.annotations({ summary: "All routes (lines)" })),
     HttpApiEndpoint.get("getRoute", "/routes/:route_id", {
       params: { route_id: RouteId },
       success: Model.RouteResponse,
       error: Errors.RouteNotFound
-    }).annotateMerge(OpenApi.annotations({ summary: "A route and the stop patterns its trips follow" })),
+    }).annotate(Caching, SCHEDULE).annotateMerge(OpenApi.annotations({ summary: "A route and the stop patterns its trips follow" })),
     HttpApiEndpoint.get("listStops", "/stops", {
       query: {
         q: Schema.optionalKey(Schema.String.check(Schema.isMinLength(1))).annotate({
@@ -102,7 +117,7 @@ export class ScheduleGroup extends HttpApiGroup.make("schedule")
       },
       success: Model.StopsResponse,
       error: Errors.RouteNotFound
-    }).annotateMerge(OpenApi.annotations({
+    }).annotate(Caching, SCHEDULE).annotateMerge(OpenApi.annotations({
       summary: "List or search stops",
       description: "Without `q` or `near`, stops are in feed order. With `q`, best matches first. With `near`, nearest first."
     })),
@@ -110,7 +125,7 @@ export class ScheduleGroup extends HttpApiGroup.make("schedule")
       params: { stop_id: StopId },
       success: Model.Stop,
       error: Errors.StopNotFound
-    }).annotateMerge(OpenApi.annotations({ summary: "A stop" })),
+    }).annotate(Caching, SCHEDULE).annotateMerge(OpenApi.annotations({ summary: "A stop" })),
     HttpApiEndpoint.get("reachableStops", "/stops/:stop_id/reachable", {
       params: { stop_id: StopId },
       query: {
@@ -121,7 +136,9 @@ export class ScheduleGroup extends HttpApiGroup.make("schedule")
       },
       success: Model.ReachableResponse,
       error: Errors.StopNotFound
-    }).annotateMerge(OpenApi.annotations({ summary: "Stops served directly (one train, no transfer) on a service date" }))
+    })
+      // Without service_date, reachable means "today", which changes at midnight
+      .annotate(Caching, { _tag: "maxAge", seconds: 300 }).annotateMerge(OpenApi.annotations({ summary: "Stops served directly (one train, no transfer) on a service date" }))
   )
   .prefix("/v1")
   .annotateMerge(OpenApi.annotations({ title: "Schedule", description: "Routes and stops from the published schedule" }))
@@ -134,7 +151,7 @@ export class ServiceGroup extends HttpApiGroup.make("service")
       query: eventQuery,
       success: Model.StopEventsResponse,
       error: [Errors.StopNotFound, Errors.RouteNotFound, Errors.InvalidRequest]
-    }).annotateMerge(OpenApi.annotations({
+    }).annotate(Caching, LIVE).annotateMerge(OpenApi.annotations({
       summary: "Trains a rider can board at a stop",
       description:
         "Ordered by when they are expected to leave. Excludes trains ending here and stops where pickup is not allowed. Includes trains of the previous service day that run past midnight. " + SERVICE_DAY
@@ -144,7 +161,7 @@ export class ServiceGroup extends HttpApiGroup.make("service")
       query: eventQuery,
       success: Model.StopEventsResponse,
       error: [Errors.StopNotFound, Errors.RouteNotFound, Errors.InvalidRequest]
-    }).annotateMerge(OpenApi.annotations({
+    }).annotate(Caching, LIVE).annotateMerge(OpenApi.annotations({
       summary: "Trains a rider can get off at a stop",
       description:
         "Ordered by when they are expected to arrive. Excludes trains starting here and stops where drop off is not allowed. " +
@@ -161,7 +178,7 @@ export class ServiceGroup extends HttpApiGroup.make("service")
       },
       success: Model.DirectTripsResponse,
       error: [Errors.StopNotFound, Errors.InvalidRequest]
-    }).annotateMerge(OpenApi.annotations({
+    }).annotate(Caching, LIVE).annotateMerge(OpenApi.annotations({
       summary: "Direct trains between two stops",
       description:
         "One train, no transfers, departing the origin within the window, ordered by when they are expected to leave. " +
@@ -171,7 +188,7 @@ export class ServiceGroup extends HttpApiGroup.make("service")
       params: { trip_id: TripId },
       success: Model.TripInstanceResponse,
       error: [Errors.TripNotFound, Errors.TripNotRunning]
-    }).annotateMerge(OpenApi.annotations({
+    }).annotate(Caching, LIVE).annotateMerge(OpenApi.annotations({
       summary: "One trip's current run, with every stop and the train's position",
       description:
         "Today's run, or yesterday's while that train is still out after midnight. The response's `service_date` says which."
@@ -180,14 +197,14 @@ export class ServiceGroup extends HttpApiGroup.make("service")
       params: { trip_id: TripId, service_date: Model.ServiceDate },
       success: Model.TripInstanceResponse,
       error: [Errors.TripNotFound, Errors.TripNotRunning]
-    }).annotateMerge(OpenApi.annotations({
+    }).annotate(Caching, LIVE).annotateMerge(OpenApi.annotations({
       summary: "One trip on one service date, with every stop and the train's position"
     })),
     HttpApiEndpoint.get("listVehicles", "/vehicles", {
       query: { route_id: Schema.optionalKey(RouteId) },
       success: Model.VehiclesResponse,
       error: Errors.RouteNotFound
-    }).annotateMerge(OpenApi.annotations({
+    }).annotate(Caching, { _tag: "maxAge", seconds: 10 }).annotateMerge(OpenApi.annotations({
       summary: "Trains in service right now, where Metra reports their position",
       description:
         "Every train with a position from Metra's realtime feed in the last 15 minutes, with the stop it is at or heading to and how it is running there. Empty when realtime is unavailable; check `realtime.available`."
@@ -201,10 +218,10 @@ export class SystemGroup extends HttpApiGroup.make("system")
   .add(
     HttpApiEndpoint.get("feed", "/v1/feed", {
       success: Model.FeedResponse
-    }).annotateMerge(OpenApi.annotations({ summary: "Which schedule is loaded and whether realtime data is flowing" })),
+    }).annotate(Caching, NO_STORE).annotateMerge(OpenApi.annotations({ summary: "Which schedule is loaded and whether realtime data is flowing" })),
     HttpApiEndpoint.get("health", "/health", {
       success: Model.HealthResponse
-    }).annotateMerge(OpenApi.annotations({ summary: "Health check" }))
+    }).annotate(Caching, NO_STORE).annotateMerge(OpenApi.annotations({ summary: "Health check" }))
   )
   .annotateMerge(OpenApi.annotations({ title: "System" }))
 {}
