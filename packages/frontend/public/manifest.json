@@ -4,8 +4,8 @@
   "description": "Track Metra train departures and arrivals in real-time. View schedules, plan trips, and never miss your Chicago commuter train.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#ffffff",
-  "theme_color": "#5BC2E7",
+  "background_color": "#000000",
+  "theme_color": "#000000",
   "icons": [
     {
       "src": "/icon.png",
