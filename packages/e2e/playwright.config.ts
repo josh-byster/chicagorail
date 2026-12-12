@@ -1,7 +1,12 @@
 import { defineConfig, devices } from '@playwright/test';
 
-const API = 'http://127.0.0.1:3190';
-const WEB = 'http://127.0.0.1:5190';
+// Override to run a second suite beside one already running, e.g. E2E_API_PORT=3191 E2E_WEB_PORT=5191
+const API_PORT = process.env['E2E_API_PORT'] ?? '3190';
+const WEB_PORT = process.env['E2E_WEB_PORT'] ?? '5190';
+const API = `http://127.0.0.1:${API_PORT}`;
+const WEB = `http://127.0.0.1:${WEB_PORT}`;
+// Tests read it from here, in their own worker processes
+process.env['E2E_API_PORT'] = API_PORT;
 
 export default defineConfig({
   testDir: './tests',
@@ -32,12 +37,12 @@ export default defineConfig({
     {
       command: 'node src/server.ts',
       url: `${API}/health`,
-      env: { PORT: '3190' },
+      env: { PORT: API_PORT },
       reuseExistingServer: !process.env['CI'],
       stdout: 'ignore',
     },
     {
-      command: 'pnpm --filter @chicagorail/frontend exec vite --port 5190 --strictPort --host 127.0.0.1',
+      command: `pnpm --filter @chicagorail/frontend exec vite --port ${WEB_PORT} --strictPort --host 127.0.0.1`,
       url: WEB,
       env: { VITE_API_ORIGIN: API },
       reuseExistingServer: !process.env['CI'],

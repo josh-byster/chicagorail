@@ -10,7 +10,7 @@ import { Effect, Schema } from 'effect';
 import { FetchHttpClient, HttpClient, HttpClientResponse } from 'effect/http';
 import { FRIDAY_5PM, type Scenario } from '../src/scenarios.ts';
 
-export const API = 'http://127.0.0.1:3190';
+export const API = `http://127.0.0.1:${process.env['E2E_API_PORT'] ?? '3190'}`;
 
 /** Wall-clock time in Chicago on a given day, e.g. chicago('2026-11-27', '17:00') */
 export const chicago = (day: string, hhmm: string) => Date.parse(`${day}T${hhmm}:00-06:00`);
