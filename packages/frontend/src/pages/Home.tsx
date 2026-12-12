@@ -5,8 +5,8 @@
  * as soon as you've said enough to have one. What you fill in decides which
  * answer you get.
  *
- *   from only      -> everything leaving that station
- *   to only        -> everything arriving into that station
+ *   from only      -> the trains a rider can catch at that station
+ *   to only        -> a trip still waiting for where it starts
  *   from + to      -> the next train between them
  *
  * Before that, the start page's tiles each lead in to one of these.
@@ -111,8 +111,7 @@ export function Home() {
   const { data: savedTrips } = useSavedTrips();
 
   const showTrips = !!fromId && !!toId;
-  const showDepartures = !!fromId && !toId;
-  const showArrivals = !fromId && !!toId;
+  const showBoard = !!fromId && !toId;
 
   useSEO(
     useMemo(() => {
@@ -122,23 +121,15 @@ export function Home() {
           description: `View Metra train schedule from ${fromStop.stop_name} to ${toStop.stop_name}. Find departure times, travel duration, and plan your Chicago commuter train trip.`,
         };
       }
-      if (showDepartures && fromStop) {
+      if (showBoard && fromStop) {
         return {
           title: `${fromStop.stop_name} Departures - Metra Schedule`,
           description: `Metra departures from ${fromStop.stop_name} station. View upcoming trains, schedules, and plan your Chicago commuter rail connection.`,
         };
       }
-      if (showArrivals && toStop) {
-        return {
-          title: `${toStop.stop_name} Arrivals - Metra Schedule`,
-          description: `Metra trains arriving into ${toStop.stop_name} station, with live delays where Metra reports them.`,
-        };
-      }
       return {};
-    }, [showTrips, showDepartures, showArrivals, fromStop, toStop])
+    }, [showTrips, showBoard, fromStop, toStop])
   );
-
-  const boardId = showArrivals ? toId : fromId;
 
   /** Nothing chosen yet: the map is the page. Once there's an answer it steps back to a hero above it. */
   const exploring = screen.kind === 'start';
@@ -171,12 +162,11 @@ export function Home() {
   /** The answer to what's been asked: a train, a board, or trips between two stations */
   const answers = (
     <>
-      {(showDepartures || showArrivals) && boardId && (
+      {showBoard && fromId && (
         <StationBoard
-          key={`board-${fromId ?? ''}-${toId ?? ''}-${dateString}`}
-          mode={showArrivals ? 'arrivals' : 'departures'}
-          stopId={boardId}
-          stop={showArrivals ? toStop : fromStop}
+          key={`board-${fromId}-${dateString}`}
+          stopId={fromId}
+          stop={fromStop}
           routeId={routeId}
           onRouteChange={setRoute}
           date={dateString}
@@ -422,7 +412,11 @@ export function Home() {
                 variant="inline"
                 field={searching}
                 label={
-                  searching === 'from' ? 'From' : asking && fromStop ? `${fromStop.stop_name} to` : 'To'
+                  searching === 'to'
+                    ? asking && fromStop ? `${fromStop.stop_name} to` : 'To'
+                    : asking && question.entry === 'station' ? 'Station'
+                    : asking && toStop ? `To ${toStop.stop_name} from`
+                    : 'From'
                 }
                 icon={
                   searching === 'to' ? (

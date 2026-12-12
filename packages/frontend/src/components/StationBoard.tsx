@@ -1,6 +1,6 @@
 /**
  * One station's board: live status, its name, refresh, a line filter and the
- * departures or arrivals themselves.
+ * trains a rider can catch there.
  */
 
 import { RefreshCw } from 'lucide-react';
@@ -10,15 +10,9 @@ import { RouteFilterButtons } from './RouteFilterButtons';
 import { ScheduleBoard } from './ScheduleBoard';
 import { useStationBoard } from '@/hooks/useStationBoard';
 import { stationTitle } from '@/lib/stationTitle';
-import type { BoardKind, Stop } from '@/types/transit';
-
-const HEADINGS = {
-  departures: { label: 'Departures', time: 'Departs', place: 'Destination', noun: 'departures from' },
-  arrivals: { label: 'Arrivals', time: 'Arrives', place: 'From', noun: 'arrivals into' },
-} as const;
+import type { Stop } from '@/types/transit';
 
 interface StationBoardProps {
-  mode: BoardKind;
   stopId: string;
   stop: Stop | null | undefined;
   routeId: string | undefined;
@@ -31,7 +25,6 @@ interface StationBoardProps {
 }
 
 export function StationBoard({
-  mode,
   stopId,
   stop,
   routeId,
@@ -41,16 +34,15 @@ export function StationBoard({
   isToday,
   contextSearch,
 }: StationBoardProps) {
-  const board = useStationBoard(mode, stopId, { date, routeId });
+  const board = useStationBoard(stopId, { date, routeId });
   const { lines } = board;
-  const heading = HEADINGS[mode];
 
   return (
     // Keyed so the results animate again when the question changes
     <section
-      key={`board-${mode}-${stopId}-${date}`}
+      key={`board-${stopId}-${date}`}
       className="animate-results flex flex-col gap-3"
-      aria-label={heading.label}
+      aria-label="Departures"
     >
       <div className="flex items-end justify-between gap-4 pt-2">
         <div className="flex min-w-0 flex-1 flex-col gap-1">
@@ -58,7 +50,7 @@ export function StationBoard({
           <h2 className="truncate text-xl font-semibold tracking-tight">{stop ? stationTitle(stop.stop_name) : '…'}</h2>
           <p className="text-sm text-muted-foreground">
             {dateLabel}
-            {lines.length > 0 && mode === 'departures'
+            {lines.length > 0
               ? ` · ${lines.length} ${lines.length === 1 ? 'line' : 'lines'}`
               : ''}
           </p>
@@ -81,12 +73,12 @@ export function StationBoard({
 
       <ScheduleBoard
         rows={board.rows}
-        timeHeading={heading.time}
-        placeHeading={heading.place}
+        timeHeading="Departs"
+        placeHeading="Destination"
         isLoading={board.isLoading}
         isError={board.isError}
         error={board.error}
-        emptyMessage={isToday ? `No more ${heading.noun} this station today` : `No ${heading.noun} this station that day`}
+        emptyMessage={isToday ? 'No more departures from this station today' : 'No departures from this station that day'}
         isToday={isToday}
         contextSearch={contextSearch}
       />

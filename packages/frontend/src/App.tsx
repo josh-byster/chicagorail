@@ -29,7 +29,8 @@ function App() {
               {/* Redirects from old routes for backwards compatibility */}
               <Route path="/departures" element={<OldPage names={{ stop: 'from', date: 'date', route: 'route' }} />} />
               <Route path="/trip-planner" element={<OldPage names={{ origin: 'from', destination: 'to', date: 'date' }} />} />
-              <Route path="/arrivals" element={<OldPage names={{ stop: 'to', date: 'date' }} />} />
+              {/* Arrivals and departures are now one board: at a station along the line a train arrives and leaves at once */}
+              <Route path="/arrivals" element={<OldPage names={{ stop: 'from', date: 'date' }} />} />
               {/* Catch-all redirect to home */}
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>

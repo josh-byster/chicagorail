@@ -3,7 +3,7 @@
  * The same ones as the iOS app's home screen, in the same colours.
  */
 
-import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, TrainFront, type LucideIcon } from 'lucide-react';
+import { ArrowLeftRight, MapPin, TrainFront, type LucideIcon } from 'lucide-react';
 import type { EntryPoint } from '@/lib/links';
 import { cn } from '@/lib/utils';
 
@@ -24,8 +24,7 @@ export function EntryPoints({ running, onEnter }: EntryPointsProps) {
         <span className="font-semibold">Plan a trip</span>
       </button>
       <div className="grid auto-cols-fr grid-flow-col gap-2.5">
-        <Tile icon={ArrowUpRight} color="bg-blue-600" label="Departures" onClick={() => onEnter('departures')} />
-        <Tile icon={ArrowDownLeft} color="bg-emerald-600" label="Arrivals" onClick={() => onEnter('arrivals')} />
+        <Tile icon={MapPin} color="bg-blue-600" label="Station" onClick={() => onEnter('station')} />
         {running > 0 && (
           <Tile
             icon={TrainFront}

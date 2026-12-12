@@ -12,7 +12,7 @@ const after = (start: string, ...events: HomeEvent[]): string => {
 };
 const showing = (search: string) => screen(read(new URLSearchParams(search), TODAY));
 
-const enter = (entry: 'trip' | 'departures' | 'arrivals' | 'live'): HomeEvent => ({ type: 'enter', entry });
+const enter = (entry: 'trip' | 'station' | 'live'): HomeEvent => ({ type: 'enter', entry });
 const choose = (field: 'from' | 'to', stopId: string): HomeEvent => ({ type: 'choose', field, stopId });
 const back: HomeEvent = { type: 'back' };
 
@@ -33,23 +33,33 @@ describe('the home page’s question', () => {
     expect(after('?from=NBROOK&view=trip', choose('to', 'NBROOK'))).toBe('?from=NBROOK&view=trip');
   });
 
-  it('departures and arrivals each ask for a station, then show its board', () => {
-    expect(after('', enter('departures'), choose('from', 'NBROOK'))).toBe('?from=NBROOK');
-    expect(showing('?from=NBROOK')).toEqual({ kind: 'board', board: 'departures', stopId: 'NBROOK' });
-    expect(after('', enter('arrivals'), choose('to', 'NBROOK'))).toBe('?to=NBROOK');
-    expect(showing('?to=NBROOK')).toEqual({ kind: 'board', board: 'arrivals', stopId: 'NBROOK' });
+  it('a station asks which one, then shows its trains', () => {
+    expect(showing(after('', enter('station')))).toEqual({ kind: 'asking', field: 'from' });
+    expect(after('', enter('station'), choose('from', 'NBROOK'))).toBe('?from=NBROOK');
+    expect(showing('?from=NBROOK')).toEqual({ kind: 'board', stopId: 'NBROOK' });
+  });
+
+  it('a destination alone is a trip waiting for where it starts', () => {
+    expect(showing('?to=DEERFIELD')).toEqual({ kind: 'asking', field: 'from' });
+    expect(after('?to=DEERFIELD', choose('from', 'NBROOK'))).toBe('?from=NBROOK&to=DEERFIELD');
+    expect(after('?from=NBROOK&to=DEERFIELD', { type: 'clear', field: 'from' })).toBe('?to=DEERFIELD');
+  });
+
+  it('links from when departures and arrivals were separate ways in still ask for a station', () => {
+    expect(showing('?view=departures')).toEqual({ kind: 'asking', field: 'from' });
+    expect(showing('?view=arrivals')).toEqual({ kind: 'asking', field: 'from' });
   });
 
   it('a station tapped while a way in is waiting answers it', () => {
-    expect(after('?view=arrivals', { type: 'pickStation', stopId: 'CUS' })).toBe('?to=CUS');
+    expect(after('?view=station', { type: 'pickStation', stopId: 'CUS' })).toBe('?from=CUS');
     expect(after('?view=trip', { type: 'pickStation', stopId: 'CUS' })).toBe('?from=CUS&view=trip');
   });
 
   it('Back steps out one question at a time', () => {
     expect(after('?from=NBROOK&view=trip', back)).toBe('?view=trip');
     expect(after('?view=trip', back)).toBe('');
-    // Escape in the departures search
-    expect(after('?view=departures', back)).toBe('');
+    // Escape in the station search
+    expect(after('?view=station', back)).toBe('');
     expect(after('?from=NBROOK&to=DEERFIELD&date=2026-11-28&route=MD-N', back)).toBe('');
   });
 
@@ -74,7 +84,7 @@ describe('the home page’s question', () => {
     expect(after('?from=NB&to=CUS&date=2026-09-20&route=MD-N', { type: 'clear', field: 'to' })).toBe(
       '?date=2026-09-20&from=NB'
     );
-    expect(showing('?from=NB&date=2026-09-20')).toEqual({ kind: 'board', board: 'departures', stopId: 'NB' });
+    expect(showing('?from=NB&date=2026-09-20')).toEqual({ kind: 'board', stopId: 'NB' });
   });
 
   it('swapping reverses the trip, on the same day, for every line', () => {

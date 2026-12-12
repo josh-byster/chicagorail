@@ -8,7 +8,6 @@
  */
 
 import { queryOptions } from '@tanstack/react-query';
-import type { BoardKind } from '@/types/transit';
 import { api } from './api';
 
 const SCHEDULE = { staleTime: 5 * 60_000 };
@@ -36,11 +35,11 @@ export const queries = {
       enabled: !!stopId,
     }),
 
-  board: (kind: BoardKind, stopId: string, date: string, routeId?: string) =>
+  board: (stopId: string, date: string, routeId?: string) =>
     queryOptions({
       ...LIVE,
-      queryKey: ['board', kind, stopId, date, routeId],
-      queryFn: ({ signal }) => api.getBoard(kind, stopId, { date, routeId }, { signal }),
+      queryKey: ['board', stopId, date, routeId],
+      queryFn: ({ signal }) => api.getBoard(stopId, { date, routeId }, { signal }),
       enabled: !!stopId,
     }),
 

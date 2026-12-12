@@ -11,7 +11,6 @@ import createClient from 'openapi-fetch';
 import type { components, paths } from './api-schema';
 import type {
   Alert,
-  BoardKind,
   BoardRow,
   FindDirectTripsResponse,
   GetTripDetailsResponse,
@@ -117,14 +116,14 @@ const toCall = (c: Pick<Schemas['TimedCall'], 'scheduled' | 'realtime'>): LiveCa
 
 const toAlerts = (alerts: readonly Schemas['Alert'][]): Alert[] => alerts.map(({ id, title, text }) => ({ id, title, text }));
 
-const toBoardRow = (kind: BoardKind) => (e: Schemas['StopEvent']): BoardRow => ({
+const toBoardRow = (e: Schemas['StopEvent']): BoardRow => ({
   tripId: e.trip.trip_id,
   serviceDate: e.service_date,
   call: toCall(e),
   route: toRoute(e.route),
-  place: kind === 'departures' ? e.trip.headsign : e.trip.origin.name,
+  place: e.trip.headsign,
   alerts: toAlerts(e.alerts),
-  ...(kind === 'departures' && e.trip.direction !== null ? { inbound: e.trip.direction === 'inbound' } : {}),
+  ...(e.trip.direction !== null ? { inbound: e.trip.direction === 'inbound' } : {}),
 });
 
 const toRunningTrain = (v: Schemas['VehicleInService']): RunningTrain => ({
@@ -185,15 +184,14 @@ class ApiClient {
     return toStop(data);
   }
 
-  /** A station's board: trains a rider can board there (departures) or get off (arrivals) */
+  /** A station's board: the trains a rider can catch there */
   async getBoard(
-    kind: BoardKind,
     stopId: string,
     params?: { routeId?: string; date?: string },
     options?: RequestOptions
   ): Promise<StationBoardResponse> {
     const data = await call(() =>
-      client.GET(`/v1/stops/{stop_id}/${kind}`, {
+      client.GET('/v1/stops/{stop_id}/departures', {
         params: {
           path: { stop_id: stopId },
           query: {
@@ -206,7 +204,7 @@ class ApiClient {
     );
     return {
       stop: toStop(data.stop),
-      rows: data.events.map(toBoardRow(kind)),
+      rows: data.events.map(toBoardRow),
       alerts: toAlerts(data.alerts),
       realtimeAvailable: data.realtime.available,
     };

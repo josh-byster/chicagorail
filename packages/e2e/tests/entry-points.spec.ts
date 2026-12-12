@@ -27,22 +27,24 @@ test.describe('Ways in @phone', () => {
     await expect(page).toHaveURL(/from=NBROOK&to=DEERFIELD$/);
   });
 
-  test('departures asks for a station', async ({ page }) => {
-    await enter(page, 'Departures');
+  test('a station asks which one, then shows its trains', async ({ page }) => {
+    await enter(page, 'Station');
     await pick(page, 'northb', 'Northbrook');
     await expect(page).toHaveURL(/\?from=NBROOK$/);
     await expect(page.getByRole('region', { name: 'Departures' })).toBeVisible();
   });
 
-  test('arrivals asks for a station', async ({ page }) => {
-    await enter(page, 'Arrivals');
+  test('a destination alone asks where the trip starts', async ({ page }) => {
+    await at(page);
+    await page.goto('/?to=DEERFIELD');
+    await expect(page.getByRole('combobox', { name: 'To Deerfield from: search stations' })).toBeVisible();
     await pick(page, 'northb', 'Northbrook');
-    await expect(page).toHaveURL(/\?to=NBROOK$/);
-    await expect(page.getByRole('region', { name: 'Arrivals' })).toBeVisible();
+    await expect(page).toHaveURL(/from=NBROOK/);
+    await expect(page.getByText('Train 2101')).toBeVisible();
   });
 
   test('lists stations before anything is typed', async ({ page }) => {
-    await enter(page, 'Departures');
+    await enter(page, 'Station');
     await expect(page.getByRole('option', { name: /^Deerfield/ })).toBeVisible();
   });
 
@@ -53,7 +55,7 @@ test.describe('Ways in @phone', () => {
     await expect(page).toHaveURL(/\?view=trip$/);
     await back(page);
     await expect(page).toHaveURL(/\/$/);
-    await page.getByRole('button', { name: 'Arrivals' }).click();
+    await page.getByRole('button', { name: 'Station' }).click();
     await expect(page.getByRole('combobox')).toBeVisible();
     await page.goBack();
     await expect(page.getByRole('navigation', { name: 'Start' })).toBeVisible();
@@ -79,7 +81,7 @@ test('the search box keeps focus from one end of a trip to the other', async ({ 
 });
 
 test('Escape in the search leaves it', async ({ page }) => {
-  await enter(page, 'Departures');
+  await enter(page, 'Station');
   await expect(page.getByRole('combobox')).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(page).toHaveURL(/\/$/);

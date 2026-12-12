@@ -53,7 +53,7 @@ describe('toPrediction', () => {
 
 describe('api', () => {
   it('maps departures, keeping the service date and direction', async () => {
-    const res = await api.getBoard('departures', 'OTC');
+    const res = await api.getBoard('OTC');
     expect(res.stop.stop_name).toBe('OTC Station');
     expect(res.rows.map((d) => [d.tripId, d.inbound, d.serviceDate])).toEqual([
       ['trip-1', false, '2026-11-27'],
@@ -78,8 +78,8 @@ describe('api', () => {
         });
       })
     );
-    await api.getBoard('departures', 'CUS', { date: '2030-03-10' });
-    await api.getBoard('departures', 'CUS');
+    await api.getBoard('CUS', { date: '2030-03-10' });
+    await api.getBoard('CUS');
     expect(seen).toEqual([
       ['2030-03-10', null],
       [chicagoToday(), null],
@@ -101,7 +101,7 @@ describe('api', () => {
         )
       )
     );
-    const error = await api.getBoard('departures', 'NOPE').catch((e: unknown) => e);
+    const error = await api.getBoard('NOPE').catch((e: unknown) => e);
     expect(error).toBeInstanceOf(ApiError);
     expect((error as ApiError).code).toBe('stop-not-found');
     expect((error as ApiError).status).toBe(404);

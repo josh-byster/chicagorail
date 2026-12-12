@@ -39,9 +39,6 @@ export interface Alert {
   text: string;
 }
 
-/** A station's trains: those leaving it, or those reaching it */
-export type BoardKind = 'departures' | 'arrivals';
-
 export type Direction = 'inbound' | 'outbound';
 
 /** One train on a station's board */
@@ -52,7 +49,7 @@ export interface BoardRow {
   /** When it leaves (or gets to) this station */
   call: LiveCall;
   route: Route;
-  /** Headsign for departures, origin station for arrivals */
+  /** Where it's going */
   place: string;
   /** About this train, e.g. that it isn't running its whole route */
   alerts: Alert[];

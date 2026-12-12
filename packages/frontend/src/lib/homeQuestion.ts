@@ -8,7 +8,6 @@
  * the start page. Nothing else decides what a change leaves behind.
  */
 
-import type { BoardKind } from '@/types/transit';
 import { entryPointFrom, withQuery, type EntryPoint, type HomeQuery } from './links';
 import { dayFrom } from './serviceDay';
 
@@ -41,15 +40,17 @@ export function read(search: URLSearchParams, today: string): Question {
 
 const noStations = (q: Question) => !q.from && !q.to;
 
-/** Which station a way in is waiting for; null once it has what it needs */
+/**
+ * Which station is still needed; null once there's enough to answer. A
+ * destination alone is a trip still waiting for where it starts.
+ */
 export function asking(q: Question): StationField | null {
+  if (q.to && !q.from) return 'from';
   switch (q.entry) {
     case 'trip':
       return !q.from ? 'from' : !q.to ? 'to' : null;
-    case 'departures':
+    case 'station':
       return noStations(q) ? 'from' : null;
-    case 'arrivals':
-      return noStations(q) ? 'to' : null;
     default:
       return null;
   }
@@ -62,9 +63,13 @@ export type Screen =
   | { kind: 'train'; tripId: string; serviceDate: string | null }
   /** Trains running now */
   | { kind: 'live' }
-  /** A way in waiting for a station */
+  /** Waiting for a station */
   | { kind: 'asking'; field: StationField }
-  | { kind: 'board'; board: BoardKind; stopId: string }
+  /**
+   * A station's trains. One board, not departures and arrivals: at a station
+   * along the line a train arrives and leaves at the same moment
+   */
+  | { kind: 'board'; stopId: string }
   | { kind: 'trip'; from: string; to: string };
 
 export function screen(q: Question): Screen {
@@ -72,8 +77,7 @@ export function screen(q: Question): Screen {
   const field = asking(q);
   if (field) return { kind: 'asking', field };
   if (q.from && q.to) return { kind: 'trip', from: q.from, to: q.to };
-  if (q.from) return { kind: 'board', board: 'departures', stopId: q.from };
-  if (q.to) return { kind: 'board', board: 'arrivals', stopId: q.to };
+  if (q.from) return { kind: 'board', stopId: q.from };
   return q.entry === 'live' ? { kind: 'live' } : { kind: 'start' };
 }
 

@@ -6,13 +6,16 @@
  * the start page, until there's a question to answer.
  */
 
-const ENTRY_POINTS = ['trip', 'departures', 'arrivals', 'live'] as const;
+const ENTRY_POINTS = ['trip', 'station', 'live'] as const;
 
 /** A way in from the start page: plan a trip, find a station's trains, or see what's running */
 export type EntryPoint = (typeof ENTRY_POINTS)[number];
 
+/** Links from when departures and arrivals were separate ways in */
+const OLD_ENTRY_POINTS: Record<string, EntryPoint> = { departures: 'station', arrivals: 'station' };
+
 export const entryPointFrom = (view: string | null): EntryPoint | null =>
-  ENTRY_POINTS.find((entry) => entry === view) ?? null;
+  ENTRY_POINTS.find((entry) => entry === view) ?? (view ? OLD_ENTRY_POINTS[view] : undefined) ?? null;
 
 export interface HomeQuery {
   from?: string | null;
