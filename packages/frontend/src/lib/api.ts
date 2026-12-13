@@ -214,17 +214,17 @@ class ApiClient {
   async findDirectTrips(
     originStopId: string,
     destinationStopId: string,
-    params?: { date?: string },
+    params?: { date?: string } | { after: string; before: string; limit?: number },
     options?: RequestOptions
   ): Promise<FindDirectTripsResponse> {
+    const when =
+      params && 'after' in params
+        ? { after: params.after, before: params.before, limit: params.limit?.toString() }
+        : { service_date: params?.date ?? chicagoToday() };
     const data = await call(() =>
       client.GET('/v1/trips', {
         params: {
-          query: {
-            origin: originStopId,
-            destination: destinationStopId,
-            service_date: params?.date ?? chicagoToday(),
-          },
+          query: { origin: originStopId, destination: destinationStopId, ...when },
         },
         signal: options?.signal,
       })

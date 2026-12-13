@@ -7,7 +7,7 @@ import { wireEvent, wireRoute, wireStop } from '@/test/mocks/handlers';
 import type { components } from './api-schema';
 import { api, toPrediction } from './api';
 import { chicagoToday, formatTime, relativeDeparture } from './time';
-import { delayLabel, isShifted, nextTrip, rideMinutes, tripTrouble } from './liveTime';
+import { delayLabel, isShifted, nextTrip, rideMinutes, tripTrouble, tripsUnderway } from './liveTime';
 import { trainPath } from './links';
 import { searchStations } from './stations';
 import { createMockRoute } from '@/test/utils/factories';
@@ -171,5 +171,18 @@ describe('live times', () => {
     const [off, ok] = [trip(skipped), trip()];
     expect(nextTrip([off, ok], Date.parse('2026-11-27T16:50:00-06:00'))).toBe(ok);
     expect(nextTrip([off, ok], Date.parse('2026-11-27T17:10:00-06:00'))).toBeNull();
+  });
+
+  it('keeps a train that has left but not yet arrived, going by when it is expected', () => {
+    const at = (time: string) => Date.parse(`2026-11-27T${time}-06:00`);
+    const onTime = trip();
+    const running = { ...trip(late('17:10:00', 600), late('17:40:00', 600)), trip_id: 'T2' };
+    expect(tripsUnderway([onTime], at('16:59:00'))).toEqual([]);
+    expect(tripsUnderway([onTime], at('17:15:00'))).toEqual([onTime]);
+    expect(tripsUnderway([onTime], at('17:30:00'))).toEqual([]);
+    // Most recently departed first; the late one is still out after the other is in
+    expect(tripsUnderway([onTime, running], at('17:20:00'))).toEqual([running, onTime]);
+    expect(tripsUnderway([onTime, running], at('17:35:00'))).toEqual([running]);
+    expect(tripsUnderway([trip({ status: 'canceled', delay_seconds: 0 })], at('17:15:00'))).toEqual([]);
   });
 });

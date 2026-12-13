@@ -12,6 +12,8 @@ import { api } from './api';
 
 const SCHEDULE = { staleTime: 5 * 60_000 };
 const LIVE = { staleTime: 10_000, refetchInterval: 30_000 };
+/** Longer than any Metra ride, late trains included */
+const UNDERWAY_LOOKBACK_MS = 4 * 60 * 60_000;
 /** Trains on the map move more often than boards change */
 const MOVING = { staleTime: 7_500, refetchInterval: 15_000 };
 
@@ -48,6 +50,22 @@ export const queries = {
       ...LIVE,
       queryKey: ['direct-trips', from, to, date],
       queryFn: ({ signal }) => api.findDirectTrips(from, to, { date }, { signal }),
+      enabled: !!from && !!to,
+    }),
+
+  /**
+   * Direct trains that left the origin in the last few hours, so a rider on
+   * one still sees it after it drops off the list of trains to catch
+   */
+  directTripsUnderway: (from: string, to: string) =>
+    queryOptions({
+      ...LIVE,
+      queryKey: ['direct-trips-underway', from, to],
+      queryFn: ({ signal }) => {
+        const now = Date.now();
+        const after = new Date(now - UNDERWAY_LOOKBACK_MS).toISOString();
+        return api.findDirectTrips(from, to, { after, before: new Date(now).toISOString(), limit: 50 }, { signal });
+      },
       enabled: !!from && !!to,
     }),
 

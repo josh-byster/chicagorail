@@ -48,3 +48,10 @@ export function rideMinutes(trip: DirectTrip): number {
 export function nextTrip(trips: readonly DirectTrip[], now: number): DirectTrip | null {
   return trips.find((trip) => !tripTrouble(trip) && expectedMs(trip.departure) > now - 60_000) ?? null;
 }
+
+/** Trains that have left the origin and not yet reached the destination, most recently departed first */
+export function tripsUnderway(trips: readonly DirectTrip[], now: number): DirectTrip[] {
+  return trips
+    .filter((trip) => !tripTrouble(trip) && expectedMs(trip.departure) <= now && expectedMs(trip.arrival) > now)
+    .sort((a, b) => expectedMs(b.departure) - expectedMs(a.departure));
+}

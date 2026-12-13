@@ -12,14 +12,15 @@ import type { DirectTrip, Stop } from '@/types/transit';
 import * as utils from '@/lib/time';
 import { RouteFilterButtons } from './RouteFilterButtons';
 import { RouteBadge } from './RouteBadge';
+import { JourneyBar } from './JourneyBar';
 import { Card, CardFooter, CardHeader } from './ui/card';
 import { Badge } from './ui/badge';
 import { Button } from './ui/button';
 import { AlertMark, LineAlerts, TrainAlerts } from './Alerts';
 import { LiveStatus } from './LiveStatus';
-import { useDirectTrips } from '@/hooks/useTrips';
+import { useDirectTrips, useTripsUnderway } from '@/hooks/useTrips';
 import { useSavedTrips } from '@/hooks/useSavedTrips';
-import { expected, isShifted, rideMinutes, tripTrouble } from '@/lib/liveTime';
+import { expected, expectedMs, isShifted, rideMinutes, tripTrouble, tripsUnderway } from '@/lib/liveTime';
 import { trainPath } from '@/lib/links';
 import { useNow } from '@/hooks/useNow';
 import { StatusBadge } from './Realtime';
@@ -56,6 +57,22 @@ export function TripsResults({
   const navigate = useNavigate();
   const [visibleLater, setVisibleLater] = useState(LATER_SHOWN);
   const { trips, alerts, error, updatedAt, live, retry, isFetching } = useDirectTrips(from, to, date);
+  const now = useNow();
+  // A train that has just left drops off the list, but the rider on it still wants to see it
+  const underway = tripsUnderway(useTripsUnderway(from, to, isToday), now).filter(
+    (t) => !routeId || t.route.route_id === routeId
+  );
+  const openTrain = (trip: DirectTrip) =>
+    navigate(trainPath(trip.trip_id, trip.service_date, contextSearch), { viewTransition: true });
+  const onTheWay = underway.map((trip) => (
+    <UnderwayCard
+      key={`${trip.trip_id}-${trip.service_date}`}
+      trip={trip}
+      toStop={toStop}
+      now={now}
+      onOpen={() => openTrain(trip)}
+    />
+  ));
 
   // A failed refresh keeps the last answer (and says how old it is); only no answer is an error
   if (!trips && error) {
@@ -93,7 +110,9 @@ export function TripsResults({
 
   if (trips.length === 0) {
     return (
-      <Card className="flex flex-col items-center gap-2 px-6 py-10 text-center">
+      <div className="flex flex-col gap-3">
+        {onTheWay}
+        <Card className="flex flex-col items-center gap-2 px-6 py-10 text-center">
         <div className="mb-1 flex size-10 items-center justify-center rounded-full bg-muted">
           <TrainTrack className="size-5 text-muted-foreground" />
         </div>
@@ -104,7 +123,8 @@ export function TripsResults({
             : `Nothing runs straight through between these stations ${dateLabel.toLowerCase()}.`}{' '}
           You may need to transfer downtown.
         </p>
-      </Card>
+        </Card>
+      </div>
     );
   }
 
@@ -125,6 +145,7 @@ export function TripsResults({
     <div className="flex flex-col gap-3">
       {isToday && <LiveStatus updatedAt={updatedAt} live={live} onlyWhenStale />}
       <LineAlerts alerts={alerts} />
+      {onTheWay}
       {lines.length > 1 && (
         <RouteFilterButtons
           routes={lines}
@@ -140,7 +161,7 @@ export function TripsResults({
           fromStop={fromStop}
           toStop={toStop}
           isToday={isToday}
-          onOpen={() => navigate(trainPath(next.trip_id, next.service_date, contextSearch), { viewTransition: true })}
+          onOpen={() => openTrain(next)}
         />
       )}
 
@@ -159,7 +180,7 @@ export function TripsResults({
               <li key={`${trip.trip_id}-${trip.service_date}`}>
                 <button
                   type="button"
-                  onClick={() => navigate(trainPath(trip.trip_id, trip.service_date, contextSearch), { viewTransition: true })}
+                  onClick={() => openTrain(trip)}
                   className="group grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-muted/50 sm:px-5"
                 >
                   <span className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
@@ -194,6 +215,46 @@ export function TripsResults({
         </Card>
       )}
     </div>
+  );
+}
+
+interface UnderwayCardProps {
+  trip: DirectTrip;
+  toStop: Stop | null;
+  now: number;
+  onOpen: () => void;
+}
+
+/** A train that has left the origin and is still on its way: how far along, and when it gets in */
+function UnderwayCard({ trip, toStop, now, onOpen }: UnderwayCardProps) {
+  const leftMinutes = Math.max(0, Math.floor((now - expectedMs(trip.departure)) / 60000));
+  const arriving = expectedMs(trip.arrival) - now < 60_000;
+  return (
+    <Card className="flex flex-col gap-4 p-4 sm:p-5">
+      <div className="flex flex-wrap items-center gap-2">
+        <RouteBadge route={trip.route} />
+        <span className="min-w-0 truncate text-sm text-muted-foreground">
+          On its way{trip.train_number ? ` · Train ${trip.train_number}` : ''}
+        </span>
+        <span className="ml-auto flex items-center gap-1.5">
+          <TripBadge trip={trip} />
+          <Badge variant="secondary" className="tabular-nums">
+            {arriving ? 'Arriving now' : `Arrives ${utils.relativeDeparture(expected(trip.arrival), now)}`}
+          </Badge>
+        </span>
+      </div>
+      <JourneyBar departs={trip.departure} arrives={trip.arrival} color={`#${trip.route.route_color}`} now={now} running />
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-4">
+        <span className="text-sm text-muted-foreground">
+          Left {leftMinutes === 0 ? 'just now' : `${utils.formatDuration(leftMinutes)} ago`}
+          {toStop ? ` · to ${toStop.stop_name}` : ''}
+        </span>
+        <Button size="sm" variant="outline" onClick={onOpen}>
+          Follow this train
+          <ChevronRight />
+        </Button>
+      </div>
+    </Card>
   );
 }
 

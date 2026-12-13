@@ -18,3 +18,9 @@ export function useDirectTrips(from: string, to: string, date: string) {
     live: data?.realtimeAvailable ?? false,
   };
 }
+
+/** Direct trains already on their way between two stations; only asked for today */
+export function useTripsUnderway(from: string, to: string, enabled: boolean) {
+  const { data } = useQuery({ ...queries.directTripsUnderway(from, to), enabled: enabled && !!from && !!to });
+  return data?.trips ?? [];
+}
