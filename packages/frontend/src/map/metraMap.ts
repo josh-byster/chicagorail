@@ -78,6 +78,13 @@ export function createMetraMap(container: HTMLElement, initialTheme: MapTheme, e
   let glide = 0;
   /** The camera rides along with the open train until someone drags the map */
   let following = false;
+  // Open directly on the requested trip. Pan only once there's a previous view.
+  let framed = false;
+  const cameraDuration = (ms: number) => {
+    const duration = framed && !window.matchMedia('(prefers-reduced-motion: reduce)').matches ? ms : 0;
+    framed = true;
+    return duration;
+  };
 
   const map = new maplibregl.Map({
     container,
@@ -246,7 +253,7 @@ export function createMetraMap(container: HTMLElement, initialTheme: MapTheme, e
       follow(false);
       const points = stationIds.flatMap((id) => network.stationById.get(id) ?? []);
       if (points.length === 0) {
-        map.fitBounds(network.bounds, { padding, duration: 800 });
+        map.fitBounds(network.bounds, { padding, duration: cameraDuration(800) });
         return;
       }
       const lons = points.map(({ lon }) => lon);
@@ -256,11 +263,11 @@ export function createMetraMap(container: HTMLElement, initialTheme: MapTheme, e
           [Math.min(...lons), Math.min(...lats)],
           [Math.max(...lons), Math.max(...lats)],
         ],
-        { padding, maxZoom: points.length === 1 ? 10.5 : 12, duration: 800 }
+        { padding, maxZoom: points.length === 1 ? 10.5 : 12, duration: cameraDuration(800) }
       );
     },
     frameTrain(train, padding) {
-      map.flyTo({ center: positionOf(train), zoom: Math.max(map.getZoom(), TRAIN_ZOOM), padding, duration: 1400 });
+      map.flyTo({ center: positionOf(train), zoom: Math.max(map.getZoom(), TRAIN_ZOOM), padding, duration: cameraDuration(1400) });
       follow(true);
     },
     followAgain() {
@@ -268,7 +275,7 @@ export function createMetraMap(container: HTMLElement, initialTheme: MapTheme, e
       const at = open && shown.get(keyOf(open));
       if (!at) return;
       follow(true);
-      map.easeTo({ center: at, zoom: Math.max(map.getZoom(), TRAIN_ZOOM), duration: 700 });
+      map.easeTo({ center: at, zoom: Math.max(map.getZoom(), TRAIN_ZOOM), duration: cameraDuration(700) });
     },
     remove() {
       cancelAnimationFrame(glide);

@@ -21,25 +21,25 @@ export function Header() {
     return () => window.removeEventListener('keydown', onKey);
   }, [openPicker]);
 
-  // The home page's map is its own header
+  // Home has its own navigation
   if (pathname === '/') return null;
 
   return (
     <header
-      className="sticky top-0 z-30 border-b bg-background/80 backdrop-blur-lg supports-[backdrop-filter]:bg-background/70"
+      className="sticky top-0 z-30 border-b bg-card"
       role="banner"
     >
       <div className="mx-auto flex h-14 w-full max-w-6xl items-center gap-3 px-4 sm:px-6">
         <Link to="/" className="flex items-center gap-2 rounded-md outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
           <Logo className="size-7" />
-          <span className="text-sm font-semibold tracking-tight">Chicago Rail</span>
+          <span className="text-base font-extrabold tracking-tight">Chicago Rail</span>
         </Link>
 
         <nav className="ml-auto flex items-center gap-2" aria-label="Main navigation">
           <button
             type="button"
             onClick={() => openPicker('from')}
-            className="inline-flex h-8 items-center gap-2 rounded-md border bg-background px-2.5 text-sm text-muted-foreground shadow-xs transition-colors hover:bg-accent hover:text-accent-foreground sm:w-56 dark:bg-input/30"
+            className="inline-flex h-8 items-center gap-2 rounded-md border bg-background px-2.5 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground sm:w-56 dark:bg-input/30"
           >
             <Search className="size-4" />
             <span className="hidden sm:inline">Search stations…</span>

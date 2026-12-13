@@ -39,7 +39,7 @@ export function SavedTripCard({ trip }: SavedTripCardProps) {
   return (
     <Link
       to={href}
-      className="group flex items-center gap-4 rounded-xl border bg-card px-4 py-3.5 shadow-xs transition-colors outline-none hover:bg-muted/50 focus-visible:ring-[3px] focus-visible:ring-ring/50 sm:px-5"
+      className="group flex items-center gap-4 rounded-xl border bg-card px-4 py-3.5 transition-colors outline-none hover:bg-muted/50 focus-visible:ring-[3px] focus-visible:ring-ring/50 sm:px-5"
     >
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <span className="flex min-w-0 items-center gap-2 text-sm font-medium">

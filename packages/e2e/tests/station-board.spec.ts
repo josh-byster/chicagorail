@@ -163,8 +163,9 @@ test.describe('Station board', () => {
     await expect(page).toHaveURL(/date=/);
     await page.getByRole('button', { name: /Back/ }).click();
     await expect(page).toHaveURL(/\/$/);
-    await page.getByRole('textbox', { name: 'Search stations, trains or lines' }).fill('north');
-    await page.getByRole('button', { name: 'Northbrook' }).click();
+    await page.getByRole('button', { name: 'Station lookup' }).click();
+    await page.getByRole('combobox', { name: 'Search stations, trains or lines' }).fill('north');
+    await page.getByRole('option', { name: /^Northbrook/ }).click();
     await expect(page).not.toHaveURL(/date=/);
     await expect(page.getByText('Live', { exact: true })).toBeVisible();
   });

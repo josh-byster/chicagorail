@@ -67,16 +67,17 @@ test.describe('Links from the old site', () => {
     await at(page);
     await page.goto('/no/such/page');
     await expect(page).toHaveURL(/\/$/);
-    await expect(page.getByRole('heading', { name: /Good/ })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Plan a trip' })).toBeVisible();
   });
 });
 
 test.describe('The browser’s Back and Forward', () => {
-  test('walk through start → board → train → station and back again', async ({ page }) => {
+  test('walk through start → lookup → board → train → station and back again', async ({ page }) => {
     await at(page);
     await page.goto('/');
-    await page.getByRole('textbox', { name: 'Search stations, trains or lines' }).fill('north');
-    await page.getByRole('button', { name: 'Northbrook' }).click();
+    await page.getByRole('button', { name: 'Station lookup' }).click();
+    await page.getByRole('combobox', { name: 'Search stations, trains or lines' }).fill('north');
+    await page.getByRole('option', { name: /^Northbrook/ }).click();
     await expect(page.getByRole('heading', { name: 'Northbrook Station' })).toBeVisible();
     await page.getByRole('list', { name: 'Destination' }).getByRole('button').first().click();
     await expect(page.getByRole('heading', { name: 'Chicago Union Station → Fox Lake' })).toBeVisible();
@@ -88,8 +89,13 @@ test.describe('The browser’s Back and Forward', () => {
     await page.goBack();
     await expect(page.getByRole('heading', { name: 'Northbrook Station' })).toBeVisible();
     await page.goBack();
-    await expect(page.getByRole('heading', { name: /Good/ })).toBeVisible();
+    const lookup = page.getByRole('combobox', { name: 'Search stations, trains or lines' });
+    await expect(lookup).toBeVisible();
+    await page.goBack();
+    await expect(page.getByRole('heading', { name: 'Plan a trip' })).toBeVisible();
 
+    await page.goForward();
+    await expect(lookup).toBeVisible();
     await page.goForward();
     await expect(page.getByRole('heading', { name: 'Northbrook Station' })).toBeVisible();
     await page.goForward();

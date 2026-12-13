@@ -112,7 +112,7 @@ export const BottomSheet = forwardRef<BottomSheetHandle, BottomSheetProps>(funct
 
   return (
     <div
-      className={`fixed inset-x-0 bottom-0 z-20 flex flex-col overflow-hidden rounded-t-3xl border-t bg-card shadow-[0_-8px_30px_rgba(0,0,0,0.12)] ${
+      className={`fixed inset-x-0 bottom-0 z-20 flex flex-col overflow-hidden rounded-t-2xl border-t bg-card ${
         dragHeight === null
           ? 'transition-[height] duration-[380ms] ease-[cubic-bezier(0.2,0.9,0.25,1)] motion-reduce:transition-none'
           : ''

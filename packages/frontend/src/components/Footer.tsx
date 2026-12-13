@@ -7,7 +7,6 @@
 import { useLocation } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { queries } from '@/lib/queries';
-import { cn } from '@/lib/utils';
 import { AGENCY_TIME_ZONE } from '@/lib/time';
 
 function formatLastUpdated(isoString: string): string {
@@ -22,12 +21,12 @@ function formatLastUpdated(isoString: string): string {
 }
 
 export function Footer() {
-  const { data: lastUpdated } = useQuery(queries.scheduleLoadedAt());
-
   const { pathname } = useLocation();
+  const { data: lastUpdated } = useQuery({ ...queries.scheduleLoadedAt(), enabled: pathname !== '/' });
+  if (pathname === '/') return null;
+
   return (
-    // On desktop the home page is the map, with no page below it
-    <footer className={cn('mt-auto', pathname === '/' && 'lg:hidden')} role="contentinfo">
+    <footer className="mt-auto" role="contentinfo">
       <div className="mx-auto w-full max-w-6xl px-4 pb-8 sm:px-6">
         <div className="flex flex-col gap-1 border-t pt-5 text-xs text-muted-foreground sm:flex-row sm:justify-between">
           <p>

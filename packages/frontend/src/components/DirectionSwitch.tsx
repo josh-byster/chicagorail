@@ -28,7 +28,7 @@ export function DirectionSwitch({
           className={cn(
             'flex h-9 items-center justify-center gap-1.5 rounded-lg text-sm font-medium transition-colors',
             inbound === tab.on
-              ? 'bg-background text-foreground shadow-xs dark:bg-input/50'
+              ? 'bg-background text-foreground dark:bg-input/50'
               : 'text-muted-foreground hover:text-foreground'
           )}
         >

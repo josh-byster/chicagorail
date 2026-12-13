@@ -75,7 +75,7 @@ test.describe('Train view', () => {
     await open(page, 'BNSF_BN1299_V1_A');
     await page.getByRole('button', { name: /Back/ }).click();
     await expect(page).toHaveURL(/\/$/);
-    await expect(page.getByRole('heading', { name: /Good/ })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Plan a trip' })).toBeVisible();
   });
 
   test('an unknown train says it is not in the schedule', async ({ page }) => {
@@ -89,6 +89,7 @@ test.describe('Map follows the open train', () => {
   test('dragging the map stops following; the locate button picks the train back up', async ({ page }) => {
     await at(page);
     await open(page, 'BNSF_BN1299_V1_A');
+    await page.getByRole('button', { name: 'Show map' }).click();
     const follow = page.getByRole('button', { name: 'Follow train' });
     await expect(page.getByRole('heading', { name: 'Chicago Union Station → Aurora' })).toBeVisible();
     // Let the camera arrive, then drag the map well clear of the pane

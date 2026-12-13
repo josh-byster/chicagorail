@@ -3,8 +3,8 @@
  * row for a running train.
  */
 
-import { useState } from 'react';
-import { ArrowUpDown, CalendarDays, CircleDot, MapPin, X } from 'lucide-react';
+import { useLayoutEffect, useRef, useState } from 'react';
+import { ArrowUpDown, CalendarDays, ChevronDown, CircleDot, MapPin, X } from 'lucide-react';
 import { format } from 'date-fns';
 import { Calendar } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -23,9 +23,9 @@ import type { RunningTrain, Stop } from '@/types/transit';
 interface TripFieldsProps {
   fromStop: Stop | null;
   toStop: Stop | null;
-  onClearFrom: () => void;
-  onClearTo: () => void;
-  onSwap: () => void;
+  onClearFrom?: () => void;
+  onClearTo?: () => void;
+  onSwap?: () => void;
   /** Edit a field in place; without it the ⌘K station search opens */
   onEdit?: (field: StationField) => void;
 }
@@ -35,35 +35,48 @@ export function TripFields({ fromStop, toStop, onClearFrom, onClearTo, onSwap, o
   const picker = useStationPicker();
   const openPicker = onEdit ?? picker;
   const canSwap = !!fromStop && !!toStop;
+  const fields = useRef<HTMLDivElement>(null);
+  const from = fromStop?.stop_id;
+  const to = toStop?.stop_id;
+  const previous = useRef({ from, to });
+  useLayoutEffect(() => {
+    const reversed = from && to && from !== to && previous.current.from === to && previous.current.to === from;
+    previous.current = { from, to };
+    if (!reversed || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const labels = fields.current?.querySelectorAll('[data-station-name]');
+    const animations = Array.from(labels ?? [], (label, i) => label.animate(
+      [{ transform: `translateY(${i === 0 ? 10 : -10}px)` }, { transform: 'translateY(0)' }],
+      { duration: 200, easing: 'cubic-bezier(.2,.8,.25,1)' }
+    ));
+    return () => animations.forEach(animation => animation.cancel());
+  }, [from, to]);
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
-      <div className="flex min-w-0 flex-col gap-2.5">
-        <StationField
-          label="From"
-          icon={<CircleDot className="size-5 text-muted-foreground" />}
-          stop={fromStop}
-          placeholder="Choose a station"
-          onOpen={() => openPicker('from')}
-          onClear={onClearFrom}
-          clearLabel="Clear origin"
-          trailing={fromStop && <StationDots stopId={fromStop.stop_id} />}
-        />
-        <StationField
-          label="To"
-          icon={<MapPin className="size-5 text-muted-foreground" />}
-          stop={toStop}
-          placeholder="Anywhere"
-          onOpen={() => openPicker('to')}
-          onClear={onClearTo}
-          clearLabel="Clear destination"
-        />
-      </div>
+    <div ref={fields} className="@container relative flex flex-col gap-2.5">
+      <StationField
+        label="From"
+        icon={<CircleDot className="size-4 shrink-0" />}
+        stop={fromStop}
+        placeholder={onClearFrom ? 'Choose a station' : 'Choose station'}
+        onOpen={() => openPicker('from')}
+        onClear={onClearFrom}
+        clearLabel="Clear origin"
+        trailing={fromStop && <span className="hidden @sm:block"><StationDots stopId={fromStop.stop_id} /></span>}
+      />
+      <StationField
+        label="To"
+        icon={<MapPin className="size-4 shrink-0" />}
+        stop={toStop}
+        placeholder={fromStop ? 'Anywhere' : 'Choose station'}
+        onOpen={() => openPicker('to')}
+        onClear={onClearTo}
+        clearLabel="Clear destination"
+      />
       <button
+        disabled={!canSwap || !onSwap}
         type="button"
         onClick={onSwap}
-        disabled={!canSwap}
         aria-label="Swap origin and destination"
-        className="flex size-11 items-center justify-center rounded-xl border bg-background text-muted-foreground shadow-xs transition-colors hover:bg-accent hover:text-accent-foreground disabled:pointer-events-none disabled:opacity-40 dark:bg-input/30"
+        className="ticket-swap absolute top-1/2 right-10 flex size-9 -translate-y-1/2 items-center justify-center rounded-full border bg-card hover:enabled:bg-accent disabled:text-muted-foreground"
       >
         <ArrowUpDown className="size-4" />
       </button>
@@ -81,7 +94,7 @@ interface DateChooserProps {
 /** Today / Tomorrow / a date from the calendar */
 export function DateChooser({ selectedDate, isToday, isTomorrow, onDateChange }: DateChooserProps) {
   return (
-    <div role="group" aria-label="Date" className="inline-flex h-11 items-center rounded-xl bg-muted p-1">
+    <div role="group" aria-label="Date" className="flex h-12 items-center rounded-lg border bg-card p-1">
       <Segment active={isToday} onClick={() => onDateChange(calendarDate(chicagoToday()))}>
         Today
       </Segment>
@@ -102,7 +115,7 @@ interface StationFieldProps {
   stop: Stop | null;
   placeholder: string;
   onOpen: () => void;
-  onClear: () => void;
+  onClear?: () => void;
   clearLabel: string;
   trailing?: React.ReactNode;
 }
@@ -115,20 +128,23 @@ function StationField({ label, icon, stop, placeholder, onOpen, onClear, clearLa
         type="button"
         onClick={onOpen}
         className={cn(
-          'flex h-16 w-full items-center gap-3.5 rounded-xl border bg-background pl-4 text-left shadow-xs transition-[color,box-shadow,background-color] outline-none hover:bg-accent/50 focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:bg-input/30',
+          'flex h-[54px] w-full items-center gap-2.5 rounded-lg border border-input bg-card pl-3 text-left text-sm transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring sm:pl-4',
           stop ? 'pr-12' : 'pr-4'
         )}
       >
         {icon}
-        <span className="flex min-w-0 flex-1 flex-col leading-tight">
-          <span className="text-xs font-medium text-muted-foreground">{label}</span>
-          <span className={cn('truncate text-base font-medium', !stop && 'text-muted-foreground')}>
-            {stop?.stop_name ?? placeholder}
-          </span>
+        <span className={cn('font-medium', stop && '@max-[330px]:sr-only')}>{label}</span>
+        <span
+          className={cn('min-w-0 flex-1 truncate', stop ? 'font-medium' : 'text-muted-foreground')}
+          data-station-name
+          title={stop?.stop_name}
+        >
+          {stop?.stop_name ?? placeholder}
         </span>
         {trailing}
+        {!stop && <ChevronDown className="size-4 shrink-0 text-muted-foreground" />}
       </button>
-      {stop && (
+      {stop && onClear && (
         <button
           type="button"
           onClick={onClear}
@@ -148,9 +164,9 @@ function Segment({ active, className, ...props }: React.ComponentProps<'button'>
       type="button"
       aria-pressed={active}
       className={cn(
-        'inline-flex h-full items-center gap-1.5 rounded-lg px-4 text-[15px] font-medium whitespace-nowrap transition-[color,box-shadow] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
+        'inline-flex h-full flex-1 items-center justify-center gap-1 rounded-md px-1 text-sm font-medium whitespace-nowrap transition-[color,box-shadow] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
         active
-          ? 'bg-background text-foreground shadow-sm dark:bg-input/40'
+          ? 'bg-primary text-primary-foreground'
           : 'text-muted-foreground hover:text-foreground',
         className
       )}
@@ -195,11 +211,6 @@ function DateSegment({ selectedDate, isPreset, onDateChange }: DateSegmentProps)
 
 /** A running train: its line, number, destination, next stop and how it's running */
 export function TrainRow({ v, active, onSelect }: { v: RunningTrain; active: boolean; onSelect: (v: RunningTrain) => void }) {
-  const status = v.next?.realtime ? delayLabel(v.next.realtime) : null;
-  const arrives = expected(v.arrives);
-  const nextIn = v.next ? relativeDeparture(expected(v.next)) : null;
-  // By time, the same way as the train view's bar; moves along with each vehicles refresh
-  const progress = journeyFraction(expectedMs(v.departs), expectedMs(v.arrives));
   return (
     <button
       type="button"
@@ -209,6 +220,19 @@ export function TrainRow({ v, active, onSelect }: { v: RunningTrain; active: boo
         active && 'bg-accent'
       )}
     >
+      <TrainRowContent v={v} />
+    </button>
+  );
+}
+
+export function TrainRowContent({ v }: { v: RunningTrain }) {
+  const status = v.next?.realtime ? delayLabel(v.next.realtime) : null;
+  const arrives = expected(v.arrives);
+  const nextIn = v.next ? relativeDeparture(expected(v.next)) : null;
+  // By time, the same way as the train view's bar; moves along with each vehicles refresh
+  const progress = journeyFraction(expectedMs(v.departs), expectedMs(v.arrives));
+  return (
+    <>
       {/* The line's colour appears once, as the badge's dot; the rest of the row stays neutral */}
       <span className="w-[4.5rem] shrink-0">
         <RouteBadge route={v.route} />
@@ -252,6 +276,6 @@ export function TrainRow({ v, active, onSelect }: { v: RunningTrain; active: boo
           )}
         </span>
       </span>
-    </button>
+    </>
   );
 }

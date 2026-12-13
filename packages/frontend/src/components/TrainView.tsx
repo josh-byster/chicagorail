@@ -241,7 +241,7 @@ function StopRow({ ref, stop, routeColor, isFirst, isLast, isPast, isNext, onSel
 
 function Screen({ children }: { children: React.ReactNode }) {
   return (
-    <section className="animate-results flex flex-col gap-5" aria-label="Train">
+    <section className="flex flex-col gap-5" aria-label="Train">
       {children}
     </section>
   );

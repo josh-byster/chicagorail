@@ -55,22 +55,38 @@ export function TripsResults({
 }: TripsResultsProps) {
   const navigate = useNavigate();
   const [visibleLater, setVisibleLater] = useState(LATER_SHOWN);
-  const { trips, alerts, error, updatedAt, live } = useDirectTrips(from, to, date);
+  const { trips, alerts, error, updatedAt, live, retry, isFetching } = useDirectTrips(from, to, date);
 
   // A failed refresh keeps the last answer (and says how old it is); only no answer is an error
   if (!trips && error) {
     return (
       <Card className="border-destructive/40 p-4 text-sm text-destructive" role="alert">
-        {error}
+        <p>{error}</p>
+        <Button className="mt-3" variant="outline" disabled={isFetching} onClick={() => retry()}>
+          {isFetching ? 'Retrying…' : 'Try again'}
+        </Button>
       </Card>
     );
   }
 
   if (!trips) {
     return (
-      <div className="flex flex-col gap-3" role="status" aria-label="Finding trains">
-        <div className="h-[212px] animate-pulse rounded-xl border bg-muted/50" />
-        <div className="h-40 animate-pulse rounded-xl border bg-muted/50" />
+      <div role="status" aria-label="Finding trains" className="trip-loading">
+        <Card className="flex min-h-60 flex-col gap-5 p-4 sm:p-5">
+          <p className="text-sm text-muted-foreground">Finding trains…</p>
+          <div className="flex gap-6 motion-safe:animate-pulse" aria-hidden="true">
+            {['origin', 'destination'].map(end => (
+              <div key={end} className="flex w-2/5 flex-col gap-2">
+                <div className="h-3 w-14 rounded bg-muted" />
+                <div className="h-8 rounded bg-muted" />
+                <div className="h-3 w-3/4 rounded bg-muted" />
+              </div>
+            ))}
+          </div>
+          <div className="mt-auto border-t pt-4">
+            <div className="h-8 w-32 rounded-md bg-muted" />
+          </div>
+        </Card>
       </div>
     );
   }
@@ -94,6 +110,14 @@ export function TripsResults({
 
   const lines = Array.from(new Map(trips.map((t) => [t.route.route_id, t.route])).values());
   const shown = routeId ? trips.filter((t) => t.route.route_id === routeId) : trips;
+  if (shown.length === 0) {
+    return (
+      <div role="status" className="flex flex-col items-start gap-3 text-sm">
+        No direct trains on this line for the selected day.
+        <Button variant="outline" onClick={() => onRouteChange(undefined)}>Show all lines</Button>
+      </div>
+    );
+  }
   const [next, ...later] = shown;
   const lastTrip = shown[shown.length - 1];
 
@@ -208,7 +232,7 @@ function NextTrainCard({ trip, fromStop, toStop, isToday, onOpen }: NextTrainCar
   };
 
   return (
-    <Card className="flex flex-col gap-5 p-4 sm:p-5">
+    <Card className="@container flex flex-col gap-5 p-4 sm:p-5">
       <div className="flex flex-wrap items-center gap-2">
         <RouteBadge route={trip.route} />
         <span className="min-w-0 truncate text-sm text-muted-foreground">
@@ -221,9 +245,9 @@ function NextTrainCard({ trip, fromStop, toStop, isToday, onOpen }: NextTrainCar
         </span>
       </div>
 
-      <div className="grid grid-cols-[auto_auto_auto] items-end justify-start gap-x-4 sm:gap-x-6">
+      <div className="grid grid-cols-[1fr_auto_1fr] items-start gap-x-2 @min-[350px]:gap-x-4 @min-[480px]:grid-cols-[auto_auto_auto] @min-[480px]:justify-start @min-[480px]:gap-x-6">
         <TimeBlock label="Departs" time={departs} place={fromStop?.stop_name} canceled={off} />
-        <ArrowRight className="mb-7 size-5 text-muted-foreground" />
+        <ArrowRight className="mt-6 size-4 text-muted-foreground @min-[350px]:mt-7 @min-[350px]:size-5" />
         <TimeBlock label="Arrives" time={arrives} place={toStop?.stop_name} canceled={off} muted />
       </div>
 
@@ -279,11 +303,11 @@ function TimeBlock({
     <div className="flex min-w-0 flex-col gap-1">
       <span className="text-xs font-medium text-muted-foreground">{label}</span>
       <span
-        className={`font-heading text-3xl font-bold tracking-tight tabular-nums sm:text-4xl ${muted ? 'text-foreground/70' : ''} ${canceled ? 'text-muted-foreground line-through' : ''}`}
+        className={`font-heading text-[clamp(1.25rem,8.3cqw,2.25rem)] leading-tight font-bold tracking-tight whitespace-nowrap tabular-nums ${muted ? 'text-foreground/70' : ''} ${canceled ? 'text-muted-foreground line-through' : ''}`}
       >
         {utils.formatTime(time)}
       </span>
-      <span className="max-w-[9rem] truncate text-xs text-muted-foreground sm:max-w-[12rem]">{place ?? ' '}</span>
+      <span className="max-w-[12rem] text-xs break-words text-muted-foreground">{place ?? ' '}</span>
     </div>
   );
 }

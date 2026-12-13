@@ -38,12 +38,7 @@ export function StationBoard({
   const { lines } = board;
 
   return (
-    // Keyed so the results animate again when the question changes
-    <section
-      key={`board-${stopId}-${date}`}
-      className="animate-results flex flex-col gap-3"
-      aria-label="Departures"
-    >
+    <section className="flex flex-col gap-3" aria-label="Departures">
       <div className="flex items-end justify-between gap-4 pt-2">
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           {isToday && <LiveStatus updatedAt={board.updatedAt} live={board.live} />}

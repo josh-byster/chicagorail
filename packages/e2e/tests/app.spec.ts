@@ -23,9 +23,12 @@ test('says where times come from', async ({ page }) => {
 test('on a phone the map sits above the pane, and a station board works @phone', async ({ page }) => {
   await at(page);
   await page.goto('/');
+  await expect(page.getByRole('region', { name: "Map of Metra's lines and trains" })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Show map' }).click();
   await expect(page.getByRole('region', { name: "Map of Metra's lines and trains" })).toBeVisible();
-  await page.getByRole('textbox', { name: 'Search stations, trains or lines' }).fill('north');
-  await page.getByRole('button', { name: 'Northbrook' }).click();
+  await page.getByRole('button', { name: 'Station lookup' }).click();
+  await page.getByRole('combobox', { name: 'Search stations, trains or lines' }).fill('north');
+  await page.getByRole('option', { name: /^Northbrook/ }).click();
   await expect(page.getByRole('heading', { name: 'Northbrook Station' })).toBeVisible();
   await expect(page.getByRole('list', { name: 'Destination' }).getByRole('listitem').first()).toContainText('5:29 PM');
 });
@@ -51,6 +54,7 @@ test.describe('Phone sheet @phone-only', () => {
   test('starts at the middle; a slow drag settles on the nearest height', async ({ page }) => {
     await at(page);
     await page.goto('/');
+    await page.getByRole('button', { name: 'Show map' }).click();
     await expect(handle(page)).toHaveAttribute('aria-valuetext', 'Middle');
     await dragTo(page, 80);
     await expect(handle(page)).toHaveAttribute('aria-valuetext', 'Full');
@@ -62,6 +66,7 @@ test.describe('Phone sheet @phone-only', () => {
   test('a quick flick moves one height', async ({ page }) => {
     await at(page);
     await page.goto('/');
+    await page.getByRole('button', { name: 'Show map' }).click();
     const box = (await handle(page).boundingBox())!;
     await page.mouse.move(box.x + 20, box.y + 10);
     await page.mouse.down();
@@ -73,6 +78,7 @@ test.describe('Phone sheet @phone-only', () => {
   test('the handle works from the keyboard', async ({ page }) => {
     await at(page);
     await page.goto('/');
+    await page.getByRole('button', { name: 'Show map' }).click();
     await handle(page).focus();
     await page.keyboard.press('ArrowUp');
     await expect(handle(page)).toHaveAttribute('aria-valuetext', 'Full');
@@ -84,6 +90,7 @@ test.describe('Phone sheet @phone-only', () => {
   test('opening a train from a low sheet raises it to show the train', async ({ page }) => {
     await at(page);
     await page.goto('/');
+    await page.getByRole('button', { name: 'Show map' }).click();
     await page.getByRole('button', { name: /^Live trains/ }).click();
     await handle(page).focus();
     await page.keyboard.press('ArrowDown');
@@ -96,9 +103,42 @@ test.describe('Phone sheet @phone-only', () => {
   test('the page itself never scrolls; the sheet does', async ({ page }) => {
     await at(page);
     await page.goto('/?from=CUS');
+    await page.getByRole('button', { name: 'Show map' }).click();
     await expect(page.getByRole('list', { name: 'Destination' }).getByRole('listitem').first()).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight)).toBeLessThanOrEqual(0);
     await page.getByRole('button', { name: 'Show more' }).click();
     await expect(page.getByRole('list', { name: 'Destination' }).getByRole('listitem')).toHaveCount(16);
   });
+});
+
+test('plan destination first and keep the trip when toggling the map @phone', async ({ page }) => {
+  await at(page);
+  await page.goto('/');
+  await page.getByRole('button', { name: /To choose station/i }).click();
+  await page.getByRole('combobox').fill('deer');
+  await page.getByRole('option', { name: /^Deerfield/ }).click();
+  await page.getByRole('combobox').fill('northb');
+  await page.getByRole('option', { name: /^Northbrook/ }).click();
+  await expect(page.getByText('Train 2101')).toBeVisible();
+  const url = page.url();
+  await page.getByRole('button', { name: 'Show map' }).click();
+  await expect(page.getByRole('region', { name: /Map of Metra/ })).toBeVisible();
+  await page.getByRole('button', { name: 'Hide map' }).click();
+  await expect(page).toHaveURL(url);
+  await expect(page.getByText('Train 2101')).toBeVisible();
+});
+
+test('ticket date carries into guided planning with reduced motion @phone', async ({ page }) => {
+  await at(page);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/');
+  await expect(page.locator('.ticket-lines g path').first()).toHaveCSS('animation-name', 'none');
+  await page.getByRole('button', { name: 'Today' }).click();
+  const calendar = page.getByRole('grid');
+  await expect(calendar.getByRole('button', { name: /November 26/ })).toBeDisabled();
+  await calendar.getByRole('button', { name: /November 28/ }).click();
+  await expect(page.getByRole('button', { name: 'Tomorrow' })).toBeVisible();
+  await page.getByRole('button', { name: 'Find trains' }).click();
+  await expect(page.getByRole('combobox', { name: 'From: search stations' })).toBeFocused();
+  await expect(page).toHaveURL(/date=2026-11-28/);
 });

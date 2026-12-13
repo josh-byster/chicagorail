@@ -6,7 +6,7 @@
  * the start page, until there's a question to answer.
  */
 
-const ENTRY_POINTS = ['trip', 'station', 'live'] as const;
+const ENTRY_POINTS = ['trip', 'destination', 'station', 'live'] as const;
 
 /** A way in from the start page: plan a trip, find a station's trains, or see what's running */
 export type EntryPoint = (typeof ENTRY_POINTS)[number];

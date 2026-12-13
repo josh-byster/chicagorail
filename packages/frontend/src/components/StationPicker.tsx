@@ -6,7 +6,7 @@
  * param and returns to the results view.
  */
 
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import * as Dialog from '@radix-ui/react-dialog';
 import { Command as CommandPrimitive } from 'cmdk';
@@ -25,7 +25,9 @@ import {
 } from '@/hooks/useStationPicker';
 import { useRecentStops } from '@/hooks/useRecent';
 import { APP_CONFIG } from '@/config';
-import type { Stop } from '@/types/transit';
+import { trainMatches } from '@/lib/vehicles';
+import { TrainRowContent } from './TripPlanner';
+import type { RunningTrain, Stop } from '@/types/transit';
 
 export function StationPickerProvider({ children }: { children: React.ReactNode }) {
   const [field, setField] = useState<StationField | null>(null);
@@ -94,6 +96,7 @@ interface StationSearchProps {
   /** Shown above the input in the inline variant, like the field it replaces */
   label?: string;
   icon?: React.ReactNode;
+  lookup?: { trains: RunningTrain[]; openTrain: (tripId: string, day: string) => void };
 }
 
 /** Station search: the ⌘K dialog's body, or inline in place of a From / To field */
@@ -106,8 +109,14 @@ export function StationSearch({
   variant = 'dialog',
   label,
   icon,
+  lookup,
 }: StationSearchProps) {
   const inline = variant === 'inline';
+  const input = useRef<HTMLInputElement>(null);
+  // Preserve the input (and the phone keyboard) as the trip moves to its second stop.
+  useLayoutEffect(() => {
+    if (inline) input.current?.focus({ preventScroll: true });
+  }, [field, inline]);
   const { from: fromId, to: toId, date: dateString } = useHomeQuestion().question;
   const fixedId = field === 'to' ? fromId : toId;
   const { stops, unreachable, connectsWith, isChecking, isUnchecked, retry } = useStationSearch(
@@ -117,40 +126,50 @@ export function StationSearch({
   const { data: recentStops } = useRecentStops();
   const allStations = useStations();
   const hasQuery = query.trim().length >= APP_CONFIG.search.minQueryLength;
+  const term = query.trim().toLowerCase();
+  const trains = lookup && term ? lookup.trains.filter(v => trainMatches(v, term)) : [];
   const groupClass = 'px-2 [&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-muted-foreground';
 
   return (
     <Command className={cn('rounded-none bg-transparent focus-within:ring-0', inline && 'overflow-visible')} shouldFilter={false}>
       {inline ? (
-        <div className="sticky top-[57px] z-[5] -mx-1 -mt-1 bg-card px-1 pt-1 pb-2">
-        <div className="flex h-16 items-center gap-3.5 rounded-xl border border-ring bg-background pr-2 pl-4 shadow-xs ring-[3px] ring-ring/30 dark:bg-input/30">
-          {icon ?? <Search className="size-5 shrink-0 text-muted-foreground" />}
-          <span className="flex min-w-0 flex-1 flex-col leading-tight">
-            {label && <span className="text-xs font-medium text-muted-foreground">{label}</span>}
-            <CommandPrimitive.Input
-              autoFocus
-              value={query}
-              onValueChange={onQueryChange}
-              onKeyDown={(e) => {
-                if (e.key === 'Escape') {
-                  e.preventDefault();
-                  onClose();
-                }
+        <div className="sticky top-[53px] z-[5] -mx-1 -mt-1 bg-card px-1 pt-1 pb-2">
+          <div className="flex h-16 items-center gap-3 rounded-lg border border-input bg-card pr-2 pl-4 transition-[border-color,box-shadow] focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/20 motion-reduce:transition-none">
+            {lookup ? <Search className="size-5 shrink-0 text-muted-foreground" /> : icon}
+            <span className="flex min-w-0 flex-1 flex-col gap-0.5 leading-tight">
+              {label && <span className="truncate text-xs font-medium text-muted-foreground">{label}</span>}
+              <CommandPrimitive.Input
+                ref={input}
+                value={query}
+                onValueChange={onQueryChange}
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape' && !e.nativeEvent.isComposing) {
+                    e.preventDefault();
+                    onClose();
+                  }
+                }}
+                placeholder={lookup ? 'Station, train or line' : field === 'to' ? 'Choose destination' : 'Choose origin'}
+                aria-label={lookup ? 'Search stations, trains or lines' : `${label}: search stations`}
+                autoComplete="off"
+                autoCorrect="off"
+                spellCheck={false}
+                enterKeyHint="go"
+                className="min-w-0 bg-transparent text-base font-medium outline-none placeholder:text-muted-foreground"
+              />
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                if (!query) return onClose();
+                onQueryChange('');
+                input.current?.focus();
               }}
-              placeholder="Search stations"
-              aria-label={label ? `${label}: search stations` : 'Search stations'}
-              className="min-w-0 bg-transparent text-base font-medium outline-none placeholder:text-muted-foreground"
-            />
-          </span>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Cancel"
-            className="flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
-          >
-            <X className="size-4" />
-          </button>
-        </div>
+              aria-label={query ? 'Clear search' : 'Cancel'}
+              className="flex size-10 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+            >
+              <X className="size-4" />
+            </button>
+          </div>
         </div>
       ) : (
         <div className="flex h-12 items-center gap-2 border-b px-3">
@@ -182,9 +201,7 @@ export function StationSearch({
         </p>
       )}
       <CommandList className={cn('max-h-none flex-1 py-2', inline ? '-mx-2 mt-1 overflow-visible' : 'overflow-y-auto')}>
-        {isChecking && (
-          <p role="status" className="px-4 py-6 text-center text-sm text-muted-foreground">Checking direct connections…</p>
-        )}
+        {isChecking && <ConnectionStatus />}
         {isUnchecked && (
           <div role="status" className="flex flex-col gap-2 px-4 py-3 text-sm text-muted-foreground">
             <p>Couldn’t check connections. You can still search all stations.</p>
@@ -214,11 +231,27 @@ export function StationSearch({
           </>
         ) : !isChecking && (
           <>
-            {hasQuery && (
+            {hasQuery && stops.length > 0 && (
               <CommandGroup heading="Stations" className={groupClass}>
                 {stops.map(stop => <StationRow key={stop.stop_id} stop={stop} query={query} onSelect={onSelect} />)}
-                {stops.length === 0 && <CommandEmpty>No stations found.</CommandEmpty>}
               </CommandGroup>
+            )}
+            {trains.length > 0 && lookup && (
+              <CommandGroup heading="Trains" className={groupClass}>
+                {trains.map(v => (
+                  <CommandItem
+                    key={`${v.trip_id}-${v.service_date}`}
+                    value={`train-${v.trip_id}-${v.service_date}`}
+                    onSelect={() => lookup.openTrain(v.trip_id, v.service_date)}
+                    className="cursor-pointer items-start gap-3 py-2.5"
+                  >
+                    <TrainRowContent v={v} />
+                  </CommandItem>
+                ))}
+              </CommandGroup>
+            )}
+            {hasQuery && stops.length === 0 && trains.length === 0 && (
+              <CommandEmpty>{lookup ? `Nothing matches “${query.trim()}”.` : 'No stations found.'}</CommandEmpty>
             )}
             {!hasQuery && recentStops.length > 0 && (
               <CommandGroup heading="Recent" className={groupClass}>
@@ -249,6 +282,21 @@ export function StationSearch({
   );
 }
 
+// Most checks finish within a few frames. Only announce a noticeable wait.
+function ConnectionStatus() {
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setVisible(true), 400);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  return visible ? (
+    <p role="status" className="px-4 py-6 text-center text-sm text-muted-foreground">
+      Checking direct connections…
+    </p>
+  ) : null;
+}
+
 function StationRow({ stop, query, onSelect, unavailableReason, unavailable }: {
   stop: Stop;
   query: string;
@@ -263,13 +311,13 @@ function StationRow({ stop, query, onSelect, unavailableReason, unavailable }: {
       value={stop.stop_id}
       disabled={off}
       onSelect={() => { if (!off) onSelect(stop); }}
-      className="cursor-pointer gap-3 rounded-md px-2 py-2 data-[selected=true]:bg-accent data-[selected=true]:text-accent-foreground data-[disabled=true]:opacity-100"
+      className="min-h-11 cursor-pointer gap-3 rounded-md px-2 py-2 motion-safe:transition-colors motion-safe:duration-100 data-[selected=true]:bg-accent data-[selected=true]:text-accent-foreground data-[disabled=true]:opacity-100"
     >
       <MapPin className="size-4 shrink-0 text-muted-foreground" />
       <div className="flex min-w-0 flex-col gap-0.5">
         <span className={cn('truncate text-sm font-medium', off && 'text-muted-foreground line-through')}>{stop.stop_name}</span>
         {detail && (
-          <span className="text-xs text-muted-foreground">{detail}</span>
+          <span className="truncate text-xs text-muted-foreground">{detail}</span>
         )}
       </div>
     </CommandItem>

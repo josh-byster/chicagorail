@@ -16,8 +16,6 @@ const seed = (page: Page, key: string, value: string) =>
 
 const saveButton = (page: Page) => page.getByRole('button', { name: /^(Save trip|Saved)$/ });
 const savedCard = (page: Page, from: string, to: string) => page.getByRole('link', { name: new RegExp(`${from} → ${to}`) });
-const startChip = (page: Page, from: string, to: string) =>
-  page.getByRole('button').filter({ hasText: from }).filter({ hasText: to });
 const pick = async (page: Page, typed: string, name: string) => {
   await page.getByRole('combobox', { name: /search stations/i }).fill(typed);
   await page.getByRole('option', { name: new RegExp(`^${name}`) }).click();
@@ -45,42 +43,16 @@ test.describe('Saved trips', () => {
     await expect(saveButton(page)).toHaveAttribute('aria-pressed', 'false');
   });
 
-  test('the start page offers saved trips, and one opens the trip', async ({ page }) => {
+  test('Saved is reachable from home and opens a saved trip @phone', async ({ page }) => {
     await at(page);
     await page.goto('/?from=NBROOK&to=DEERFIELD');
     await saveButton(page).click();
     await page.goto('/');
-    await startChip(page, 'Northbrook', 'Deerfield').click();
+    await page.getByRole('link', { name: 'Saved trips' }).click();
+    await savedCard(page, 'Northbrook', 'Deerfield').click();
     await expect(page).toHaveURL(/from=NBROOK/);
     await expect(page).toHaveURL(/to=DEERFIELD/);
     await expect(page.getByText('Train 2101')).toBeVisible();
-  });
-
-  test('the start page shows at most three, newest first', async ({ page }) => {
-    await seed(
-      page,
-      SAVED,
-      JSON.stringify([
-        { origin: stop('NBROOK', 'Northbrook'), destination: stop('DEERFIELD', 'Deerfield') },
-        { origin: stop('CUS', 'Chicago Union Station'), destination: stop('AURORA', 'Aurora') },
-        { origin: stop('LISLE', 'Lisle'), destination: stop('CUS', 'Chicago Union Station') },
-        { origin: stop('GLENVIEW', 'Glenview'), destination: stop('FOXLAKE', 'Fox Lake') },
-      ])
-    );
-    await at(page);
-    await page.goto('/');
-    await expect(startChip(page, 'Northbrook', 'Deerfield')).toBeVisible();
-    await expect(startChip(page, 'Lisle', 'Chicago Union Station')).toBeVisible();
-    await expect(startChip(page, 'Glenview', 'Fox Lake')).toHaveCount(0);
-  });
-
-  test('typing in the start search puts saved trips away', async ({ page }) => {
-    await seed(page, SAVED, JSON.stringify([{ origin: stop('NBROOK', 'Northbrook'), destination: stop('DEERFIELD', 'Deerfield') }]));
-    await at(page);
-    await page.goto('/');
-    await expect(startChip(page, 'Northbrook', 'Deerfield')).toBeVisible();
-    await page.getByRole('textbox', { name: 'Search stations, trains or lines' }).fill('aur');
-    await expect(startChip(page, 'Northbrook', 'Deerfield')).toHaveCount(0);
   });
 
   test('the Saved page shows each trip with its next train, live', async ({ page }) => {
@@ -148,7 +120,7 @@ test.describe('Saved trips', () => {
     // The one good recent station survives
     await expect(page.getByRole('link', { name: 'Northbrook', exact: true })).toBeVisible();
     await page.goto('/');
-    await expect(page.getByRole('heading', { name: /Good/ })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Plan a trip' })).toBeVisible();
   });
 
   test('the Saved page links home, and the header search opens the station picker', async ({ page }) => {
@@ -172,12 +144,12 @@ test.describe('Recent stations', () => {
   test('a station picked once is offered first next time, and only once', async ({ page }) => {
     await at(page);
     await page.goto('/');
-    await page.getByRole('navigation', { name: 'Start' }).getByRole('button', { name: 'Station' }).click();
+    await page.getByRole('navigation', { name: 'Start' }).getByRole('button', { name: 'Station lookup' }).click();
     await pick(page, 'northb', 'Northbrook');
     await expect(page.getByRole('heading', { name: 'Northbrook Station' })).toBeVisible();
 
     await page.goto('/');
-    await page.getByRole('navigation', { name: 'Start' }).getByRole('button', { name: 'Station' }).click();
+    await page.getByRole('navigation', { name: 'Start' }).getByRole('button', { name: 'Station lookup' }).click();
     await expect(page.getByRole('group', { name: 'Recent' })).toBeVisible();
     await expect(page.getByRole('option').first()).toHaveAccessibleName(/^Northbrook/);
     await expect(page.getByRole('option', { name: /^Northbrook/ })).toHaveCount(1);
@@ -195,7 +167,7 @@ test.describe('Recent stations', () => {
     ];
     for (const [typed, name] of picks) {
       await page.goto('/');
-      await page.getByRole('navigation', { name: 'Start' }).getByRole('button', { name: 'Station' }).click();
+      await page.getByRole('navigation', { name: 'Start' }).getByRole('button', { name: 'Station lookup' }).click();
       await pick(page, typed, name);
       await expect(page.getByRole('region', { name: 'Departures' })).toBeVisible();
     }

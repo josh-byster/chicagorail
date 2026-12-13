@@ -95,27 +95,28 @@ test.describe('Live trains', () => {
   test('without realtime there are no live trains to show', async ({ page }) => {
     await at(page, undefined, 'schedule');
     await page.goto('/');
-    await expect(page.getByRole('heading', { name: /Good (morning|afternoon|evening)/ })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Plan a trip' })).toBeVisible();
     await expect(liveTrains(page)).toHaveCount(0);
   });
 
   test('with realtime but nothing running, there is no list either', async ({ page }) => {
     await at(page, undefined, 'empty');
     await page.goto('/');
-    await expect(page.getByRole('textbox', { name: 'Search stations, trains or lines' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Station lookup' })).toBeVisible();
     await expect(liveTrains(page)).toHaveCount(0);
   });
 });
 
 test.describe('Search', () => {
   const search = (page: import('@playwright/test').Page) =>
-    page.getByRole('textbox', { name: 'Search stations, trains or lines' });
+    page.getByRole('combobox', { name: 'Search stations, trains or lines' });
 
   test('finds stations by name and opens one', async ({ page }) => {
     await at(page);
     await page.goto('/');
+    await page.getByRole('button', { name: 'Station lookup' }).click();
     await search(page).fill('north');
-    await page.getByRole('button', { name: 'Northbrook' }).click();
+    await page.getByRole('option', { name: /^Northbrook/ }).click();
     await expect(page).toHaveURL(/from=NBROOK/);
     await expect(page.getByRole('heading', { name: 'Northbrook Station' })).toBeVisible();
   });
@@ -123,15 +124,17 @@ test.describe('Search', () => {
   test('finds a running train by its number', async ({ page }) => {
     await at(page);
     await page.goto('/');
+    await page.getByRole('button', { name: 'Station lookup' }).click();
     await search(page).fill('2101');
-    await expect(page.getByRole('heading', { name: 'Trains' })).toBeVisible();
-    await expect(page.getByRole('button', { name: /2101 to Fox Lake/ })).toBeVisible();
-    await expect(page.getByRole('button', { name: /1299 to Aurora/ })).toHaveCount(0);
+    await expect(page.getByRole('group', { name: 'Trains' })).toBeVisible();
+    await expect(page.getByRole('option', { name: /2101 to Fox Lake/ })).toBeVisible();
+    await expect(page.getByRole('option', { name: /1299 to Aurora/ })).toHaveCount(0);
   });
 
   test('says when nothing matches', async ({ page }) => {
     await at(page);
     await page.goto('/');
+    await page.getByRole('button', { name: 'Station lookup' }).click();
     await search(page).fill('zzzz');
     await expect(page.getByText('Nothing matches “zzzz”.')).toBeVisible();
   });

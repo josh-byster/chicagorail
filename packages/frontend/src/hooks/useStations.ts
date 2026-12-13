@@ -18,6 +18,9 @@ const BUNDLED: Stop[] = network.stations.map(({ id, name }) => ({
   also_known_as: [],
 }));
 
+const byId = new Map(BUNDLED.map(stop => [stop.stop_id, stop]));
+export const bundledStation = (id: string) => byId.get(id) ?? null;
+
 /** Every station */
 export function useStations(): Stop[] {
   const { data } = useQuery(queries.stations());

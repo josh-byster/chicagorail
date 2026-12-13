@@ -226,8 +226,9 @@ test.describe('HTTP failures', () => {
     await page.route('**/v1/vehicles**', (route) => route.fulfill(fail(502)));
     await page.goto('/');
     await expect(liveTrains(page)).toHaveCount(0);
-    await page.getByRole('textbox', { name: 'Search stations, trains or lines' }).fill('north');
-    await page.getByRole('button', { name: 'Northbrook' }).click();
+    await page.getByRole('button', { name: 'Station lookup' }).click();
+    await page.getByRole('combobox', { name: 'Search stations, trains or lines' }).fill('north');
+    await page.getByRole('option', { name: /^Northbrook/ }).click();
     await expect(boardRows(page).first()).toContainText('5:29 PM');
   });
 

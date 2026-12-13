@@ -7,7 +7,7 @@
 
 @theme inline {
   --font-sans: 'Inter Variable', sans-serif;
-  --font-mono: 'Geist Mono', ui-monospace, SFMono-Regular, monospace;
+  --font-mono: ui-monospace, SFMono-Regular, monospace;
   --color-success: var(--success);
   --color-map-ground: var(--map-ground);
   --color-map-station: var(--map-station);
@@ -66,29 +66,29 @@
 }
 
 :root {
-  /* shadcn zinc */
+  /* Neutral controls keep the route colors distinct. */
   --radius: 0.625rem;
   --background: oklch(1 0 0);
-  --foreground: oklch(0.148 0.004 228.8);
+  --foreground: #18181b;
   --card: oklch(1 0 0);
-  --card-foreground: oklch(0.148 0.004 228.8);
+  --card-foreground: #18181b;
   --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.148 0.004 228.8);
-  --primary: oklch(0.218 0.008 223.9);
+  --popover-foreground: #18181b;
+  --primary: #18181b;
   --primary-foreground: oklch(0.987 0.002 197.1);
-  --secondary: oklch(0.963 0.002 197.1);
-  --secondary-foreground: oklch(0.218 0.008 223.9);
-  --muted: oklch(0.963 0.002 197.1);
-  --muted-foreground: oklch(0.56 0.021 213.5);
-  --accent: oklch(0.963 0.002 197.1);
-  --accent-foreground: oklch(0.218 0.008 223.9);
+  --secondary: #f4f4f5;
+  --secondary-foreground: #18181b;
+  --muted: #f4f4f5;
+  --muted-foreground: #68686f;
+  --accent: #f4f4f5;
+  --accent-foreground: #18181b;
   --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.925 0.005 214.3);
-  --input: oklch(0.925 0.005 214.3);
-  --ring: oklch(0.723 0.014 214.4);
+  --border: #dedee2;
+  --input: #dedee2;
+  --ring: #888891;
   /* App aliases */
   --panel: var(--card);
-  --surface: oklch(0.985 0 0);
+  --surface: #f5f5f4;
   --surface-raised: var(--muted);
   --hairline: var(--border);
   --hairline-strong: oklch(0.871 0.006 286.286);
@@ -102,31 +102,31 @@
   --chart-2: oklch(0.56 0.021 213.5);
   --chart-3: oklch(0.45 0.017 213.2);
   --chart-4: oklch(0.378 0.015 216);
-  --chart-5: oklch(0.275 0.011 216.9);
+  --chart-5: #27272a;
   --sidebar: oklch(0.987 0.002 197.1);
-  --sidebar-foreground: oklch(0.148 0.004 228.8);
-  --sidebar-primary: oklch(0.218 0.008 223.9);
+  --sidebar-foreground: #18181b;
+  --sidebar-primary: #18181b;
   --sidebar-primary-foreground: oklch(0.987 0.002 197.1);
-  --sidebar-accent: oklch(0.963 0.002 197.1);
-  --sidebar-accent-foreground: oklch(0.218 0.008 223.9);
-  --sidebar-border: oklch(0.925 0.005 214.3);
+  --sidebar-accent: #f4f4f5;
+  --sidebar-accent-foreground: #18181b;
+  --sidebar-border: #dedee2;
   --sidebar-ring: oklch(0.723 0.014 214.4);
 }
 
 .dark {
-  --background: oklch(0.148 0.004 228.8);
+  --background: #101012;
   --foreground: oklch(0.987 0.002 197.1);
-  --card: oklch(0.218 0.008 223.9);
+  --card: #18181b;
   --card-foreground: oklch(0.987 0.002 197.1);
-  --popover: oklch(0.218 0.008 223.9);
+  --popover: #18181b;
   --popover-foreground: oklch(0.987 0.002 197.1);
-  --primary: oklch(0.925 0.005 214.3);
-  --primary-foreground: oklch(0.218 0.008 223.9);
-  --secondary: oklch(0.275 0.011 216.9);
+  --primary: #fafafa;
+  --primary-foreground: #18181b;
+  --secondary: #27272a;
   --secondary-foreground: oklch(0.987 0.002 197.1);
-  --muted: oklch(0.275 0.011 216.9);
+  --muted: #27272a;
   --muted-foreground: oklch(0.723 0.014 214.4);
-  --accent: oklch(0.275 0.011 216.9);
+  --accent: #27272a;
   --accent-foreground: oklch(0.987 0.002 197.1);
   --destructive: oklch(0.704 0.191 22.216);
   --border: oklch(1 0 0 / 10%);
@@ -140,16 +140,16 @@
   --map-station: oklch(0.16 0.004 286);
   --map-ink: oklch(0.92 0.004 286);
   --warning: oklch(0.828 0.189 84.429);
-  --sidebar: oklch(0.218 0.008 223.9);
+  --sidebar: #18181b;
   --chart-1: oklch(0.872 0.007 219.6);
   --chart-2: oklch(0.56 0.021 213.5);
   --chart-3: oklch(0.45 0.017 213.2);
   --chart-4: oklch(0.378 0.015 216);
-  --chart-5: oklch(0.275 0.011 216.9);
+  --chart-5: #27272a;
   --sidebar-foreground: oklch(0.987 0.002 197.1);
   --sidebar-primary: oklch(0.488 0.243 264.376);
   --sidebar-primary-foreground: oklch(0.987 0.002 197.1);
-  --sidebar-accent: oklch(0.275 0.011 216.9);
+  --sidebar-accent: #27272a;
   --sidebar-accent-foreground: oklch(0.987 0.002 197.1);
   --sidebar-border: oklch(1 0 0 / 10%);
   --sidebar-ring: oklch(0.56 0.021 213.5);
@@ -159,6 +159,8 @@
   * {
     @apply border-border outline-ring/50;
   }
+  button:enabled { cursor: pointer; }
+  input { caret-color: var(--primary); }
   body {
     @apply font-sans antialiased bg-background text-foreground;
     font-feature-settings: 'ss01', 'cv11';
@@ -195,26 +197,16 @@
   }
 }
 
-/* Results sliding in under the planner */
-@keyframes results-in {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
+/* Animate a new screen once. Cached results stay opaque during in-place changes. */
+@media (prefers-reduced-motion: no-preference) {
+  .detail-content {
+    animation: detail-enter 180ms cubic-bezier(.2,.8,.25,1);
   }
 }
 
-.animate-results {
-  animation: results-in 0.34s cubic-bezier(0.16, 1, 0.3, 1) both;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .animate-results {
-    animation: none;
-  }
+@keyframes detail-enter {
+  from { transform: translateY(5px); }
+  to { transform: translateY(0); }
 }
 
 /* The live map's corner controls stay in the visible part when the hero crops it */
@@ -261,4 +253,89 @@
   ::view-transition-new(*) {
     animation: none !important;
   }
+}
+
+/* Punches in the perforation between the trip and its date. */
+.ticket-stub::before,
+.ticket-stub::after {
+  content: '';
+  position: absolute;
+  top: -10px;
+  width: 18px;
+  height: 18px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.ticket-stub::before { left: -10px; clip-path: inset(0 0 0 50%); }
+.ticket-stub::after { right: -10px; clip-path: inset(0 50% 0 0); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .ticket-lines path {
+    stroke-dasharray: 1;
+    animation: rail-draw 320ms 180ms ease-in both;
+  }
+
+  .ticket-lines g path {
+    animation: rail-draw 1s calc(480ms + var(--stagger)) cubic-bezier(.32,.12,.25,1) both;
+  }
+
+  .ticket-lines circle {
+    transform-box: fill-box;
+    transform-origin: center;
+  }
+
+  .ticket-lines > circle {
+    animation: rail-origin 540ms 100ms ease-in-out both;
+  }
+
+  .ticket-lines g circle {
+    animation: rail-stop 360ms calc(1030ms + var(--stagger)) cubic-bezier(.22,.8,.3,1.45) both;
+  }
+
+  .ticket-lines[data-ready="false"] :is(path, circle) {
+    animation-play-state: paused;
+  }
+
+  .ticket-swap svg {
+    transition: transform 280ms cubic-bezier(.2,.8,.25,1);
+  }
+
+  .ticket-swap:enabled:is(:hover, :focus-visible) svg { transform: rotate(180deg); }
+}
+
+@keyframes rail-origin {
+  50% { transform: scale(1.22); }
+}
+
+@keyframes rail-draw {
+  from { stroke-dashoffset: 1; }
+  to { stroke-dashoffset: 0; }
+}
+
+@keyframes rail-stop {
+  from { transform: scale(0); }
+  to { transform: scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-slot="popover-content"], [data-slot="button"] {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* Fast answers skip the loading card entirely. The response itself is never delayed. */
+.trip-loading {
+  animation: show-loading 130ms 250ms ease-out backwards;
+}
+
+@keyframes show-loading {
+  from { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .trip-loading { animation-duration: 0s; }
 }

@@ -12,7 +12,7 @@ const after = (start: string, ...events: HomeEvent[]): string => {
 };
 const showing = (search: string) => screen(read(new URLSearchParams(search), TODAY));
 
-const enter = (entry: 'trip' | 'station' | 'live'): HomeEvent => ({ type: 'enter', entry });
+const enter = (entry: 'trip' | 'destination' | 'station' | 'live'): HomeEvent => ({ type: 'enter', entry });
 const choose = (field: 'from' | 'to', stopId: string): HomeEvent => ({ type: 'choose', field, stopId });
 const back: HomeEvent = { type: 'back' };
 
@@ -27,6 +27,16 @@ describe('the home page’s question', () => {
     expect(showing('?from=NBROOK&view=trip')).toEqual({ kind: 'asking', field: 'to' });
     expect(after('?from=NBROOK&view=trip', choose('to', 'DEERFIELD'))).toBe('?from=NBROOK&to=DEERFIELD');
     expect(showing('?from=NBROOK&to=DEERFIELD')).toEqual({ kind: 'trip', from: 'NBROOK', to: 'DEERFIELD' });
+  });
+
+  it('accepts a destination first and keeps the chosen travel day', () => {
+    const start = after('?date=2026-11-28', enter('destination'));
+    expect(showing(start)).toEqual({ kind: 'asking', field: 'to' });
+    const to = after(start, choose('to', 'CUS'));
+    expect(showing(to)).toEqual({ kind: 'asking', field: 'from' });
+    expect(after(to, back)).toBe(start);
+    expect(after(to, { type: 'pickStation', stopId: 'CUS' })).toBe(to);
+    expect(after(to, choose('from', 'NBROOK'))).toBe('?date=2026-11-28&from=NBROOK&to=CUS');
   });
 
   it('won’t plan a trip from a station to itself', () => {

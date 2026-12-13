@@ -4,8 +4,10 @@ import { getErrorMessage } from '@/shared/lib';
 
 /** Direct trains between two stations */
 export function useDirectTrips(from: string, to: string, date: string) {
-  const { data, error, dataUpdatedAt } = useQuery(queries.directTrips(from, to, date));
+  const { data, error, dataUpdatedAt, refetch, isFetching } = useQuery(queries.directTrips(from, to, date));
   return {
+    retry: refetch,
+    isFetching,
     /** Null until there's an answer; a failed refresh leaves the last one */
     trips: data?.trips ?? null,
     alerts: data?.alerts ?? [],

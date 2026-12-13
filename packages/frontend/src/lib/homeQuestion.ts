@@ -49,6 +49,8 @@ export function asking(q: Question): StationField | null {
   switch (q.entry) {
     case 'trip':
       return !q.from ? 'from' : !q.to ? 'to' : null;
+    case 'destination':
+      return !q.to ? 'to' : null;
     case 'station':
       return noStations(q) ? 'from' : null;
     default:
@@ -82,7 +84,7 @@ export function screen(q: Question): Screen {
 }
 
 export type HomeEvent =
-  /** A tile on the start page */
+  /** A starting point on the home page */
   | { type: 'enter'; entry: EntryPoint }
   /** A station picked for one field: in its search, or ⌘K */
   | { type: 'choose'; field: StationField; stopId: string }
@@ -111,8 +113,9 @@ const RESET = 'reset';
 
 /** A station for the way in that's waiting for one; planning a trip then asks for the other end */
 function answer(q: Question, field: StationField, stopId: string): HomeQuery | null {
+  if (field === 'from' && stopId === q.to) return null;
   if (field === 'from') return forStations({ from: stopId }, q.entry === 'trip' && !q.to ? 'trip' : null);
-  return stopId === q.from ? null : forStations({ to: stopId });
+  return stopId === q.from ? null : forStations({ to: stopId }, q.entry === 'destination' && !q.from ? 'destination' : null);
 }
 
 function changes(q: Question, event: HomeEvent): HomeQuery | typeof RESET | null {
@@ -137,6 +140,7 @@ function changes(q: Question, event: HomeEvent): HomeQuery | typeof RESET | null
       if (q.train && (q.from || q.to || q.entry)) return { train: null, service_date: null };
       // Planning a trip, from asking for its destination back to asking for its origin
       if (q.entry === 'trip' && waitingFor === 'to') return forStations({ from: null }, 'trip');
+      if (q.entry === 'destination' && waitingFor === 'from') return forStations({ to: null }, 'destination');
       // Otherwise back to the start, on today
       return RESET;
     case 'setDate':

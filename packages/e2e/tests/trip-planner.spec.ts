@@ -65,8 +65,9 @@ test.describe('Choosing a destination in place', () => {
     await page.goto('/?from=NBROOK');
     await field(page, 'To').click();
     await page.getByRole('button', { name: 'Back', exact: true }).click();
-    await page.getByRole('textbox', { name: /Search stations/ }).fill('northbrook');
-    await page.getByRole('button', { name: /^Northbrook/ }).click();
+    await page.getByRole('button', { name: 'Station lookup' }).click();
+    await page.getByRole('combobox', { name: /Search stations/ }).fill('northbrook');
+    await option(page, 'Northbrook').click();
     await expect(field(page, 'From')).toContainText('Northbrook');
     await expect(stationSearch(page)).toHaveCount(0);
   });
