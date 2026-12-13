@@ -230,7 +230,11 @@ function UnderwayCard({ trip, toStop, now, onOpen }: UnderwayCardProps) {
   const leftMinutes = Math.max(0, Math.floor((now - expectedMs(trip.departure)) / 60000));
   const arriving = expectedMs(trip.arrival) - now < 60_000;
   return (
-    <Card className="flex flex-col gap-4 p-4 sm:p-5">
+    <Card
+      role="group"
+      aria-label={`${trip.train_number ? `Train ${trip.train_number}` : trip.route.route_short_name} on its way`}
+      className="flex flex-col gap-4 p-4 sm:p-5"
+    >
       <div className="flex flex-wrap items-center gap-2">
         <RouteBadge route={trip.route} />
         <span className="min-w-0 truncate text-sm text-muted-foreground">

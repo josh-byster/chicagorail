@@ -22,5 +22,6 @@ export function useDirectTrips(from: string, to: string, date: string) {
 /** Direct trains already on their way between two stations; only asked for today */
 export function useTripsUnderway(from: string, to: string, enabled: boolean) {
   const { data } = useQuery({ ...queries.directTripsUnderway(from, to), enabled: enabled && !!from && !!to });
-  return data?.trips ?? [];
+  // A disabled query still hands back what it cached for today, which is no answer for another day
+  return enabled ? (data?.trips ?? []) : [];
 }

@@ -3,7 +3,7 @@
  * skipping your station, early; the rest of the day's list; another day.
  */
 import type { Page } from '@playwright/test';
-import { at, expect, test } from './support.ts';
+import { at, chicago, expect, test } from './support.ts';
 
 /** The card under the next train: the innermost box holding both its heading and its list */
 const later = (page: Page) =>
@@ -14,6 +14,13 @@ const later = (page: Page) =>
     .last()
     .getByRole('listitem');
 
+/** The cards for trains that have left and not yet arrived */
+const onItsWay = (page: Page) => page.getByRole('group', { name: /on its way$/ });
+
+/** The card for the next train to catch */
+const nextCard = (page: Page) =>
+  page.locator('div').filter({ has: page.getByRole('button', { name: 'View all stops' }) }).last();
+
 test.describe('The next train, when something is wrong', () => {
   test('canceled: says so, crosses out its times and points to the next train', async ({ page }) => {
     await at(page);
@@ -21,7 +28,8 @@ test.describe('The next train, when something is wrong', () => {
     await page.goto('/?from=CUS&to=AURORA');
     await expect(page.getByText('Train 1303')).toBeVisible();
     await expect(page.getByText(/Canceled\s*: check the next train/)).toBeVisible();
-    await expect(page.getByText(/in \d+ min/)).toHaveCount(0);
+    // No countdown to catch a canceled train (a train already on its way still counts down to arrival)
+    await expect(nextCard(page)).not.toContainText(/in \d+ min/);
     await expect(later(page).first()).toContainText('6:00 PM');
   });
 
@@ -84,6 +92,32 @@ test.describe('The rest of the day', () => {
     await expect(row).toContainText('5:20 PM');
     await expect(row).toContainText('22 min late');
     await expect(later(page).filter({ hasText: '6:08 PM' })).toContainText('Canceled');
+  });
+});
+
+test.describe('A train already on its way', () => {
+  test('stays on screen after it leaves, with how far along it is and when it gets in', async ({ page }) => {
+    await at(page);
+    // At 5:00, 1301 (left 4:40) and 1299 (left 4:20, 22 min late) are both still short of Aurora
+    await page.goto('/?from=CUS&to=AURORA');
+    const cards = onItsWay(page);
+    await expect(cards).toHaveCount(2);
+    await expect(cards.first()).toContainText('Train 1301');
+    await expect(cards.first()).toContainText('Left 20 min ago');
+    await expect(cards.first()).toContainText('Arrives in 31 min');
+    await expect(cards.nth(1)).toContainText('Train 1299');
+    await expect(cards.nth(1)).toContainText('5:34 PM');
+    await cards.first().getByRole('button', { name: 'Follow this train' }).click();
+    await expect(page).toHaveURL(/train=BNSF_BN1301/);
+  });
+
+  test('goes once it reaches your station', async ({ page }) => {
+    // 5:33: 1301 is in, 1299 is a minute out
+    await at(page, chicago('2026-11-27', '17:33'));
+    await page.goto('/?from=CUS&to=AURORA');
+    await expect(onItsWay(page)).toHaveCount(1);
+    await expect(onItsWay(page).first()).toContainText('Train 1299');
+    await expect(onItsWay(page).first()).toContainText('Arriving now');
   });
 });
 
