@@ -1,14 +1,33 @@
 /**
  * Metra's GTFS-realtime feeds (trip updates, vehicle positions and alerts).
  *
- * Fetched on demand and cached for 30 seconds, one fetch at a time. Failures
+ * Fetched on demand and cached for 30 seconds, one fetch at a time. A request
+ * that finds the cache stale starts a fetch in the background and waits at
+ * most two seconds for it, then answers with what it has: Metra sometimes
+ * takes many seconds to answer, and that must not hold up our responses (a
+ * fetch that blocked requests timed out the uptime check). Failures
  * back off (15 minutes after an auth rejection, since retrying won't fix
  * credentials). A snapshot older than five minutes is not used: stale
  * predictions are worse than none. Requests never fail because of realtime;
  * they fall back to the schedule and say so in `realtime.available`.
  */
 import { Realtime, Time } from "@chicagorail/transit"
-import { Clock, Config, Context, Duration, Effect, Layer, Option, Redacted, Ref, Schedule, Schema, Semaphore } from "effect"
+import {
+  Clock,
+  Config,
+  Context,
+  Duration,
+  Effect,
+  Fiber,
+  Layer,
+  Option,
+  Redacted,
+  Ref,
+  Schedule,
+  Schema,
+  Scope,
+  Semaphore
+} from "effect"
 import { HttpClient, HttpClientError, HttpClientRequest } from "effect/http"
 import * as GtfsRt from "./GtfsRt.ts"
 
@@ -17,6 +36,8 @@ const MAX_AGE = Duration.minutes(5)
 const FAILURE_BACKOFF = Duration.minutes(1)
 const AUTH_FAILURE_BACKOFF = Duration.minutes(15)
 const FETCH_TIMEOUT = Duration.seconds(10)
+/** How long a request waits for a fetch it triggered before answering without it */
+const REFRESH_WAIT = Duration.seconds(2)
 
 export const RealtimeConfig = Config.all({
   baseUrl: Config.String("METRA_RT_URL").pipe(Config.withDefault("https://gtfspublic.metrarr.com/gtfs/public")),
@@ -76,6 +97,8 @@ export class RealtimeFeed extends Context.Service<RealtimeFeed, {
       )
       const state = yield* Ref.make<State>({ snapshot: Option.none(), retryAfter: 0 })
       const lock = yield* Semaphore.make(1)
+      // Fetches run in the layer's scope, so they outlive the request that started them
+      const scope = yield* Scope.Scope
 
       const baseUrl = config.baseUrl.replace(/\/$/, "")
       const fetchFeed = Effect.fnUntraced(
@@ -146,13 +169,14 @@ export class RealtimeFeed extends Context.Service<RealtimeFeed, {
         const now = yield* Clock.currentTimeMillis
         const before = yield* Ref.get(state)
         if (!isFresh(before, now) && now >= before.retryAfter) {
-          yield* lock.withPermit(
+          const fetching = yield* lock.withPermit(
             Effect.gen(function*() {
-              // Another request may have refreshed while we waited for the lock
+              // Another fetch may have finished while this one waited for the lock
               const current = yield* Ref.get(state)
               if (!isFresh(current, now) && now >= current.retryAfter) yield* refresh
             })
-          )
+          ).pipe(Effect.forkIn(scope))
+          yield* Effect.timeoutOption(Fiber.join(fetching), REFRESH_WAIT)
         }
         const after = yield* Ref.get(state)
         return Option.filter(after.snapshot, (snap) => now - snap.fetchedAt <= Duration.toMillis(MAX_AGE))

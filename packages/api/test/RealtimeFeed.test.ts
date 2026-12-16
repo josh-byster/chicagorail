@@ -1,6 +1,7 @@
 import { assert, describe, it } from "@effect/vitest"
-import { ConfigProvider, Effect, Layer, Option, Redacted, Ref } from "effect"
+import { ConfigProvider, Duration, Effect, Fiber, Layer, Option, Redacted, Ref } from "effect"
 import { HttpClient, HttpClientResponse } from "effect/http"
+import { TestClock } from "effect/testing"
 import GtfsRealtimeBindings from "gtfs-realtime-bindings"
 import { authorizationHeader, RealtimeFeed } from "../src/RealtimeFeed.ts"
 
@@ -14,15 +15,18 @@ const positions = feedBytes([{ id: "v", vehicle: { trip: { tripId: "T1" }, posit
 
 /**
  * A fake Metra: `script` lists the status to answer for each request to a
- * path, in order; once it runs out, the path answers 200.
+ * path, in order; once it runs out, the path answers 200. `delays` makes a
+ * path take that long to answer.
  */
-const fakeMetra = (script: Record<string, Array<number>>) =>
+const fakeMetra = (script: Record<string, Array<number>>, delays: Record<string, Duration.Duration> = {}) =>
   Effect.gen(function*() {
     const requests = yield* Ref.make<Array<{ path: string; authorization: string | undefined }>>([])
     const client = HttpClient.make((request, url) =>
       Effect.gen(function*() {
         const path = url.pathname.split("/").pop() ?? ""
         yield* Ref.update(requests, (rs) => [...rs, { path, authorization: request.headers["authorization"] }])
+        const delay = delays[path]
+        if (delay !== undefined) yield* Effect.sleep(delay)
         const status = script[path]?.shift() ?? 200
         const body = path === "tripupdates" ? tripUpdates : positions
         return HttpClientResponse.fromWeb(request, new Response(status === 200 ? body : "error", { status }))
@@ -33,10 +37,11 @@ const fakeMetra = (script: Record<string, Array<number>>) =>
 
 const run = <A, E>(
   script: Record<string, Array<number>>,
-  use: (feed: RealtimeFeed["Service"]) => Effect.Effect<A, E>
+  use: (feed: RealtimeFeed["Service"]) => Effect.Effect<A, E>,
+  delays: Record<string, Duration.Duration> = {}
 ) =>
   Effect.gen(function*() {
-    const metra = yield* fakeMetra(script)
+    const metra = yield* fakeMetra(script, delays)
     const result = yield* Effect.flatMap(RealtimeFeed, use).pipe(
       Effect.provide(
         RealtimeFeed.layer.pipe(
@@ -81,6 +86,22 @@ describe("RealtimeFeed", () => {
     Effect.gen(function*() {
       const { requests } = yield* run({}, (feed) => Effect.andThen(feed.snapshot, feed.snapshot))
       assert.strictEqual(requests.filter((r) => r.path === "tripupdates").length, 1)
+    }))
+
+  it.effect("answers without realtime instead of waiting on a slow Metra", () =>
+    Effect.gen(function*() {
+      const { result: [first, later] } = yield* run({}, (feed) =>
+        Effect.gen(function*() {
+          // Without the bound this request would wait the full five seconds, and the test would hang
+          const request = yield* Effect.forkChild(feed.snapshot)
+          yield* TestClock.adjust(Duration.seconds(2))
+          const first = yield* Fiber.join(request)
+          // The fetch kept going in the background; once it lands, requests use it
+          yield* TestClock.adjust(Duration.seconds(3))
+          return [first, yield* feed.snapshot] as const
+        }), { tripupdates: Duration.seconds(5) })
+      assert.isTrue(Option.isNone(first))
+      assert.strictEqual(Option.getOrThrow(later).tripUpdates.size, 1)
     }))
 
   it("chooses Basic for key:secret tokens and Bearer otherwise", () => {
