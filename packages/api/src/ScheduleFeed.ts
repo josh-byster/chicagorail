@@ -4,10 +4,11 @@
  * On startup the bundled copy (the repo's `schedule/` directory) is loaded
  * before the server accepts requests, so there is always a valid feed. Then
  * the live feed is downloaded, and again every hour. A download replaces the
- * current feed only if it decodes and passes every integrity check; otherwise
- * the error is logged and recorded, and the previous feed keeps serving.
+ * current feed only if it decodes, passes every integrity check, and has
+ * service today if the current one does; otherwise the error is logged and
+ * recorded, and the previous feed keeps serving.
  */
-import { Feed, Gtfs } from "@chicagorail/transit"
+import { Feed, Gtfs, Time } from "@chicagorail/transit"
 import { Clock, Config, Context, Duration, Effect, FileSystem, Layer, Option, Path, Ref, Result, Schedule, Schema } from "effect"
 import { HttpClient } from "effect/http"
 import { unzipSync } from "fflate"
@@ -51,6 +52,12 @@ export const buildFeed = (version: string, files: Gtfs.GtfsFiles): Result.Result
     ),
     (message) => new ScheduleLoadError({ message })
   )
+
+/** Whether a feed's service dates include the day an instant falls on */
+const covers = (feed: Feed.Feed, at: Time.Instant): boolean => {
+  const today = Time.localDateOf(at, feed.timeZone)
+  return feed.validity.start <= today && today <= feed.validity.end
+}
 
 const unzip = (bytes: Uint8Array) =>
   Effect.try({
@@ -122,6 +129,13 @@ export class ScheduleFeed extends Context.Service<ScheduleFeed, {
         }
         const feed = yield* Effect.flatMap(unzip(bytes), (files) => Effect.fromResult(buildFeed(version, files)))
         const loadedAt = yield* Clock.currentTimeMillis
+        const now = Time.instantFromMillis(loadedAt)
+        // Next season's schedule published early, or an expired one: swapping it in would empty every board
+        if (covers(current.feed, now) && !covers(feed, now)) {
+          return yield* new ScheduleLoadError({
+            message: `Schedule runs ${feed.validity.start} to ${feed.validity.end}, which doesn't include today`
+          })
+        }
         yield* Ref.set(state, { current: { feed, source: "download", loadedAt }, lastRefreshError: Option.none() })
         yield* Effect.logInfo("Loaded downloaded schedule", { version, trips: feed.tripsById.size })
       }).pipe(

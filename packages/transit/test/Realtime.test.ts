@@ -46,6 +46,22 @@ describe("predict", () => {
     assert.strictEqual(describePrediction(R.predict(feed, onlyArrival, T1, friday, 1, "departure")), "late 60s 2026-11-27T18:42:00-06:00")
   })
 
+  it("measures a fallback event against its own schedule, not the other event's", () => {
+    // B is scheduled in at 18:40 and out at 18:41. In on time means out on time, not a minute early
+    const only = (event: "arrival" | "departure", hhmm: string) =>
+      snapshot([update({
+        stopTimeUpdates: [{ stopSequence: 2, [event]: { time: at("2026-11-27", hhmm) / 1000 }, relationship: "scheduled" }]
+      })])
+    assert.strictEqual(
+      describePrediction(R.predict(feed, only("arrival", "18:40"), T1, friday, 1, "departure")),
+      "on_time 0s 2026-11-27T18:41:00-06:00"
+    )
+    assert.strictEqual(
+      describePrediction(R.predict(feed, only("departure", "18:41"), T1, friday, 1, "arrival")),
+      "on_time 0s 2026-11-27T18:40:00-06:00"
+    )
+  })
+
   it("counts under a minute as on time and negative delays as early", () => {
     const of = (delay: number) =>
       R.predict(feed, snapshot([update({ delay })]), T1, friday, 0, "departure").state
@@ -63,6 +79,22 @@ describe("predict", () => {
       ]
     })])
     assert.strictEqual(describePrediction(R.predict(feed, s, T1, friday, 3, "arrival")), "late 300s 2026-11-27T19:05:00-06:00")
+  })
+
+  it("carries a delay past stops that are skipped or say nothing about time", () => {
+    const past = (relationship: "skipped" | "scheduled") =>
+      snapshot([update({
+        stopTimeUpdates: [
+          { stopSequence: 2, departure: { delay: 300 }, relationship: "scheduled" },
+          { stopSequence: 3, relationship }
+        ]
+      })])
+    for (const relationship of ["skipped", "scheduled"] as const) {
+      assert.strictEqual(
+        describePrediction(R.predict(feed, past(relationship), T1, friday, 3, "arrival")),
+        "late 300s 2026-11-27T19:05:00-06:00"
+      )
+    }
   })
 
   it("falls back to the trip-level delay, and stays scheduled with no data", () => {

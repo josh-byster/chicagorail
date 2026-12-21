@@ -40,6 +40,15 @@ describe("stopEvents", () => {
     assert.deepStrictEqual(leavingB(noRealtime), [])
     assert.deepStrictEqual(leavingB(withUpdates(at("2026-11-27", "18:44"), late("T1", 120))), [])
   })
+
+  it("includes a train running early into the window, though it's scheduled after it", () => {
+    const early = withUpdates(at("2026-11-27", "18:39"), late("T1", -120))
+    const events = T.stopEvents({ feed, snapshot: early }, stop("B"), "departure", {
+      window: { from: at("2026-11-27", "18:00"), to: at("2026-11-27", "18:40") },
+      limit: 5
+    })
+    assert.deepStrictEqual(events.map((e) => e.trip.id as string), ["T1"])
+  })
 })
 
 describe("serviceDay", () => {
@@ -182,6 +191,16 @@ describe("lineAlerts", () => {
   it("are for today's trains: a window starting today, or today's whole service day", () => {
     assert.deepStrictEqual(ids({ window: { from: at("2026-11-27", "18:00"), to: at("2026-11-28", "18:00") } }), ["line"])
     assert.deepStrictEqual(ids(T.serviceDay(feed, friday, at("2026-11-27", "18:00"))), ["line"])
+  })
+
+  it("just after midnight, are for the trains still out, asked for as today's", () => {
+    const now = at("2026-11-28", "00:30")
+    const overnight = { ...snapshot, fetchedAt: now }
+    const on = (day: string) =>
+      T.lineAlerts({ feed, snapshot: overnight }, [stop("A"), stop("D")], T.serviceDay(feed, date(day), now)).length
+    assert.strictEqual(on("2026-11-28"), 1)
+    assert.strictEqual(on("2026-11-27"), 1)
+    assert.strictEqual(on("2026-11-29"), 0)
   })
 
   it("aren't for another day's trains", () => {

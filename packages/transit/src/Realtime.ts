@@ -11,8 +11,8 @@
  * - A stop's own update wins; it is matched by stop_sequence, or by stop_id
  *   when the trip visits that stop only once.
  * - A stop without its own update inherits the delay of the closest earlier
- *   stop that has one (unless that stop said NO_DATA), and failing that the
- *   trip-level delay.
+ *   stop that has one, across skipped stops, but not past one that said
+ *   NO_DATA. Failing that it gets the trip-level delay.
  */
 import type { Feed, StopTime, Trip } from "./Feed.ts"
 import type { RouteId, StopId, TripId } from "./Ids.ts"
@@ -154,18 +154,15 @@ const indexOfUpdate = (trip: Trip, u: StopTimeUpdate): number =>
     ? trip.stopTimes.findIndex((st) => st.stopId === u.stopId)
     : -1
 
-/** Delay an update states for its own stop, deriving it from an absolute time if needed */
-const delayOf = (
-  event: StopTimeEvent | undefined,
-  scheduledAt: Instant
-): number | undefined =>
-  event?.delay ?? (event?.time !== undefined ? Math.round((event.time * 1000 - scheduledAt) / 1000) : undefined)
+/** Delay an event states, deriving it from an absolute time if needed. `scheduledAt` is that same event's schedule. */
+const delayOf = (event: StopTimeEvent, scheduledAt: Instant): number | undefined =>
+  event.delay ?? (event.time !== undefined ? Math.round((event.time * 1000 - scheduledAt) / 1000) : undefined)
 
 /**
  * The prediction for one event of one trip instance.
  *
  * `kind` picks the arrival or the departure at that call; a stop update with
- * only the other event falls back to it, as the reference allows.
+ * only the other event falls back to that event's delay, as the reference allows.
  */
 export const predict = (
   feed: Feed,
@@ -189,41 +186,40 @@ export const predict = (
     delaySeconds,
     predictedAt
   })
+  const delayed = (seconds: number) => resolved(seconds, Time.instantFromMillis(scheduled + seconds * 1000))
+  /** How late an update says its own stop is, by the event asked for or else the other one */
+  const delayAt = (u: StopTimeUpdate, i: number, prefer: "arrival" | "departure"): number | undefined => {
+    const used = u[prefer] !== undefined ? prefer : prefer === "arrival" ? "departure" : "arrival"
+    const event = u[used]
+    return event === undefined ? undefined : delayOf(event, scheduledAt(i, used))
+  }
 
   const own = ownUpdate(trip, index, update)
   if (own !== undefined) {
     if (own.relationship === "skipped") return { state: "skipped" }
     if (own.relationship === "no_data") return SCHEDULED
-    const event = kind === "arrival" ? own.arrival ?? own.departure : own.departure ?? own.arrival
+    const event = own[kind]
     if (event?.time !== undefined) {
       const predictedAt = Time.instantFromMillis(event.time * 1000)
-      return resolved(event.delay ?? Math.round((predictedAt - scheduled) / 1000), predictedAt)
+      return resolved(delayOf(event, scheduled) ?? 0, predictedAt)
     }
-    if (event?.delay !== undefined) {
-      return resolved(event.delay, Time.instantFromMillis(scheduled + event.delay * 1000))
-    }
+    const delay = delayAt(own, index, kind)
+    if (delay !== undefined) return delayed(delay)
   }
 
-  // Inherit from the closest earlier stop with an update
+  // Inherit from the closest earlier stop that says how late it is. The
+  // reference carries a delay over skipped stops, and ends it at NO_DATA.
   const earlier = update.stopTimeUpdates
     .map((u) => ({ u, i: indexOfUpdate(trip, u) }))
     .filter(({ i }) => i !== -1 && i < index)
-    .sort((a, b) => b.i - a.i)[0]
-  if (earlier !== undefined) {
-    if (earlier.u.relationship === "no_data") return SCHEDULED
-    // A skipped stop carries no timing; keep looking past it would guess, so fall through to trip delay
-    if (earlier.u.relationship === "scheduled") {
-      const event = earlier.u.departure ?? earlier.u.arrival
-      const kindThere = earlier.u.departure !== undefined ? "departure" : "arrival"
-      const delay = delayOf(event, scheduledAt(earlier.i, kindThere))
-      if (delay !== undefined) return resolved(delay, Time.instantFromMillis(scheduled + delay * 1000))
-    }
+    .sort((a, b) => b.i - a.i)
+  for (const { i, u } of earlier) {
+    if (u.relationship === "no_data") return SCHEDULED
+    const delay = u.relationship === "skipped" ? undefined : delayAt(u, i, "departure")
+    if (delay !== undefined) return delayed(delay)
   }
 
-  if (update.delay !== undefined) {
-    return resolved(update.delay, Time.instantFromMillis(scheduled + update.delay * 1000))
-  }
-  return SCHEDULED
+  return update.delay === undefined ? SCHEDULED : delayed(update.delay)
 }
 
 /** When an event is expected: its prediction if there is one, otherwise its schedule */

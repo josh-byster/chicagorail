@@ -353,6 +353,11 @@ describe("HTTP", () => {
     assert.deepStrictEqual(body.errors[0]?.path, ["query", "limit"])
   })
 
+  it("a date-time that isn't on the calendar is a 400, not rolled over", async () => {
+    assert.strictEqual((await request("/v1/stops/A/departures?after=2026-02-30T00:00:00Z")).status, 400)
+    assert.strictEqual((await request("/v1/stops/A/departures?after=2026-02-28T00:00:00Z")).status, 200)
+  })
+
   it("unknown stops are 404 problems", async () => {
     const res = await request("/v1/stops/NOPE")
     assert.strictEqual(res.status, 404)

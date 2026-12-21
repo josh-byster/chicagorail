@@ -1,9 +1,10 @@
 import { assert, describe, it } from "@effect/vitest"
 import { Effect, FileSystem, Layer, Option, Path, Ref } from "effect"
 import { HttpClient, HttpClientResponse } from "effect/http"
+import { TestClock } from "effect/testing"
 import { strToU8, zipSync } from "fflate"
 import { ScheduleFeed } from "../src/ScheduleFeed.ts"
-import { files } from "../../transit/test/support/fixture.ts"
+import { at, files } from "../../transit/test/support/fixture.ts"
 
 const zip = (overrides: Record<string, string> = {}) =>
   zipSync(Object.fromEntries(Object.entries({ ...files, ...overrides }).map(([name, text]) => [name, strToU8(text)])))
@@ -15,6 +16,11 @@ const good = zip()
 const newer = zip({
   "trips.txt": `${files["trips.txt"]}\nR1,DLY,T8,Naperville,1`,
   "stop_times.txt": `${files["stop_times.txt"]}\nT8,09:00:00,09:00:00,A,1,0,0\nT8,09:10:00,09:10:00,B,2,0,0`
+})
+/** Next year's schedule, published before it starts */
+const nextYear = zip({
+  "calendar.txt": (files["calendar.txt"] ?? "").replaceAll("20260101,20261231", "20270101,20271231"),
+  "calendar_dates.txt": "service_id,date,exception_type\nHOL,20271225,1"
 })
 const notAZip = strToU8("<html>Metra is down for maintenance</html>")
 
@@ -31,6 +37,8 @@ const disk = FileSystem.layerNoop({
  */
 const run = <A, E>(use: (feed: ScheduleFeed["Service"], serve: (bytes: Uint8Array) => Effect.Effect<void>) => Effect.Effect<A, E>) =>
   Effect.gen(function*() {
+    // Inside the fixture's year, and set before the hourly refresh starts counting
+    yield* TestClock.setTime(at("2026-12-21", "12:00"))
     const served = yield* Ref.make<Uint8Array>(notAZip)
     const metra = HttpClient.make((request) =>
       Effect.map(Ref.get(served), (bytes) => HttpClientResponse.fromWeb(request, new Response(bytes.slice(), { status: 200 })))
@@ -71,6 +79,20 @@ describe("ScheduleFeed", () => {
         const after = yield* feed.state
         assert.strictEqual(after.current, loaded)
         assert.isTrue(Option.isSome(after.lastRefreshError))
+      })
+    ))
+
+  it.effect("doesn't swap in a schedule that hasn't started while the current one still runs", () =>
+    run((feed, serve) =>
+      Effect.gen(function*() {
+        yield* serve(nextYear)
+        assert.match((yield* Effect.flip(feed.refresh)).message, /2027-01-01 to 2027-12-31/)
+        assert.strictEqual((yield* feed.state).current.source, "bundled")
+
+        // Once this year's has run out, it's the one to serve
+        yield* TestClock.setTime(at("2027-01-01", "12:00"))
+        yield* feed.refresh
+        assert.strictEqual((yield* feed.state).current.source, "download")
       })
     ))
 

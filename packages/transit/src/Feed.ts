@@ -299,6 +299,8 @@ export const build = (version: string, tables: Gtfs.GtfsTables): Result.Result<F
       })
     }
 
+    if (tripsById.size === 0) return yield* fail("The feed has no trips")
+
     const visitsByStop = new Map<StopId, Array<StopVisit>>()
     const routesByStop = new Map<StopId, Set<RouteId>>()
     for (const trip of tripsById.values()) {

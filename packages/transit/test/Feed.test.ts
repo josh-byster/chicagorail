@@ -39,6 +39,14 @@ describe("Feed.build rejects inconsistent feeds", () => {
     )
   })
 
+  it("no trips at all, as in a truncated export", () => {
+    const headerOnly = (file: string) => `${(files[file] ?? "").split("\n")[0]}\n`
+    assert.include(
+      failure({ "trips.txt": headerOnly("trips.txt"), "stop_times.txt": headerOnly("stop_times.txt") }),
+      "no trips"
+    )
+  })
+
   it("malformed values, with the file and line", () => {
     const result = Gtfs.decodeTables({ ...files, "stops.txt": "stop_id,stop_name,stop_lat,stop_lon\nA,Aurora,north,-88" })
     assert.isTrue(Result.isFailure(result))

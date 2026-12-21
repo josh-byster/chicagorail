@@ -61,6 +61,15 @@ describe("alerts", () => {
     assert.deepStrictEqual(lineIds(snapshot([line], at("2026-11-28", "00:30")), "2026-11-28"), [])
   })
 
+  it("about no line, station or train in particular are about every line", () => {
+    const everyone = alert({ id: "all", title: "Holiday schedule today", routeIds: [] })
+    const annulled = alert({ id: "one", title: "Train #365 annulled", routeIds: [] })
+    const about = { routeIds: new Set([route("R2")]), stopIds: [stop("B")] }
+    const s = snapshot([everyone, annulled])
+    assert.deepStrictEqual(A.forLines(feed, s, about, date("2026-11-27")).map((a) => a.id), ["all"])
+    assert.deepStrictEqual(A.forLines(feed, s, about, date("2026-11-28")), [])
+  })
+
   it("about a trip are about a line serving both its stations, or the stations themselves", () => {
     const r2 = alert({ id: "r2", title: "R2 works", routeIds: [route("R2")] })
     const atD = alert({ id: "d", title: "Union Station elevators", routeIds: [], stopIds: [stop("D")] })

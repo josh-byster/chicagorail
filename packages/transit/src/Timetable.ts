@@ -60,6 +60,8 @@ const callAt = (
 export interface When {
   readonly window: Queries.Window
   readonly through?: ServiceDate | undefined
+  /** The service day alerts must be about; by default the one the window starts in */
+  readonly alertsFor?: ServiceDate | undefined
 }
 
 /**
@@ -67,21 +69,29 @@ export interface When {
  * midnight, until its last train is in. So it starts with the night before's
  * trains, has its own that run past midnight, and none of the next day's.
  */
-export const serviceDay = (feed: Feed, date: ServiceDate, now: Instant): When => ({
-  window: {
-    from: date === Time.localDateOf(now, feed.timeZone) ? now : Time.midnightOf(date, feed.timeZone),
-    to: Time.midnightOf(Time.addDays(date, 2), feed.timeZone)
-  },
-  through: date
-})
+export const serviceDay = (feed: Feed, date: ServiceDate, now: Instant): When => {
+  const isToday = date === Time.localDateOf(now, feed.timeZone)
+  return {
+    window: {
+      from: isToday ? now : Time.midnightOf(date, feed.timeZone),
+      to: Time.midnightOf(Time.addDays(date, 2), feed.timeZone)
+    },
+    through: date,
+    // Just after midnight, what's out there today is still the night before's
+    alertsFor: isToday ? Alerts.serviceDayAt(feed, now) : date
+  }
+}
 
 /** How long before a window a late train can be scheduled and still come in it: later than any train runs */
 const LATE_LOOKBACK_MS = 12 * 60 * 60 * 1000
 
-/** A window reaching back far enough to catch late trains still to come in it */
+/** How long after a window an early train can be scheduled and still come in it */
+const EARLY_LOOKAHEAD_MS = 60 * 60 * 1000
+
+/** A window reaching far enough either way to catch late and early trains expected in it */
 const widen = (window: Queries.Window): Queries.Window => ({
   from: Time.instantFromMillis(window.from - LATE_LOOKBACK_MS),
-  to: window.to
+  to: Time.instantFromMillis(window.to + EARLY_LOOKAHEAD_MS)
 })
 
 /** What is expected inside the window, in the order it will actually happen */
@@ -265,7 +275,7 @@ export const lineAlerts = (
   stopIds: ReadonlyArray<StopId>,
   when: When
 ): ReadonlyArray<Realtime.Alert> =>
-  Alerts.forStations(feed, snapshot, stopIds, when.through ?? Alerts.serviceDayAt(feed, when.window.from))
+  Alerts.forStations(feed, snapshot, stopIds, when.alertsFor ?? Alerts.serviceDayAt(feed, when.window.from))
 
 /**
  * The run meant by a trip id alone. Most trips run every weekday, so just after

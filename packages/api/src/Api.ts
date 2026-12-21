@@ -5,7 +5,7 @@
  * tests call it through a generated client, and the OpenAPI document clients
  * generate their types from is derived from it. It must not import server code.
  */
-import { RouteId, StopId, TripId } from "@chicagorail/transit"
+import { RouteId, StopId, Time, TripId } from "@chicagorail/transit"
 import { Context, DateTime, Effect, Option, Schema, SchemaIssue, SchemaTransformation } from "effect"
 import { HttpApi, HttpApiEndpoint, HttpApiGroup, HttpApiMiddleware, OpenApi } from "effect/http-api"
 import * as Errors from "./Errors.ts"
@@ -28,6 +28,8 @@ const NO_STORE: CachePolicy = { _tag: "noStore" }
 
 const isoWithOffset = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,9})?)?(Z|[+-]\d{2}:\d{2})$/
 
+const isCalendarDate = Schema.is(Time.ServiceDate)
+
 /** An ISO 8601 date-time with an explicit offset, decoded to epoch milliseconds */
 export const InstantParam = Schema.String.annotate({
   format: "date-time",
@@ -38,7 +40,8 @@ export const InstantParam = Schema.String.annotate({
     SchemaTransformation.transformEffect({
       decode: (s: string, options) =>
         isoWithOffset.test(s)
-          ? Option.match(DateTime.make(s), {
+          // DateTime rolls February 30 over to March 2, so check the date itself
+          ? Option.match(isCalendarDate(s.slice(0, 10)) ? DateTime.make(s) : Option.none(), {
             onNone: () => Effect.fail(new SchemaIssue.InvalidValue({ message: "Not a real date-time" }, s, options)),
             onSome: (dt) => Effect.succeed(DateTime.toEpochMillis(dt))
           })

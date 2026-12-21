@@ -60,7 +60,14 @@ export const forTrain = (
   )
 }
 
-/** Alerts about these lines, or these stations, as a whole, on one service day: none unless it's today */
+/** Whether an alert names no line, station or train: it's about the whole railroad */
+const isSystemwide = (alert: Alert): boolean =>
+  alert.routeIds.length === 0 && alert.stopIds.length === 0 && alert.tripIds.length === 0
+
+/**
+ * Alerts about these lines, or these stations, as a whole, on one service day:
+ * none unless it's today. Alerts about the whole railroad are about every line.
+ */
 export const forLines = (
   feed: Feed,
   snapshot: Snapshot,
@@ -69,9 +76,9 @@ export const forLines = (
 ): ReadonlyArray<Alert> =>
   serviceDate !== today(feed, snapshot) ? [] : current(snapshot).filter((alert) =>
     !namesTrain(alert) &&
-    (alert.stopIds.length > 0
+    (isSystemwide(alert) || (alert.stopIds.length > 0
       ? alert.stopIds.some((id) => about.stopIds.includes(id))
-      : alert.routeIds.some((id) => about.routeIds.has(id)))
+      : alert.routeIds.some((id) => about.routeIds.has(id))))
   )
 
 const noRoutes: ReadonlySet<RouteId> = new Set()
