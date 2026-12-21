@@ -10,6 +10,7 @@ import {
   Sun,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { holdKeyboard } from '@/lib/keyboard';
 import { setDark, useDark } from '@/lib/theme';
 import { StationBoard } from '@/components/StationBoard';
 import { EntryPoints } from '@/components/EntryPoints';
@@ -186,6 +187,8 @@ export function Home() {
     ));
 
   const onEnter = (next: EntryPoint) => {
+    // The search field mounts after the navigation; raise the phone keyboard during the tap
+    if (next !== 'live') holdKeyboard();
     dispatch({ type: 'enter', entry: next });
     // A station search needs the room; the live list shares the screen with the map
     if (!large) sheet.current?.reveal(next === 'live' ? 1 : 2);
