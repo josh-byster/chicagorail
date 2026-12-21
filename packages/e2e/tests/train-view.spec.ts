@@ -86,6 +86,23 @@ test.describe('Train view', () => {
 });
 
 test.describe('Map follows the open train', () => {
+  test("another day's run isn't taken for the one that's out now", async ({ page }) => {
+    await at(page);
+    // Monday's 1299, while Friday's is on the map. Dragging offers to follow only a train being followed
+    await page.goto('/?train=BNSF_BN1299_V1_A&service_date=2026-11-30');
+    await page.getByRole('button', { name: 'Show map' }).click();
+    const canvas = page.locator('.maplibregl-canvas');
+    await expect(canvas).toBeVisible();
+    await page.waitForTimeout(2500);
+    const box = (await canvas.boundingBox())!;
+    await page.mouse.move(box.x + box.width * 0.6, box.y + box.height * 0.5);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width * 0.6 + 200, box.y + box.height * 0.5 + 100, { steps: 8 });
+    await page.mouse.up();
+    await page.waitForTimeout(500);
+    await expect(page.getByRole('button', { name: 'Follow train' })).toHaveCount(0);
+  });
+
   test('dragging the map stops following; the locate button picks the train back up', async ({ page }) => {
     await at(page);
     await open(page, 'BNSF_BN1299_V1_A');

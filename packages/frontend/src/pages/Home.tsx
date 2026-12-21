@@ -411,6 +411,7 @@ export function Home() {
           vehicles={vehicles}
           selected={selected}
           activeTrain={trainId}
+          activeDate={serviceDate ?? openTrip?.service_date ?? null}
           activeRoute={openTrip?.route}
           tripStops={tripStops}
           inset={inset}

@@ -9,6 +9,7 @@ import * as maplibregl from 'maplibre-gl';
 import type { ExpressionSpecification, GeoJSONSource, LngLatBoundsLike } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
+import { runKey as keyOf } from '@/lib/vehicles';
 import type { RunningTrain } from '@/types/transit';
 import { addMetraLayers, STYLE, trainImageId, type MapTheme } from './layers';
 import { linesThrough, network } from './network';
@@ -38,8 +39,8 @@ export interface Padding {
 
 export interface MetraMap {
   setTheme(theme: MapTheme): void;
-  /** The trains to draw, gliding from where they were; the open one is ringed */
-  setTrains(trains: readonly RunningTrain[], openTripId: string | null): void;
+  /** The trains to draw, gliding from where they were; the open one (by `runKey`) is ringed */
+  setTrains(trains: readonly RunningTrain[], openRun: string | null): void;
   /** Mark these stations, and pick out a line: the open train's, else the ones through them */
   setPicked(stationIds: readonly string[], lineId: string | null): void;
   /** The open train's stops, the passed ones filled in */
@@ -63,14 +64,13 @@ const MAX_BOUNDS: LngLatBoundsLike = [
   [network.bounds[1][0] + 1.6, network.bounds[1][1] + 0.7],
 ];
 
-const keyOf = (train: RunningTrain) => `${train.trip_id}|${train.service_date}`;
 const positionOf = (train: RunningTrain): Point => [train.position.lon, train.position.lat];
 const easeInOut = (t: number) => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2);
 
 export function createMetraMap(container: HTMLElement, initialTheme: MapTheme, events: MapEvents): MetraMap {
   let theme = initialTheme;
   let trains: readonly RunningTrain[] = [];
-  let openTripId: string | null = null;
+  let openRun: string | null = null;
   let picked: { stationIds: readonly string[]; lineId: string | null } = { stationIds: [], lineId: null };
   let tripStops: { stops: readonly { id: string; passed: boolean }[]; color: string } = { stops: [], color: '' };
   /** Where each train is drawn right now, for gliding from */
@@ -105,7 +105,7 @@ export function createMetraMap(container: HTMLElement, initialTheme: MapTheme, e
   /** The basemap is in and Metra is on it */
   const isDrawn = () => map.getLayer('metra-trains') !== undefined;
   const sourceOf = (id: string) => map.getSource(id) as GeoJSONSource;
-  const openTrain = () => trains.find((train) => train.trip_id === openTripId);
+  const openTrain = () => trains.find((train) => keyOf(train) === openRun);
 
   const follow = (on: boolean) => {
     following = on;
@@ -139,7 +139,7 @@ export function createMetraMap(container: HTMLElement, initialTheme: MapTheme, e
             route: train.route.route_id,
             color,
             icon: trainImageId(color),
-            active: train.trip_id === openTripId,
+            active: key === openRun,
             pulse: moved && t < 1 ? t : -1,
           },
           geometry: { type: 'Point' as const, coordinates: at },
@@ -236,9 +236,9 @@ export function createMetraMap(container: HTMLElement, initialTheme: MapTheme, e
       theme = next;
       map.setStyle(STYLE[theme], { diff: false });
     },
-    setTrains(next, openId) {
+    setTrains(next, open) {
       trains = next;
-      openTripId = openId;
+      openRun = open;
       drawTrains();
     },
     setPicked(stationIds, lineId) {

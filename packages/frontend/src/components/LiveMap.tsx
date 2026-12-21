@@ -9,6 +9,7 @@ import { LocateFixed } from 'lucide-react';
 import { delayLabel } from '@/lib/liveTime';
 import { useDark } from '@/lib/theme';
 import { cn } from '@/lib/utils';
+import { findRun, runKey } from '@/lib/vehicles';
 import type { MapTheme } from '@/map/layers';
 import { createMetraMap, type Hover, type MetraMap } from '@/map/metraMap';
 import type { Route, RunningTrain } from '@/types/transit';
@@ -19,6 +20,8 @@ interface LiveMapProps {
   selected?: ReadonlyArray<string>;
   /** The open train: ringed in its line's colour, its line picked out, the camera on it */
   activeTrain?: string | null;
+  /** Which day's run of it is open, so another day's isn't taken for it; null until that's known */
+  activeDate?: string | null;
   /** The open train's line, known even when the train isn't reporting where it is */
   activeRoute?: Route | null;
   /** The open train's stops, those it has passed filled in */
@@ -36,6 +39,7 @@ export default function LiveMap({
   vehicles,
   selected = NONE,
   activeTrain = null,
+  activeDate = null,
   activeRoute = null,
   tripStops = NONE,
   inset = { left: 0, top: 0 },
@@ -50,7 +54,8 @@ export default function LiveMap({
   const [detached, setDetached] = useState(false);
   const theme: MapTheme = useDark() ? 'dark' : 'light';
 
-  const activeVehicle = activeTrain ? vehicles.find((v) => v.trip_id === activeTrain) : undefined;
+  const activeVehicle = findRun(vehicles, activeTrain, activeDate);
+  const activeRun = activeVehicle ? runKey(activeVehicle) : null;
   const route = activeTrain ? (activeRoute ?? activeVehicle?.route) : undefined;
   const lineId = route?.route_id ?? null;
   const tripColor = route ? `#${route.route_color}` : '#71717A';
@@ -79,7 +84,7 @@ export default function LiveMap({
 
   useEffect(() => mapRef.current?.setTheme(theme), [theme]);
 
-  useEffect(() => mapRef.current?.setTrains(vehicles, activeTrain), [vehicles, activeTrain]);
+  useEffect(() => mapRef.current?.setTrains(vehicles, activeRun), [vehicles, activeRun]);
 
   // Lists are summarised by a key, so an equal one isn't a change
   const selectedKey = selected.join(',');
@@ -96,17 +101,17 @@ export default function LiveMap({
     const timer = setTimeout(() => {
       const padding = { left: left + 32, top: top + 32, right: 56, bottom: bottom + 32 };
       const { activeVehicle: train, selected: stations } = latest.current;
-      if (!activeTrain || !train) {
+      if (!activeRun || !train) {
         framedTrain.current = null;
         mapRef.current?.frameStations(stations, padding);
-      } else if (framedTrain.current !== activeTrain) {
+      } else if (framedTrain.current !== activeRun) {
         // Once per train, so it doesn't pull the camera back as the train moves
-        framedTrain.current = activeTrain;
+        framedTrain.current = activeRun;
         mapRef.current?.frameTrain(train, padding);
       }
     }, 60);
     return () => clearTimeout(timer);
-  }, [left, top, bottom, selectedKey, activeTrain, reporting]);
+  }, [left, top, bottom, selectedKey, activeTrain, activeRun]);
 
   return (
     <div

@@ -111,6 +111,7 @@ export function TripsResults({
   if (trips.length === 0) {
     return (
       <div className="flex flex-col gap-3">
+        <LineAlerts alerts={alerts} />
         {onTheWay}
         <Card className="flex flex-col items-center gap-2 px-6 py-10 text-center">
         <div className="mb-1 flex size-10 items-center justify-center rounded-full bg-muted">
@@ -132,9 +133,13 @@ export function TripsResults({
   const shown = routeId ? trips.filter((t) => t.route.route_id === routeId) : trips;
   if (shown.length === 0) {
     return (
-      <div role="status" className="flex flex-col items-start gap-3 text-sm">
-        No direct trains on this line for the selected day.
-        <Button variant="outline" onClick={() => onRouteChange(undefined)}>Show all lines</Button>
+      <div className="flex flex-col gap-3">
+        <LineAlerts alerts={alerts} />
+        {onTheWay}
+        <div role="status" className="flex flex-col items-start gap-3 text-sm">
+          No direct trains on this line for the selected day.
+          <Button variant="outline" onClick={() => onRouteChange(undefined)}>Show all lines</Button>
+        </div>
       </div>
     );
   }

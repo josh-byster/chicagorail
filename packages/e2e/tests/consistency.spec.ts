@@ -49,6 +49,8 @@ const getJson = async <A>(page: Page, path: string): Promise<A> => {
 /** Every row on the board, through each direction and every page of it */
 const allBoardRows = async (page: Page) => {
   const region = page.getByRole('region', { name: 'Departures' });
+  // Until the board is in there are no tabs to count, and it would pass for a board with one direction
+  await expect(region.getByText(/^Showing \d+ of \d+$/)).toBeVisible();
   const tabs = region.getByRole('tab');
   const tabCount = await tabs.count();
   const read = async () => {
