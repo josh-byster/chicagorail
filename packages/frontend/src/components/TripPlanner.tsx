@@ -9,6 +9,9 @@ import { format } from 'date-fns';
 import { Calendar } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { RouteBadge } from '@/components/RouteBadge';
+import { SegmentThumb } from '@/components/SegmentThumb';
+import { NativeDateInput } from '@/components/NativeDateInput';
+import { useTouchScreen } from '@/hooks/useTouchScreen';
 import { StationDots } from '@/components/StationDots';
 import { useStationPicker, type StationField } from '@/hooks/useStationPicker';
 import { APP_CONFIG } from '@/config';
@@ -94,7 +97,8 @@ interface DateChooserProps {
 /** Today / Tomorrow / a date from the calendar */
 export function DateChooser({ selectedDate, isToday, isTomorrow, onDateChange }: DateChooserProps) {
   return (
-    <div role="group" aria-label="Date" className="flex h-12 items-center rounded-lg border bg-card p-1">
+    <div role="group" aria-label="Date" className="relative flex h-12 items-center rounded-lg border bg-card p-1">
+      <SegmentThumb className="rounded-md bg-primary" />
       <Segment active={isToday} onClick={() => onDateChange(calendarDate(chicagoToday()))}>
         Today
       </Segment>
@@ -164,9 +168,9 @@ function Segment({ active, className, ...props }: React.ComponentProps<'button'>
       type="button"
       aria-pressed={active}
       className={cn(
-        'inline-flex h-full flex-1 items-center justify-center gap-1 rounded-md px-1 text-sm font-medium whitespace-nowrap transition-[color,box-shadow] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
+        'relative inline-flex h-full flex-1 items-center justify-center gap-1 rounded-md px-1 text-sm font-medium whitespace-nowrap transition-[color,box-shadow] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
         active
-          ? 'bg-primary text-primary-foreground'
+          ? 'text-primary-foreground'
           : 'text-muted-foreground hover:text-foreground',
         className
       )}
@@ -183,14 +187,29 @@ interface DateSegmentProps {
 
 function DateSegment({ selectedDate, isPreset, onDateChange }: DateSegmentProps) {
   const [open, setOpen] = useState(false);
+  const touch = useTouchScreen();
+  const label = (
+    <>
+      <CalendarDays className="size-3.5" />
+      {isPreset ? 'Date' : format(selectedDate, APP_CONFIG.dateFormats.datePicker)}
+    </>
+  );
+
+  if (touch) {
+    return (
+      <span className="relative flex h-full flex-1">
+        <Segment active={!isPreset} tabIndex={-1} aria-hidden>
+          {label}
+        </Segment>
+        <NativeDateInput selectedDate={selectedDate} onDateChange={onDateChange} />
+      </span>
+    );
+  }
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <Segment active={!isPreset}>
-          <CalendarDays className="size-3.5" />
-          {isPreset ? 'Date' : format(selectedDate, APP_CONFIG.dateFormats.datePicker)}
-        </Segment>
+        <Segment active={!isPreset}>{label}</Segment>
       </PopoverTrigger>
       <PopoverContent className="w-auto overflow-hidden p-0" align="start">
         <Calendar

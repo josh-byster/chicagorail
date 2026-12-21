@@ -7,6 +7,8 @@ import { Button } from './ui/button';
 import { Card, CardFooter, CardHeader } from './ui/card';
 import { Calendar } from './ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
+import { NativeDateInput } from './NativeDateInput';
+import { useTouchScreen } from '@/hooks/useTouchScreen';
 import { TripFields } from './TripPlanner';
 import type { EntryPoint } from '@/lib/links';
 
@@ -62,6 +64,14 @@ interface TripTicketProps {
 export function TripTicket({ selectedDate, isToday, isTomorrow, onDateChange, onEnter }: TripTicketProps) {
   const [open, setOpen] = useState(false);
   const today = calendarDate(chicagoToday());
+  const touch = useTouchScreen();
+  const dateLabel = (
+    <>
+      <CalendarDays data-icon="inline-start" />
+      {isToday ? 'Today' : isTomorrow ? 'Tomorrow' : format(selectedDate, 'MMM d')}
+      <ChevronDown data-icon="inline-end" />
+    </>
+  );
   return (
     <Card className="trip-ticket border-t-[5px] border-t-foreground">
       <CardHeader className="h-24 pr-0 sm:h-28 sm:pr-0">
@@ -79,12 +89,18 @@ export function TripTicket({ selectedDate, isToday, isTomorrow, onDateChange, on
         />
       </div>
       <CardFooter className="ticket-stub relative justify-between border-dashed py-4">
+        {touch ? (
+          <span className="relative -ml-2">
+            <Button variant="ghost" size="lg" tabIndex={-1} aria-hidden>
+              {dateLabel}
+            </Button>
+            <NativeDateInput selectedDate={selectedDate} onDateChange={onDateChange} label="Travel date" />
+          </span>
+        ) : (
         <Popover open={open} onOpenChange={setOpen}>
           <PopoverTrigger asChild>
             <Button variant="ghost" size="lg" className="-ml-2">
-              <CalendarDays data-icon="inline-start" />
-              {isToday ? 'Today' : isTomorrow ? 'Tomorrow' : format(selectedDate, 'MMM d')}
-              <ChevronDown data-icon="inline-end" />
+              {dateLabel}
             </Button>
           </PopoverTrigger>
           <PopoverContent align="start" className="w-auto p-0">
@@ -101,6 +117,7 @@ export function TripTicket({ selectedDate, isToday, isTomorrow, onDateChange, on
             />
           </PopoverContent>
         </Popover>
+        )}
         <Button size="lg" className="group/find px-4" onClick={() => onEnter('trip')}>
           Find trains
           <ArrowRight data-icon="inline-end" className="motion-safe:transition-transform motion-safe:group-hover/find:translate-x-1" />

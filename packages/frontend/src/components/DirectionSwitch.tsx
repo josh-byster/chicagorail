@@ -1,4 +1,5 @@
 import { cn } from '@/lib/utils';
+import { SegmentThumb } from './SegmentThumb';
 
 /** To downtown / From downtown, each with how many trains it holds */
 export function DirectionSwitch({
@@ -17,7 +18,8 @@ export function DirectionSwitch({
     { on: false, label: 'From downtown', n: counts?.outbound },
   ];
   return (
-    <div className={cn('grid grid-cols-2 gap-1 rounded-xl bg-muted p-1', className)} role="tablist">
+    <div className={cn('relative grid grid-cols-2 gap-1 rounded-xl bg-muted p-1', className)} role="tablist">
+      <SegmentThumb className="rounded-lg bg-background shadow-sm dark:bg-input/50" />
       {tabs.map((tab) => (
         <button
           key={tab.label}
@@ -26,10 +28,8 @@ export function DirectionSwitch({
           aria-selected={inbound === tab.on}
           onClick={() => onChange(tab.on)}
           className={cn(
-            'flex h-9 items-center justify-center gap-1.5 rounded-lg text-sm font-medium transition-colors',
-            inbound === tab.on
-              ? 'bg-background text-foreground dark:bg-input/50'
-              : 'text-muted-foreground hover:text-foreground'
+            'relative flex h-9 items-center justify-center gap-1.5 rounded-lg text-sm font-medium transition-colors',
+            inbound === tab.on ? 'text-foreground' : 'text-muted-foreground hover:text-foreground'
           )}
         >
           {tab.label}

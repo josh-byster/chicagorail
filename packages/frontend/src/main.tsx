@@ -10,6 +10,10 @@ import App from './App';
 import './index.css';
 
 syncThemeWithSystem();
+// iOS Safari applies :active (the pressed look) only once the page listens for touches
+document.addEventListener('touchstart', () => {}, { passive: true });
+// Home restores each screen's scroll position itself (lib/historyTrail)
+history.scrollRestoration = 'manual';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

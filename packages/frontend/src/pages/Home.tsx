@@ -215,7 +215,7 @@ export function Home() {
   );
 
   const start = (
-    <div className="flex min-h-full flex-col bg-surface">
+    <div data-page="start" className={cn('flex flex-col bg-surface', mapOpen ? 'min-h-full' : 'min-h-dvh')}>
       <header className="mx-auto flex min-h-16 w-full max-w-[1080px] items-center gap-1 px-3 sm:px-6">
         <Logo className="size-6" />
         <span className="mr-auto text-[17px] font-bold tracking-tight">Chicago Rail</span>
@@ -248,7 +248,7 @@ export function Home() {
         />
         <EntryPoints running={vehicles.length} onEnter={onEnter} />
       </nav>
-      <p className="mx-auto mt-auto max-w-xl px-5 py-6 text-xs leading-relaxed text-muted-foreground sm:px-6">
+      <p className="mx-auto mt-auto max-w-xl px-5 pt-6 pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))] text-xs leading-relaxed text-muted-foreground sm:px-6">
         Times come from Metra’s GTFS feeds and can change. Not affiliated with Metra.
       </p>
     </div>
@@ -295,7 +295,7 @@ export function Home() {
   /** Everything past the start: a back arrow, then the question and its answer */
   const detail = (
     <>
-      <div className="sticky top-0 z-10 flex items-center gap-1 border-b bg-card px-3 py-1.5">
+      <div className="sticky top-0 z-10 flex items-center gap-1 border-b bg-card/80 px-3 py-1.5 backdrop-blur-xl backdrop-saturate-150">
         <button
           type="button"
           onClick={goBack}
@@ -391,8 +391,14 @@ export function Home() {
 
   if (!mapOpen) {
     return (
-      <div key={screen.kind} className="h-dvh overflow-y-auto overscroll-contain bg-card pr-[env(safe-area-inset-right,0px)] pb-[env(safe-area-inset-bottom,0px)] pl-[env(safe-area-inset-left,0px)] [view-transition-name:pane]">
-        <div className={exploring ? 'h-full' : 'mx-auto max-w-2xl pb-10'}>{pane}</div>
+      // The page itself scrolls, not a box inside it, so iOS can shrink Safari's
+      // bars as you scroll and a tap on the status bar goes back to the top
+      <div
+        key={screen.kind}
+        data-page={exploring ? 'start' : 'detail'}
+        className="min-h-dvh bg-card pr-[env(safe-area-inset-right,0px)] pl-[env(safe-area-inset-left,0px)] [view-transition-name:pane]"
+      >
+        <div className={exploring ? undefined : 'mx-auto max-w-2xl pb-[calc(2.5rem+env(safe-area-inset-bottom,0px))]'}>{pane}</div>
       </div>
     );
   }

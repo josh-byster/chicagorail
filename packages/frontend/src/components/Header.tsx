@@ -26,7 +26,7 @@ export function Header() {
 
   return (
     <header
-      className="sticky top-0 z-30 border-b bg-card"
+      className="sticky top-0 z-30 border-b bg-card/80 backdrop-blur-xl backdrop-saturate-150"
       role="banner"
     >
       <div className="mx-auto flex h-14 w-full max-w-6xl items-center gap-3 px-4 sm:px-6">

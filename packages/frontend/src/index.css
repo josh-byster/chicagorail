@@ -166,6 +166,16 @@
   a, button, input, label, select, summary, textarea, [role="button"], [role="option"], [role="tab"] {
     touch-action: manipulation;
   }
+  /* Controls act like controls, not text: a long press doesn't select their
+     label or pop up the copy menu */
+  button, summary, [role="button"], [role="option"], [role="tab"], [role="slider"] {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+  /* The page behind a bounce matches the page in front of it */
+  html:has([data-page="start"]) { background: var(--surface); }
+  html:has([data-page="detail"]) { background: var(--card); }
   input { caret-color: var(--primary); }
   body {
     @apply font-sans antialiased bg-background text-foreground;
@@ -344,4 +354,15 @@
 
 @media (prefers-reduced-motion: reduce) {
   .trip-loading { animation-duration: 0s; }
+}
+
+/* Touch screens never hover, so give every control the pressed look iOS
+   gives its own: the control darkens (or, on a dark fill, lightens) under the
+   finger at once and lets go as soon as the finger does. It tints whatever
+   background the control already has, so it suits rows, chips and buttons alike. */
+@media (hover: none) {
+  :is(a[href], button, summary, [role="button"], [role="option"], [role="tab"]):active:not(:disabled, [aria-disabled="true"]) {
+    background-image: linear-gradient(color-mix(in oklab, currentColor 12%, transparent), color-mix(in oklab, currentColor 12%, transparent));
+    transition: none;
+  }
 }

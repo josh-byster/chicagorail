@@ -5,6 +5,12 @@ import { StationPickerProvider } from './components/StationPicker';
 import { homePath, type HomeQuery } from './lib/links';
 import { Home } from './pages/Home';
 import { Saved } from './pages/Saved';
+import { useHistoryTrail } from './hooks/useHistoryTrail';
+
+function HistoryTrail() {
+  useHistoryTrail();
+  return null;
+}
 
 /** Old pages, now all the home page. `names`: what each of their parameters is called now */
 function OldPage({ names }: { names: Record<string, Exclude<keyof HomeQuery, 'view'>> }) {
@@ -18,6 +24,7 @@ function OldPage({ names }: { names: Record<string, Exclude<keyof HomeQuery, 'vi
 function App() {
   return (
     <BrowserRouter>
+      <HistoryTrail />
       <StationPickerProvider>
         <div className="flex min-h-dvh flex-col bg-background">
           <Header />
