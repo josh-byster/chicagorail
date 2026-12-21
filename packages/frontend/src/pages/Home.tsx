@@ -391,7 +391,7 @@ export function Home() {
 
   if (!mapOpen) {
     return (
-      <div key={screen.kind} className="h-dvh overflow-y-auto bg-card [view-transition-name:pane]">
+      <div key={screen.kind} className="h-dvh overflow-y-auto overscroll-contain bg-card pr-[env(safe-area-inset-right,0px)] pb-[env(safe-area-inset-bottom,0px)] pl-[env(safe-area-inset-left,0px)] [view-transition-name:pane]">
         <div className={exploring ? 'h-full' : 'mx-auto max-w-2xl pb-10'}>{pane}</div>
       </div>
     );

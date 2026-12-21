@@ -99,6 +99,8 @@ export function createMetraMap(container: HTMLElement, initialTheme: MapTheme, e
     attributionControl: { compact: true },
   });
   map.touchZoomRotate.disableRotation();
+  // Phones open the compact attribution expanded, over the map; start it folded to its (i) button
+  map.once('load', () => container.querySelector('.maplibregl-compact-show')?.classList.remove('maplibregl-compact-show'));
   map.keyboard.disableRotation();
   map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'bottom-right');
 

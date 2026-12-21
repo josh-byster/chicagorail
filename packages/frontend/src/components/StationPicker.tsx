@@ -68,7 +68,7 @@ export function StationPickerProvider({ children }: { children: React.ReactNode 
           <Dialog.Content
             aria-label={label}
             aria-describedby={undefined}
-            className="fixed inset-x-0 top-[12vh] z-50 mx-auto flex max-h-[72vh] w-[calc(100%-2rem)] max-w-lg flex-col overflow-hidden rounded-xl border bg-popover text-popover-foreground shadow-lg data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95"
+            className="fixed inset-x-0 top-[max(12svh,env(safe-area-inset-top))] z-50 mx-auto flex max-h-[72svh] w-[calc(100%-2rem)] max-w-lg flex-col overflow-hidden rounded-xl border bg-popover text-popover-foreground shadow-lg data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95"
           >
             <Dialog.Title className="sr-only">{label}</Dialog.Title>
             <StationSearch
@@ -180,7 +180,7 @@ export function StationSearch({
           onValueChange={onQueryChange}
           placeholder="Search stations"
           aria-label="Search stations"
-          className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
+          className="min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground"
         />
         <button
           type="button"

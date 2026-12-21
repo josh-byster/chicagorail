@@ -19,7 +19,7 @@ function App() {
   return (
     <BrowserRouter>
       <StationPickerProvider>
-        <div className="flex min-h-screen flex-col bg-background">
+        <div className="flex min-h-dvh flex-col bg-background">
           <Header />
           <main id="main-content" className="flex-1">
             <Routes>

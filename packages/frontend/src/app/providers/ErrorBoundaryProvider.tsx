@@ -19,7 +19,7 @@ function ErrorFallback({ error, resetErrorBoundary, title = 'Something went wron
   return (
     <div
       role="alert"
-      className="min-h-screen flex items-center justify-center p-4 bg-background"
+      className="min-h-dvh flex items-center justify-center p-4 bg-background"
     >
       <div className="max-w-md w-full text-center space-y-4">
         <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-red-100 dark:bg-red-900/30">
