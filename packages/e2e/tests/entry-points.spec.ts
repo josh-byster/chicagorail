@@ -65,6 +65,16 @@ test.describe('Ways in @phone', () => {
     await expect(page.getByRole('navigation', { name: 'Start' })).toBeVisible();
   });
 
+  test('Back from choosing where to goes back to the station, not past it', async ({ page }) => {
+    await enter(page, 'Station lookup');
+    await pick(page, 'northb', 'Northbrook');
+    await page.getByRole('button', { name: /^To / }).click();
+    await expect(page.getByRole('combobox')).toBeVisible();
+    await back(page);
+    await expect(page.getByRole('region', { name: 'Departures' })).toBeVisible();
+    await expect(page).toHaveURL(/\?from=NBROOK$/);
+  });
+
   test('clearing a planned trip’s destination shows the station', async ({ page }) => {
     await enter(page, planning);
     await pick(page, 'northb', 'Northbrook');

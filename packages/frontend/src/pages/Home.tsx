@@ -360,13 +360,15 @@ export function Home() {
     />
   );
 
+  /** Back from a search over the question is to the question, and from any other screen to the one before */
+  const stepBack = () => (editing && !asking ? setEditing(null) : goBack());
   const back = (
     <button
       type="button"
-      onClick={goBack}
+      onClick={stepBack}
       aria-label="Back"
       title="Back (Esc)"
-      className="pressable glass flex size-11 shrink-0 items-center justify-center rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+      className="pressable flex size-11 shrink-0 items-center justify-center rounded-full bg-card outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50"
     >
       <ArrowLeft className="size-5" />
     </button>
@@ -392,7 +394,7 @@ export function Home() {
         <div className="sticky top-0 z-10 flex items-center gap-2 bg-panel px-4 pb-1 beside:pt-2">
           <button
             type="button"
-            onClick={goBack}
+            onClick={stepBack}
             title="Back (Esc)"
             className="pressable -ml-1 flex h-11 shrink-0 items-center gap-2 rounded-full pr-4 pl-2.5 text-[15px] font-medium outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50"
           >
@@ -435,10 +437,7 @@ export function Home() {
                 query={stationQuery}
                 onQueryChange={setStationQuery}
                 onSelect={pickInline}
-                onClose={() => {
-                  if (asking) goBack();
-                  else setEditing(null);
-                }}
+                onClose={stepBack}
               />
             ) : (
               <>
