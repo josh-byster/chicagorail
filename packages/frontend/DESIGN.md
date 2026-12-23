@@ -31,7 +31,7 @@ A plain, heavy C with round ends, like a line on the map: the color of the text 
 - Lists show every train; nothing hides behind "Show more". A round dot only ever means live.
 - The URL says what's on screen, and Back is the browser's own history (`useSteps`): it goes to the screen the rider was on, past any search that got its answer. Picking a date or line, or swapping a trip, takes the screen's place instead of adding one.
 - A search opens in place: its box stands where the start's was, beside Back, and only the results come in.
-- Trips: the next train a rider can actually catch is the one filled card. Canceled trains are quiet rows above it, trains already on the way slim progress rows, later ones compact rows. Any row opens its train.
+- Trips: the next train a rider can actually catch is the one filled card. Canceled trains are quiet rows above it, trains that have already left slim progress rows under everything that can still be caught, later ones compact rows. Any row opens its train.
 - A run's progress bar never shows how late it is: the status and the crossed-out time do.
 - Train: the train, where it's going, the next stop and, biggest of all, the wait, with its progress in the line's color. A slim version stays while scrolling. Below it the stops are a line diagram, with the train between the stops it's between.
 
