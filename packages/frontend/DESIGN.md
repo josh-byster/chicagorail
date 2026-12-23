@@ -55,7 +55,7 @@ A plain, heavy C with round ends, like a line on the map: the color of the text 
 ## Motion
 
 - Use the tokens in `index.css` (`--ease-out`, `--ease-move`, `--ease-spring`, `--t-press`, `--t-quick`, `--t-move`), not new curves.
-- Anything tapped is `pressable`. Countdowns and times that change are a `Ticker`. Lists use `useFlip`: rows arrive one after another, and glide when they come, go or reorder. Progress bars run out to the train once, when first shown.
+- Anything tapped is `pressable`. Countdowns and times that change are a `Ticker`. Lists use `useFlip`: rows arrive one after another, and glide when they come, go or reorder. One thing at a time, though: rows that are there as their screen slides in come with it. Progress bars run out to the train once, when first shown, and not again on the way Back.
 - Animate only `transform`, `translate`, `scale` and `opacity`.
 
 Keep transitions to about a third of a second (a train gliding on the map takes longer), and never fade results that are already on screen. Respect reduced motion and show the final state immediately.

@@ -474,6 +474,10 @@
   .run-dot {
     animation: run-dot 700ms var(--ease-out);
   }
+  /* Already seen on the way in */
+  .screen[data-way='back'] :is(.run-fill, .run-dot) {
+    animation: none;
+  }
 }
 @keyframes run-fill {
   from {
