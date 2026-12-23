@@ -102,6 +102,8 @@ interface StationSearchProps {
   onQueryChange: (value: string) => void;
   onSelect: (stop: Stop) => void;
   onClose: () => void;
+  /** Putting the search away leaves something else on the screen than Back, beside it, would */
+  canCancel?: boolean;
   /** `inline`: the field itself turns into the search, with results right under it */
   variant?: 'dialog' | 'inline';
   /** Shown above the input in the inline variant, like the field it replaces */
@@ -119,6 +121,7 @@ export function StationSearch({
   onQueryChange,
   onSelect,
   onClose,
+  canCancel = false,
   variant = 'dialog',
   label,
   leading,
@@ -180,15 +183,15 @@ export function StationSearch({
                 className="min-w-0 bg-transparent text-base font-medium outline-none placeholder:font-normal placeholder:text-muted-foreground"
               />
             </span>
-            {/* Back is right beside it, for leaving */}
-            {query && (
+            {(query || canCancel) && (
               <button
                 type="button"
                 onClick={() => {
+                  if (!query) return onClose();
                   onQueryChange('');
                   input.current?.focus();
                 }}
-                aria-label="Clear search"
+                aria-label={query ? 'Clear search' : 'Cancel'}
                 className="pressable flex size-11 shrink-0 items-center justify-center rounded-full text-muted-foreground outline-none hover:bg-accent hover:text-accent-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50"
               >
                 <X className="size-4" />

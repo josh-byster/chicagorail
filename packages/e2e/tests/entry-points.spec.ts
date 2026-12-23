@@ -65,12 +65,12 @@ test.describe('Ways in @phone', () => {
     await expect(page.getByRole('navigation', { name: 'Start' })).toBeVisible();
   });
 
-  test('Back from choosing where to goes back to the station, not past it', async ({ page }) => {
+  test('a station’s destination search can be put away, back to its trains', async ({ page }) => {
     await enter(page, 'Station lookup');
+    await expect(page.getByRole('button', { name: 'Cancel' })).toHaveCount(0); // Back does that here
     await pick(page, 'northb', 'Northbrook');
     await page.getByRole('button', { name: /^To / }).click();
-    await expect(page.getByRole('combobox')).toBeVisible();
-    await back(page);
+    await page.getByRole('button', { name: 'Cancel' }).click();
     await expect(page.getByRole('region', { name: 'Departures' })).toBeVisible();
     await expect(page).toHaveURL(/\?from=NBROOK$/);
   });
