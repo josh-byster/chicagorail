@@ -14,7 +14,7 @@ struct DepartureList: View {
                 if DayBreak.isBetween(index > 0 ? departures[index - 1].timing.expected : nil, and: departure.timing.expected) {
                     DayBreak()
                 }
-                DepartureRow(departure: departure, now: now, isNext: departure.id == next)
+                DepartureRow(departure: departure, now: now, isNext: departure.id == next).arriving(index)
             }
         }
         .animation(.snappy, value: departures.map(\.id))
@@ -26,22 +26,26 @@ private struct DepartureRow: View {
     let now: Date?
     let isNext: Bool
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     private var timing: Timing { departure.timing }
 
     var body: some View {
         NavigationLink(value: Screen.train(departure.run)) {
             HStack(spacing: 14) {
                 LineBar(line: departure.line).opacity(timing.isOff ? 0.4 : 1)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(departure.train.headsign)
-                        .font(isNext ? .title3.weight(.semibold) : .callout.weight(.semibold))
-                        .foregroundStyle(timing.isOff ? Palette.quiet : Palette.ink)
-                        .lineLimit(2)
-                    details.font(.footnote)
+                Sides {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(departure.train.headsign)
+                            .font(isNext ? .title3.weight(.semibold) : .callout.weight(.semibold))
+                            .foregroundStyle(timing.isOff ? Palette.quiet : Palette.ink)
+                            .lineLimit(2)
+                        details.font(.footnote)
+                    }
+                    .multilineTextAlignment(.leading)
+                } trailing: {
+                    when
                 }
-                .multilineTextAlignment(.leading)
-                Spacer(minLength: 4)
-                when.layoutPriority(1)
             }
             .fixedSize(horizontal: false, vertical: true)
             .padding(.vertical, isNext ? 16 : 11)
@@ -79,7 +83,7 @@ private struct DepartureRow: View {
         if timing.isOff {
             Text(ChicagoTime.clock(timing.scheduled)).strikethrough().font(.callout.weight(.medium)).foregroundStyle(Palette.quiet)
         } else {
-            VStack(alignment: .trailing, spacing: 1) {
+            VStack(alignment: .farSide(typeSize), spacing: 1) {
                 FigureText(now.map(timing.figure(now:)) ?? Figure(ChicagoTime.clock(timing.expected)), size: isNext ? 48 : 24)
                 if let now {
                     if timing.wait(now: now).minutes < 60 {

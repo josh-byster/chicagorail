@@ -76,6 +76,8 @@ final class TrainMarkView: MKAnnotationView {
             UIBezierPath(roundedRect: bounds, cornerRadius: size * 0.28 + gap).fill()
             UIColor(color).setFill()
             UIBezierPath(roundedRect: bounds.insetBy(dx: gap, dy: gap), cornerRadius: size * 0.28).fill()
+            // Too small to make out, it would only be a smudge
+            guard size >= 14 else { return }
             let symbol = UIImage(systemName: "tram.fill", withConfiguration: UIImage.SymbolConfiguration(pointSize: size * 0.56, weight: .medium))?
                 .withTintColor(color.ink == .black ? .black : .white, renderingMode: .alwaysOriginal)
             if let symbol {
@@ -116,7 +118,6 @@ final class StationMarkView: MKAnnotationView {
         displayPriority = .required
         collisionMode = .none
         frame = CGRect(x: 0, y: 0, width: 20, height: 20)
-        name.isHidden = true
         addSubview(dot)
         addSubview(name)
         isAccessibilityElement = true
@@ -136,22 +137,36 @@ final class StationMarkView: MKAnnotationView {
         name.text = station.shortName
         name.font = .systemFont(ofSize: isMarked ? 13 : 11.5, weight: isMarked ? .bold : .medium)
         name.sizeToFit()
-        name.frame = Self.nameFrame(name.bounds.size, beside: size, in: bounds)
+        placeName()
         zPriority = isMarked ? .max : .min
         accessibilityLabel = "\(station.name) station"
         recolor()
     }
 
-    var showsName: Bool {
-        get { !name.isHidden }
-        set { name.isHidden = !newValue }
+    /// Where its name goes, in the order they're tried
+    enum Side: CaseIterable { case right, left, below, above }
+
+    /// Nil when there's no room for it
+    var nameSide: Side? {
+        didSet { if nameSide != oldValue { placeName() } }
     }
 
-    /// Where its name is, or would be, around its center
-    var nameFrame: CGRect { name.frame.offsetBy(dx: -bounds.midX, dy: -bounds.midY) }
+    private func placeName() {
+        name.isHidden = nameSide == nil
+        if let nameSide { name.frame = nameFrame(nameSide).offsetBy(dx: bounds.midX, dy: bounds.midY) }
+    }
 
-    private static func nameFrame(_ size: CGSize, beside dot: Double, in bounds: CGRect) -> CGRect {
-        CGRect(x: bounds.midX + dot / 2 + 4, y: bounds.midY - size.height / 2, width: size.width, height: size.height)
+    /// Where its name would be, around its center
+    func nameFrame(_ side: Side) -> CGRect {
+        let size = name.bounds.size
+        let away = dot.bounds.width / 2 + 3
+        let origin = switch side {
+        case .right: CGPoint(x: away + 1, y: -size.height / 2)
+        case .left: CGPoint(x: -away - 1 - size.width, y: -size.height / 2)
+        case .below: CGPoint(x: -size.width / 2, y: away)
+        case .above: CGPoint(x: -size.width / 2, y: -away - size.height)
+        }
+        return CGRect(origin: origin, size: size)
     }
 
     private func recolor() {

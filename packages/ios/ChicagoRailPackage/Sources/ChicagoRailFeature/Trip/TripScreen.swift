@@ -46,7 +46,7 @@ struct TripScreen: View {
     private func showOnMap() { navigator.shownTrip = [ends.from, ends.to].compactMap(\.self) }
 
     private func pick(_ station: Station, for end: TripEnds.End) {
-        rail.saved.visited(station)
+        rail.recents.add(station)
         query = ""
         withAnimation(.snappy) {
             ends[end] = station.id
@@ -57,11 +57,9 @@ struct TripScreen: View {
     }
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
-        ToolbarItemGroup(placement: .topBarTrailing) {
-            if asking == nil, let from = ends.from.flatMap({ rail.stations[$0] }), let to = ends.to.flatMap({ rail.stations[$0] }) {
-                let trip = SavedTrip(from: SavedStation(from), to: SavedStation(to))
-                ShareLink(item: RailLink.trip(from: from.id, to: to.id, day: day == rail.today ? nil : day).url)
-                SaveButton(isSaved: rail.saved.isSaved(trip.id), what: "trip") { rail.toggle(trip) }
+        ToolbarItem(placement: .topBarTrailing) {
+            if asking == nil, let from = ends.from, let to = ends.to {
+                ShareLink(item: RailLink.trip(from: from, to: to, day: day == rail.today ? nil : day).url)
             }
         }
     }
@@ -91,6 +89,7 @@ private struct TripFields: View {
     @Environment(Rail.self) private var rail
     @FocusState private var focused: TripEnds.End?
     @State private var turns = 0.0
+    @ScaledMetric(relativeTo: .footnote) private var labelWidth = 36.0
 
     var body: some View {
         HStack(spacing: 8) {
@@ -107,6 +106,7 @@ private struct TripFields: View {
                 }
             } label: {
                 Image(systemName: "arrow.up.arrow.down")
+                    .font(.system(size: 17))
                     .fontWeight(.medium)
                     .rotationEffect(.degrees(turns))
                     .frame(width: 44, height: 44)
@@ -120,6 +120,7 @@ private struct TripFields: View {
         .padding(.leading, 16)
         .padding(.trailing, 12)
         .background(Palette.card, in: .rect(cornerRadius: 20))
+        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
         .onChange(of: asking) { focused = asking }
         .task {
             // Once the screen has slid in: the keyboard would hold it up
@@ -130,7 +131,7 @@ private struct TripFields: View {
 
     private func field(_ end: TripEnds.End) -> some View {
         HStack(spacing: 12) {
-            Text(end.name).font(.footnote).foregroundStyle(Palette.quiet).frame(minWidth: 34, alignment: .leading)
+            Text(end.name).font(.footnote).foregroundStyle(Palette.quiet).frame(width: labelWidth, alignment: .leading)
             if asking == end {
                 TextField("", text: $query, prompt: Text("Choose a station").foregroundStyle(Palette.quiet))
                     .focused($focused, equals: end)

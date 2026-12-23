@@ -24,13 +24,11 @@ final class ChicagoRailUITests: XCTestCase {
         launch(look)
         see("Plan a trip")
         see("Live trains")
-        seeRow(" to Aurora, next stop")
-        attach("home-first")
-
-        launch(look + ["-saved", "YES"])
-        see("Your trains")
-        seeRow("arrives")
-        attach("home-saved")
+        see("Outbound")
+        seeRow("Train 1251 to Aurora")
+        attach("home")
+        app.swipeUp()
+        attach("home-live")
 
         open("?from=NAPERVILLE", look)
         seeRow("Train 1251 to Aurora, BNSF, 5:40 PM, in 31 minutes, 22 minutes late")
@@ -71,12 +69,12 @@ final class ChicagoRailUITests: XCTestCase {
         attach("search")
         app.buttons.containing(contains("Naperville")).firstMatch.tap()
         XCTAssertTrue(app.navigationBars["Naperville"].waitForExistence(timeout: 5))
-        app.buttons["Save station"].tap()
-        XCTAssertTrue(app.buttons["Saved"].waitForExistence(timeout: 3))
-        // Back to the start, where it's now listed
+        // Back to the start, and next time it's offered first
         app.swipeFromLeftEdge()
-        see("Your trains")
-        attach("home-after-saving")
+        see("Live trains")
+        app.textFields["Find a station, train or line"].tap()
+        see("Recent")
+        attach("search-recent")
     }
 
     func testPlanningATrip() {
@@ -96,8 +94,6 @@ final class ChicagoRailUITests: XCTestCase {
         app.buttons["Swap stations"].tap()
         XCTAssertTrue(app.buttons["From: Naperville"].waitForExistence(timeout: 5))
         attach("trip-swapped")
-        app.buttons["Save trip"].tap()
-        XCTAssertTrue(app.buttons["Saved"].waitForExistence(timeout: 3))
     }
 
     func testStationsNearby() {
@@ -108,21 +104,13 @@ final class ChicagoRailUITests: XCTestCase {
         attach("nearby")
     }
 
-    func testListsAndSettings() {
+    func testAlertsAndSettings() {
         launch()
-        app.buttons.matching(NSPredicate(format: "label ENDSWITH ', Live trains'")).firstMatch.tap()
-        XCTAssertTrue(app.navigationBars["Live trains"].waitForExistence(timeout: 5))
-        seeRow("next stop")
-        attach("live-trains")
-        app.navigationBars.buttons.firstMatch.tap()
-
         app.buttons["Settings"].tap()
         see("Not affiliated with Metra or CTA.")
         attach("settings")
         app.buttons["Done"].tap()
 
-        app.swipeUp()
-        app.swipeUp()
         app.buttons.containing(contains("alerts")).firstMatch.tap()
         XCTAssertTrue(app.navigationBars["Alerts"].waitForExistence(timeout: 5))
         attach("alerts")
@@ -132,7 +120,7 @@ final class ChicagoRailUITests: XCTestCase {
 
     func testOffline() {
         prefix = "offline-"
-        launch(["-offline", "YES", "-saved", "YES"])
+        launch(["-offline", "YES"])
         see("You’re offline")
         attach("home")
         open("?from=NAPERVILLE", ["-offline", "YES"])
@@ -150,11 +138,11 @@ final class ChicagoRailUITests: XCTestCase {
     func testLargeText() {
         prefix = "large-"
         let large = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"]
-        launch(large + ["-saved", "YES"])
-        see("Your trains")
+        launch(large)
+        see("Plan a trip")
         attach("home")
         open("?from=NAPERVILLE", large)
-        seeRow("Train 1251")
+        seeRow("to Aurora, BNSF")
         attach("station")
         open("?from=40380", large)
         seeRow("Blue Line to")
@@ -167,15 +155,28 @@ final class ChicagoRailUITests: XCTestCase {
         attach("train")
     }
 
-    func testOnItsSide() {
-        XCUIDevice.shared.orientation = .landscapeLeft
-        prefix = "landscape-"
-        launch(["-saved", "YES"])
-        see("Your trains")
-        attach("home")
-        open("?train=BNSF_BN1251_V2_B&service_date=2026-12-23")
-        see("22 min late")
-        attach("train")
+    // MARK: Every shape of screen. The workflow runs this one on a small iPhone and an iPad too.
+
+    func testLayouts() {
+        for (name, orientation) in [("portrait", UIDeviceOrientation.portrait), ("landscape", .landscapeLeft)] {
+            XCUIDevice.shared.orientation = orientation
+            prefix = "\(name)-"
+            launch()
+            see("Plan a trip")
+            attach("home")
+            open("?from=NAPERVILLE")
+            seeRow("to Aurora, BNSF")
+            attach("station")
+            open("?from=40380")
+            seeRow("Blue Line to")
+            attach("station-l")
+            open("?from=CUS&to=NAPERVILLE")
+            seeRow("Next: Train 1265")
+            attach("trip")
+            open("?train=BNSF_BN1251_V2_B&service_date=2026-12-23")
+            see("22 min late")
+            attach("train")
+        }
     }
 
     // MARK: -
@@ -209,7 +210,7 @@ final class ChicagoRailUITests: XCTestCase {
     private func attach(_ name: String) {
         // The sheet and the map settle first
         Thread.sleep(forTimeInterval: 1.5)
-        let shot = XCTAttachment(screenshot: app.screenshot())
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         shot.name = prefix + name
         shot.lifetime = .keepAlways
         add(shot)
@@ -219,7 +220,7 @@ final class ChicagoRailUITests: XCTestCase {
 extension XCUIApplication {
     /// The system's own way back
     fileprivate func swipeFromLeftEdge() {
-        let start = coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.8))
+        let start = coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.8))
         start.press(forDuration: 0.05, thenDragTo: coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.8)))
     }
 }

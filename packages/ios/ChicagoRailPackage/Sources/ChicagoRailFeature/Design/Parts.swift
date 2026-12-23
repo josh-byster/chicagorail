@@ -39,35 +39,69 @@ extension View {
             .contentShape(.rect)
     }
 
-    /// The side margins of everything on the panel
-    func gutter() -> some View { padding(.horizontal, 20) }
+    /// The side margins of everything on the panel: the system's, so it lines up with the title over it
+    func gutter() -> some View { scenePadding(.horizontal) }
 }
 
-/// Over a group of rows, with a way to the rest of them
-struct SectionTitle: View {
-    let title: String
-    var screen: Screen?
-    var action = "See all"
+/// What something is at the leading edge and its time at the other, or one over the other when the text is very large
+struct Sides<Leading: View, Trailing: View>: View {
+    var alignment = VerticalAlignment.center
+    @ViewBuilder let leading: Leading
+    @ViewBuilder let trailing: Trailing
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        HStack {
-            Text(title).font(.title3.weight(.semibold)).accessibilityAddTraits(.isHeader)
-            Spacer()
-            if let screen {
-                NavigationLink(value: screen) {
-                    HStack(spacing: 3) {
-                        Text(action)
-                        Image(systemName: "chevron.right").imageScale(.small)
-                    }
-                    .font(.subheadline.weight(.medium))
-                    .foregroundStyle(Palette.quiet)
-                    .frame(minHeight: 44)
-                }
-                .buttonStyle(.pressable)
-                .accessibilityLabel("\(action), \(title)")
+        if typeSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: 6) {
+                leading
+                trailing
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        } else {
+            HStack(alignment: alignment, spacing: 8) {
+                leading
+                Spacer(minLength: 0)
+                trailing.layoutPriority(1)
             }
         }
-        .frame(minHeight: 44)
+    }
+}
+
+extension HorizontalAlignment {
+    /// For what's at the trailing edge in `Sides`
+    static func farSide(_ typeSize: DynamicTypeSize) -> HorizontalAlignment { typeSize.isAccessibilitySize ? .leading : .trailing }
+}
+
+extension View {
+    /// Rises into place, the first few of a list one after another. Not below the fold, where nobody would see it.
+    func arriving(_ index: Int = 0) -> some View { modifier(Arriving(index: index)) }
+}
+
+private struct Arriving: ViewModifier {
+    let index: Int
+    @State private var isHere = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        let isShown = isHere || reduceMotion || index >= 10
+        content
+            .opacity(isShown ? 1 : 0)
+            .offset(y: isShown ? 0 : 14)
+            .onAppear {
+                withAnimation(.spring(duration: 0.45, bounce: 0.12).delay(Double(index) * 0.035)) { isHere = true }
+            }
+    }
+}
+
+/// Over a group of rows
+struct SectionTitle: View {
+    let title: String
+
+    var body: some View {
+        Text(title)
+            .font(.title3.weight(.semibold))
+            .accessibilityAddTraits(.isHeader)
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
     }
 }
 

@@ -9,7 +9,7 @@ enum Screen: Hashable {
     case trip(from: String?, to: String?, day: ServiceDay? = nil)
     /// Without a day, its current run
     case train(String, day: ServiceDay?)
-    case liveTrains, alerts, saved
+    case alerts
 
     static func train(_ run: RunID) -> Screen { .train(run.tripID, day: run.day) }
 

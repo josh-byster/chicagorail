@@ -9,7 +9,9 @@ struct CountdownBoard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            ForEach(signs, id: \.line.id) { Sign(line: $0.line, countdowns: $0.rows) }
+            ForEach(Array(signs.enumerated()), id: \.element.line.id) { index, sign in
+                Sign(line: sign.line, countdowns: sign.rows).arriving(index)
+            }
             if countdowns.contains(where: { !$0.isLive }) {
                 HStack(spacing: 6) {
                     if countdowns.contains(where: \.isLive) {
@@ -60,7 +62,7 @@ private struct Sign: View {
 
     private func row(_ countdown: Countdown) -> some View {
         NavigationLink(value: Screen.train(countdown.next.run)) {
-            HStack(spacing: 8) {
+            Sides {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(countdown.destination).font(.callout.weight(.semibold)).lineLimit(2)
                     if let then = countdown.thenText {
@@ -68,9 +70,11 @@ private struct Sign: View {
                     }
                 }
                 .multilineTextAlignment(.leading)
-                Spacer(minLength: 4)
-                if countdown.isLive { LiveDot() }
-                FigureText(Figure(countdown.wait), size: 32).layoutPriority(1)
+            } trailing: {
+                HStack(spacing: 8) {
+                    if countdown.isLive { LiveDot() }
+                    FigureText(Figure(countdown.wait), size: 32)
+                }
             }
             .frame(minHeight: 58)
         }

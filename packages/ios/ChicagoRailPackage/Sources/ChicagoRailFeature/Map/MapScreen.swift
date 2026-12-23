@@ -83,7 +83,7 @@ struct MapScreen: View {
             // The part of its run that matters: from the stop it has just left
             let ahead = run.stops.dropFirst(max(0, (run.nextIndex ?? 0) - 1))
             return MapFocus(key: id, stationIDs: ahead.map(\.station.id), lineIDs: [run.line.id], train: run.id)
-        case .liveTrains, .alerts, .saved, nil:
+        case .alerts, nil:
             return .everything
         }
     }

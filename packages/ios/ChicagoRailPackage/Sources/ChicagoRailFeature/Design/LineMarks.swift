@@ -10,16 +10,19 @@ struct LineBar: View {
     }
 }
 
-/// Small dots in the colors of a station's lines
-struct LineDots: View {
+/// The lines at a station: a small bar of each one's color, then their names
+struct LineBars: View {
     let lineIDs: [String]
-    var size = 8.0
 
     var body: some View {
-        HStack(spacing: 3) {
-            ForEach(lineIDs.compactMap(Line.bundled(_:))) { Circle().fill(Color($0.color)).frame(width: size, height: size) }
+        let lines = lineIDs.compactMap(Line.bundled(_:))
+        HStack(spacing: 8) {
+            HStack(spacing: 3) {
+                ForEach(lines) { Capsule().fill(Color($0.color)).frame(width: 16, height: 5) }
+            }
+            Text(lines.map(\.badge).joined(separator: ", ")).font(.footnote).foregroundStyle(Palette.quiet).lineLimit(2)
         }
-        .accessibilityHidden(true)
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -96,7 +99,7 @@ struct LineFilter: View {
             withAnimation(.snappy) { selection = line?.id }
         } label: {
             HStack(spacing: 7) {
-                if let line { Circle().fill(Color(line.color)).frame(width: 9, height: 9) }
+                if let line { Capsule().fill(Color(line.color)).frame(width: 4, height: 12) }
                 Text(name)
             }
             .chip(isOn: isOn)
