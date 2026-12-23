@@ -13,7 +13,7 @@ import { ArrowRight, Bookmark, BookmarkCheck, TrainTrack } from 'lucide-react';
 import type { DirectTrip, LiveCall, Stop } from '@/types/transit';
 import { formatDuration, formatTime, relativeDeparture } from '@/lib/time';
 import { RouteFilterButtons } from './RouteFilterButtons';
-import { LineBar, LineTile } from './RouteBadge';
+import { LineBar } from './RouteBadge';
 import { DayDivider } from './DayDivider';
 import { Card } from './ui/card';
 import { Button } from './ui/button';
@@ -223,11 +223,13 @@ function NextTrain({ trip, now, onOpen }: NextTrainProps) {
         className="pressable flex w-full flex-col gap-5 rounded-lg text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:ring-offset-4 focus-visible:ring-offset-card"
       >
         <span className="flex w-full items-center gap-3">
-          <LineTile route={trip.route} />
+          <LineBar route={trip.route} />
           <span className="flex min-w-0 flex-1 flex-col gap-0.5">
             <span className="truncate text-[17px] leading-6 font-semibold tracking-tight">{nameOf(trip)}</span>
             <span className="flex flex-wrap items-center gap-x-1.5 text-[13px] leading-5 text-muted-foreground tabular-nums empty:hidden">
+              <span title={trip.route.route_long_name}>{trip.route.route_short_name}</span>
               {!trip.train_number && <span>to {trip.trip_headsign}</span>}
+              {trip.departure.realtime && <span aria-hidden="true">&middot;</span>}
               {trip.departure.realtime && <StatusText realtime={trip.departure.realtime} />}
             </span>
           </span>
@@ -324,11 +326,10 @@ function TripRow({ trip, oneLine, now, places, onOpen }: RowProps & { trip: Dire
       type="button"
       onClick={onOpen}
       className={cn(
-        'pressable grid min-h-16 w-full items-center gap-x-3 rounded-2xl px-4 py-2 text-left outline-none hover:bg-accent/60 focus-visible:ring-[3px] focus-visible:ring-ring',
-        oneLine ? 'grid-cols-[auto_minmax(0,1fr)_auto]' : 'grid-cols-[2.75rem_minmax(0,1fr)_auto]'
+        'pressable grid min-h-16 w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3.5 rounded-2xl px-4 py-2 text-left outline-none hover:bg-accent/60 focus-visible:ring-[3px] focus-visible:ring-ring'
       )}
     >
-      {oneLine ? <LineBar route={trip.route} off={!!trouble} /> : <LineTile route={trip.route} off={!!trouble} />}
+      <LineBar route={trip.route} off={!!trouble} />
       <span className="flex min-w-0 flex-col gap-0.5">
         <span className={cn('flex flex-wrap items-center gap-x-2 text-[17px] leading-6 font-semibold max-[350px]:gap-x-1.5 max-[350px]:text-base tracking-tight tabular-nums', trouble && 'text-muted-foreground')}>
           <Time className="whitespace-nowrap">{formatTime(departs)}</Time>
@@ -337,6 +338,7 @@ function TripRow({ trip, oneLine, now, places, onOpen }: RowProps & { trip: Dire
           <AlertMark alerts={trip.alerts} />
         </span>
         <span className="flex flex-wrap items-center gap-x-1.5 text-[13px] leading-5 text-muted-foreground tabular-nums">
+          {!oneLine && <span title={trip.route.route_long_name}>{trip.route.route_short_name}</span>}
           {trip.train_number ? <span>#{trip.train_number}</span> : <span className="truncate">to {trip.trip_headsign}</span>}
           {trouble ? (
             <>

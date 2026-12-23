@@ -157,5 +157,5 @@ test.describe('Another day', () => {
 test('with only one end chosen there is nothing to swap', async ({ page }) => {
   await at(page);
   await page.goto('/?from=NBROOK');
-  await expect(page.getByRole('button', { name: 'Swap origin and destination' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Swap origin and destination' })).toHaveCount(0);
 });

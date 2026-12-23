@@ -10,7 +10,7 @@ import { homePath } from '@/lib/links';
 import { expected, isShifted, nextTrip, rideMinutes } from '@/lib/liveTime';
 import { chicagoToday, formatClock, formatDuration, formatTime } from '@/lib/time';
 import { calledOff, laterTrips, offLabel, waitFor } from '@/lib/upNext';
-import { RouteTile } from './RouteBadge';
+import { LineBar } from './RouteBadge';
 import { Ticker } from './Ticker';
 import { Running } from './UpNext';
 
@@ -36,7 +36,7 @@ export function SavedTripCard({ trip }: { trip: SavedTrip }) {
       {next && wait ? (
         <>
           <span className="flex items-end gap-3">
-            <RouteTile route={next.route} className="size-10 rounded-xl" />
+            <LineBar route={next.route} className="h-10" />
             <span className="text-[34px] leading-none font-semibold tracking-tight tabular-nums">
               {wait.isWait && wait.text !== 'Now' && <span className="sr-only">in </span>}
               <Ticker>{wait.text}</Ticker>

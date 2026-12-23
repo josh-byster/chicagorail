@@ -5,6 +5,13 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* The panel sits beside the map rather than over it as a sheet: BESIDE in pages/Home.tsx */
+@custom-variant beside {
+  @media (min-width: 700px), (min-width: 560px) and (max-height: 500px) {
+    @slot;
+  }
+}
+
 @theme inline {
   --font-sans: 'Inter Variable', sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, monospace;
@@ -382,51 +389,6 @@
 
 /* ---- An open train ---- */
 
-/* Set by TrainView: --line, the line's colour, and --ink, what's written on it */
-.train-slab {
-  --foreground: var(--ink);
-  --muted-foreground: var(--ink);
-  --muted: color-mix(in oklab, var(--line), var(--ink) 16%);
-  --accent: var(--muted);
-  --ring: var(--ink);
-  background: var(--line);
-  color: var(--ink);
-  /* On to the edges of a page wider than the column, and above it when it's pulled down past the top */
-  box-shadow: 0 0 0 100vmax var(--line);
-  clip-path: inset(0 -100vmax);
-}
-
-.train-slab.sticky {
-  clip-path: inset(-100vmax -100vmax 0);
-}
-
-/* The phone sheet's handle sits outside what it scrolls, so the colour reaches it from here */
-.sheet:has(.train-slab) > [role='slider'] {
-  background: var(--train-line);
-}
-
-.sheet:has(.train-slab) > [role='slider'] > span {
-  background: var(--train-ink);
-  opacity: 0.45;
-}
-
-.sheet:has(.train-slab) > [role='slider']:focus-visible > span {
-  opacity: 1;
-}
-
-/* How running late or on time reads in the ink's own pill, black or white */
-.train-slab[data-ink='black'] {
-  --pill-warning: #fbbf24;
-  --pill-success: #4ade80;
-  --pill-ink: #ffffff;
-}
-
-.train-slab[data-ink='white'] {
-  --pill-warning: #a84300;
-  --pill-success: #14733a;
-  --pill-ink: #18181b;
-}
-
 /* The run as a line: full colour where the train has yet to go, quiet behind it */
 .line-diagram {
   --track: var(--line);
@@ -505,6 +467,25 @@
   }
   details[open] > .unfold {
     animation: unfold var(--t-quick) var(--ease-out);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  /* A progress bar runs out to where its train is; both ends are its own inline translate */
+  .run-fill {
+    animation: run-fill 700ms var(--ease-out);
+  }
+  .run-dot {
+    animation: run-dot 700ms var(--ease-out);
+  }
+}
+@keyframes run-fill {
+  from {
+    translate: -100% 0;
+  }
+}
+@keyframes run-dot {
+  from {
+    translate: 0 0;
   }
 }
 @keyframes screen-in {

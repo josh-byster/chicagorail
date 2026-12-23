@@ -59,8 +59,10 @@ function useMediaQuery(query: string) {
 
 const LiveMap = lazy(() => import('@/components/LiveMap'));
 
-/** The floating panel on large screens: its gap from the edges and its width, in px */
-const PANEL = { gap: 10, width: 400 };
+/** Room for the panel beside the map: tablets and up, and a phone on its side. The `beside:` variant in index.css is the same */
+const BESIDE = '(min-width: 700px), (min-width: 560px) and (max-height: 500px)';
+/** The floating panel beside the map: its gap from the edges and its width, in px */
+const PANEL = { gap: 10, width: 400, narrow: 340 };
 
 export function Home() {
   const { question, screen, asking, dispatch, choose, selectedDate, isToday, isTomorrow, dateLabel, search } =
@@ -81,7 +83,8 @@ export function Home() {
     way
   );
 
-  const large = useMediaQuery('(min-width: 1024px)');
+  const large = useMediaQuery(BESIDE);
+  const panelWidth = useMediaQuery('(min-width: 900px)') ? PANEL.width : PANEL.narrow;
   const [mapOpen, setMapOpen] = useState(mapChosen);
   const showMap = (open: boolean) => {
     chooseMap(open);
@@ -170,10 +173,10 @@ export function Home() {
   const inset = useMemo(
     () =>
       large
-        ? { left: panelOpen ? PANEL.gap + PANEL.width : 0, top: 48, bottom: 0 }
+        ? { left: panelOpen ? PANEL.gap + panelWidth : 0, top: 48, bottom: 0 }
         : // A sheet pulled nearly full leaves nothing to frame: keep to the part above its middle height
           { left: 0, top: 48, bottom: Math.min(sheetHeight, window.innerHeight * 0.55) },
-    [large, panelOpen, sheetHeight]
+    [large, panelOpen, panelWidth, sheetHeight]
   );
 
   /** The answer to what's been asked: a train, a board, or trips between two stations */
@@ -282,7 +285,7 @@ export function Home() {
         aria-label="Start"
         className={cn(
           'mx-auto flex w-full flex-col gap-5 px-5',
-          mapOpen ? 'pt-1 pb-4 lg:pt-5' : 'max-w-[488px] py-8 sm:pt-[8vh]'
+          mapOpen ? 'pt-1 pb-4 beside:pt-5' : 'max-w-[488px] py-8 sm:pt-[8vh]'
         )}
       >
         <h1 className="sr-only">Chicago Rail</h1>
@@ -475,7 +478,11 @@ export function Home() {
         </Suspense>
       </ErrorBoundary>
       <div
-        className="pointer-events-none absolute top-2.5 right-0 flex justify-start px-2.5 transition-[left] motion-reduce:transition-none duration-300 lg:justify-center"
+        className={cn(
+          'pointer-events-none absolute top-2.5 right-0 flex justify-start px-2.5 transition-[left,opacity] duration-(--t-move) motion-reduce:transition-none beside:justify-center',
+          // No room for it over the sheet on a short screen
+          !large && window.innerHeight - sheetHeight < 60 && 'opacity-0'
+        )}
         style={{ left: inset.left }}
       >
         <Wordmark className="glass h-11 rounded-full pr-4 pl-2.5 text-lg" />
@@ -494,7 +501,7 @@ export function Home() {
               'floating-panel absolute z-20 rounded-3xl transition-[translate,visibility] duration-(--t-move) ease-(--ease-move) motion-reduce:transition-none',
               !panelOpen && 'invisible -translate-x-[calc(100%+2rem)]'
             )}
-            style={{ left: PANEL.gap, top: PANEL.gap, bottom: PANEL.gap, width: PANEL.width }}
+            style={{ left: PANEL.gap, top: PANEL.gap, bottom: PANEL.gap, width: panelWidth }}
           >
             <div
               key={kind}

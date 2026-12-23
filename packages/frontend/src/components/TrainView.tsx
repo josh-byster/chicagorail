@@ -8,19 +8,20 @@
  * schedule and says so.
  */
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { ArrowLeft, ChevronDown } from 'lucide-react';
 import type { GetTripDetailsResponse, RealtimePrediction, TripStop } from '@/types/transit';
 import { LineAlerts, TrainAlerts } from '@/components/Alerts';
 import { JourneyBar } from '@/components/JourneyBar';
-import { RouteTile } from '@/components/RouteBadge';
+import { LineBar, TrainMarker } from '@/components/RouteBadge';
 import { Ticker } from '@/components/Ticker';
 import { useFlip } from '@/hooks/useFlip';
 import { useNow } from '@/hooks/useNow';
 import { useSEO } from '@/hooks/useSEO';
 import { useTripDetails } from '@/hooks/useTripDetails';
 import { inkOn } from '@/lib/color';
-import { delayLabel, expected, isOff, isShifted } from '@/lib/liveTime';
+import { StatusText } from '@/components/Realtime';
+import { expected, isOff, isShifted } from '@/lib/liveTime';
 import * as serviceDay from '@/lib/serviceDay';
 import { formatTime, relativeDeparture } from '@/lib/time';
 import { foldedStops, headline, placeBetween, type Headline, type Place } from '@/lib/trainInfo';
@@ -65,20 +66,8 @@ export function TrainView({ tripId, serviceDate, onStationSelect, onBack, action
   const answer = useRef<HTMLDListElement>(null);
   const scrolled = useScrolledPast(answer, !!trip);
 
-  const color = trip ? `#${trip.route.route_color}` : 'var(--card)';
-  const ink = trip ? inkOn(trip.route.route_color) : 'var(--foreground)';
-  // The sheet's handle is above this in the page, and takes the colour from the root
-  useLayoutEffect(() => {
-    const root = document.documentElement.style;
-    root.setProperty('--train-line', color);
-    root.setProperty('--train-ink', ink);
-    return () => {
-      root.removeProperty('--train-line');
-      root.removeProperty('--train-ink');
-    };
-  }, [color, ink]);
-
-  const frame = { style: { '--line': color, '--ink': ink } as CSSProperties, onBack, actions };
+  const color = trip ? `#${trip.route.route_color}` : 'var(--muted)';
+  const frame = { style: { '--line': color } as CSSProperties, onBack, actions };
 
   if (isLoading) {
     return (
@@ -126,15 +115,12 @@ export function TrainView({ tripId, serviceDate, onStationSelect, onBack, action
       {...frame}
       title={
         <>
-          <RouteTile
-            route={{ ...trip.route, route_color: ink.slice(1) }}
-            className="size-9 rounded-[11px]"
-          />
+          <LineBar route={trip.route} className="h-9" />
           <span className="flex min-w-0 flex-1 flex-col leading-tight">
             <span className="truncate text-[17px] font-semibold tracking-tight tabular-nums">
               {number ? `Train ${number}` : onL ? trip.route.route_long_name : trip.route.route_short_name}
             </span>
-            <span className="grid text-[13px]">
+            <span className="grid text-[13px] text-muted-foreground">
               <Swap shown={!scrolled}>{line}</Swap>
               <Swap shown={scrolled}>to {goingTo}</Swap>
             </span>
@@ -143,7 +129,7 @@ export function TrainView({ tripId, serviceDate, onStationSelect, onBack, action
         </>
       }
     >
-      <div className="train-slab -mt-px flex flex-col gap-5 px-5 pt-2 pb-5" data-ink={ink === '#000000' ? 'black' : 'white'}>
+      <div className="flex flex-col gap-5 px-5 pt-2">
         <div className="flex flex-col gap-1">
           <h1
             aria-label={`${withoutLines(origin.stop.stop_name)} → ${goingTo}`}
@@ -151,13 +137,13 @@ export function TrainView({ tripId, serviceDate, onStationSelect, onBack, action
           >
             {goingTo}
           </h1>
-          <p className="text-sm">
+          <p className="text-[15px] text-muted-foreground">
             from {withoutLines(origin.stop.stop_name)}
             {!report && !trip.canceled && !serviceDay.isToday(trip.service_date) && ` · ${serviceDay.dayLabel(trip.service_date)}`}
           </p>
         </div>
 
-        <dl ref={answer} className="flex flex-col gap-3 border-t-2 border-(--muted) pt-4">
+        <dl ref={answer} className="flex flex-col gap-3 pt-1">
           {trip.canceled ? (
             <div role="alert" className="flex flex-col gap-1.5">
               <dt className="text-[44px] leading-none font-semibold tracking-[-0.045em]">Canceled</dt>
@@ -166,7 +152,7 @@ export function TrainView({ tripId, serviceDate, onStationSelect, onBack, action
           ) : (
             <>
               <Answer main={main}>
-                {!onL && <RunningPill report={report} />}
+                {!onL && <Running report={report} />}
               </Answer>
               {roundTrip && isRunning && (
                 <div className="flex items-baseline gap-1.5 text-sm">
@@ -182,7 +168,7 @@ export function TrainView({ tripId, serviceDate, onStationSelect, onBack, action
         </dl>
 
         {!trip.canceled && (
-          <JourneyBar departs={origin.call} arrives={terminus.call} color="var(--ink)" now={now} running={isRunning} onSlab />
+          <JourneyBar departs={origin.call} arrives={terminus.call} color={color} now={now} running={isRunning} />
         )}
       </div>
 
@@ -200,7 +186,7 @@ export function TrainView({ tripId, serviceDate, onStationSelect, onBack, action
   );
 }
 
-/** The bar that stays at the top, on the line's colour, over whatever the state is */
+/** The bar that stays at the top, over whatever the state is */
 function Screen({
   title,
   style,
@@ -216,13 +202,13 @@ function Screen({
 }) {
   return (
     <section className="flex flex-col" aria-label="Train" style={style}>
-      <div className="train-slab sticky top-0 z-20 flex h-16 shrink-0 items-center gap-3 px-4">
+      <div className="sticky top-0 z-20 flex h-16 shrink-0 items-center gap-3 bg-panel px-4">
         <button
           type="button"
           onClick={onBack}
           aria-label="Back"
           title="Back (Esc)"
-          className="pressable flex size-11 shrink-0 items-center justify-center rounded-full bg-(--muted) outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
+          className="pressable flex size-11 shrink-0 items-center justify-center rounded-full bg-card outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring"
         >
           <ArrowLeft className="size-5" />
         </button>
@@ -270,7 +256,7 @@ function Answer({ main, children }: { main: Headline; children?: ReactNode }) {
   return (
     <div className="flex items-end gap-4">
       <div className="flex min-w-0 flex-1 flex-col items-start gap-1">
-        <dt className="text-sm">{main.label}</dt>
+        <dt className="text-sm text-muted-foreground">{main.label}</dt>
         <dd className={cn('max-w-full font-semibold tracking-tight break-words', name.length > 22 ? 'text-lg leading-5.5' : 'text-[22px] leading-6.5')}>
           {name}
         </dd>
@@ -278,30 +264,17 @@ function Answer({ main, children }: { main: Headline; children?: ReactNode }) {
       </div>
       <dd className="flex shrink-0 items-baseline gap-1.5 leading-none font-semibold tabular-nums">
         <Ticker className={cn('tracking-[-0.05em]', main.unit === 'min' ? 'text-[72px]' : 'text-[52px]')}>{main.value}</Ticker>
-        {main.unit && <span className="text-xl tracking-tight">{main.unit}</span>}
+        {main.unit && <span className="text-xl tracking-tight text-muted-foreground">{main.unit}</span>}
       </dd>
     </div>
   );
 }
 
-const PILL_INK: Record<RealtimePrediction['status'], string> = {
-  on_time: 'text-(--pill-success)',
-  early: 'text-(--pill-success)',
-  late: 'text-(--pill-warning)',
-  canceled: 'text-(--pill-ink)',
-  skipped: 'text-(--pill-ink)',
-};
-
-/** How it's running, the one place that says so; coloured on the ink, which shows on every line */
-function RunningPill({ report }: { report?: RealtimePrediction }) {
+/** How it's running, the one place that says so */
+function Running({ report }: { report?: RealtimePrediction }) {
   return (
-    <dd
-      className={cn(
-        'mt-1 flex h-6 items-center rounded-full bg-(--ink) px-2.5 text-[13px] font-semibold whitespace-nowrap',
-        report ? PILL_INK[report.status] : 'text-(--pill-ink)'
-      )}
-    >
-      {report ? delayLabel(report) : 'Scheduled'}
+    <dd className="text-[15px] leading-6 font-semibold whitespace-nowrap">
+      {report ? <StatusText realtime={report} className="text-[15px] font-semibold" /> : <span className="font-medium text-muted-foreground">Scheduled</span>}
     </dd>
   );
 }
@@ -472,7 +445,7 @@ function StopRow({
           style={{ transform: `translateY(${trainAt * 100}%)` }}
         >
           <span className="-mt-4 -ml-0.5 flex size-8 items-center justify-center rounded-[11px] bg-(--panel)">
-            <RouteTile route={trip.route} className="size-7 rounded-[9px] bg-(--track)!" />
+            <TrainMarker route={trip.route} className="bg-(--track)!" />
           </span>
         </span>
       )}
@@ -512,16 +485,16 @@ function StopDot({ isMain, quiet, color }: { isMain: boolean; quiet: boolean; co
 function LoadingTrain() {
   return (
     <div role="status" aria-label="Loading train" className="trip-loading flex flex-col [--muted:color-mix(in_oklab,var(--card),var(--foreground)_9%)]">
-      <div className="train-slab -mt-px flex flex-col gap-5 px-5 pt-2 pb-5 [--ink:color-mix(in_oklab,var(--card),#808080_55%)]">
+      <div className="flex flex-col gap-5 px-5 pt-2">
         <div className="flex flex-col gap-2.5">
           <Bar className="h-7 w-40" />
           <Bar className="h-3.5 w-52" />
         </div>
-        <div className="flex items-end justify-between border-t-2 border-(--muted) pt-4">
+        <div className="flex items-end justify-between pt-1">
           <div className="flex flex-col gap-2.5 pb-1">
             <Bar className="h-3.5 w-16" />
             <Bar className="h-6 w-32" />
-            <Bar className="h-6 w-20 rounded-full" />
+            <Bar className="h-4 w-20" />
           </div>
           <Bar className="h-16 w-28 rounded-2xl" />
         </div>

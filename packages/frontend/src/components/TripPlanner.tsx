@@ -9,7 +9,7 @@ import { format } from 'date-fns';
 import { Calendar } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { StatusText } from '@/components/Realtime';
-import { RouteTile } from '@/components/RouteBadge';
+import { RouteDot } from '@/components/RouteBadge';
 import { RunBar } from '@/components/RunBar';
 import { StationDots } from '@/components/StationDots';
 import { Ticker } from '@/components/Ticker';
@@ -83,21 +83,22 @@ function TripSummary({ fromStop, toStop, onClearTo, onSwap, onEdit }: TripFields
           )}
         </span>
       </div>
-      <button
-        type="button"
-        disabled={!fromStop || !toStop}
-        onClick={() => {
-          setTurns(turns + 1);
-          onSwap?.();
-        }}
-        aria-label="Swap origin and destination"
-        className="pressable flex size-11 shrink-0 items-center justify-center self-stretch rounded-2xl hover:enabled:bg-accent focus-visible:outline-2 focus-visible:outline-ring disabled:text-muted-foreground/50"
-      >
-        <ArrowLeftRight
-          className="size-4 transition-[rotate] duration-(--t-move) ease-(--ease-spring) motion-reduce:transition-none"
-          style={{ rotate: `${turns * 180}deg` }}
-        />
-      </button>
+      {fromStop && toStop && (
+        <button
+          type="button"
+          onClick={() => {
+            setTurns(turns + 1);
+            onSwap?.();
+          }}
+          aria-label="Swap origin and destination"
+          className="pressable flex size-11 shrink-0 items-center justify-center self-stretch rounded-2xl hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring"
+        >
+          <ArrowLeftRight
+            className="size-4 transition-[rotate] duration-(--t-move) ease-(--ease-spring) motion-reduce:transition-none"
+            style={{ rotate: `${turns * 180}deg` }}
+          />
+        </button>
+      )}
     </div>
   );
 }
@@ -312,7 +313,6 @@ export function TrainRowContent({ v }: { v: RunningTrain }) {
   const progress = journeyFraction(expectedMs(v.departs), expectedMs(v.arrives), now);
   return (
     <>
-      <RouteTile route={v.route} className="size-9" />
       <span className="flex min-w-0 flex-1 flex-col leading-tight">
         <span className="flex items-baseline gap-3">
           <span className="min-w-0 flex-1 truncate text-[15px]">
@@ -332,6 +332,7 @@ export function TrainRowContent({ v }: { v: RunningTrain }) {
         <RunBar className="mt-2 mb-1.5" fraction={progress} color={`#${v.route.route_color}`} />
         <span className="flex items-baseline gap-3 text-[13px] text-muted-foreground">
           <span className="min-w-0 flex-1 truncate">
+            <RouteDot route={v.route} className="mr-1.5 mb-px inline-block" />
             {v.route.route_short_name}
             {next && (
               <>

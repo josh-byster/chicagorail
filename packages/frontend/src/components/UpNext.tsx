@@ -12,7 +12,7 @@ import { chicagoToday } from '@/lib/time';
 import { calledOff, nextDeparture, offLabel, waitFor } from '@/lib/upNext';
 import type { LiveCall, Route, Stop } from '@/types/transit';
 import { StatusText } from './Realtime';
-import { RouteTile } from './RouteBadge';
+import { LineBar } from './RouteBadge';
 import { StationRing } from './StationRing';
 import { Ticker } from './Ticker';
 
@@ -97,9 +97,9 @@ export function StationNext({ stop }: { stop: Stop }) {
   );
 }
 
-/** The next train's tile, or the station's own mark */
+/** The next train's line, or the station's own mark */
 function Mark({ route, stopId }: { route?: Route; stopId: string }) {
-  if (route) return <RouteTile route={route} className="size-9" />;
+  if (route) return <span className="flex w-9 shrink-0 justify-center"><LineBar route={route} className="h-9" /></span>;
   return (
     <span className="flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-card">
       <StationRing stopId={stopId} />

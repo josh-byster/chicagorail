@@ -12,7 +12,7 @@ import { formatTime, relativeDeparture } from '@/lib/time';
 import type { BoardRow } from '@/types/transit';
 import { AlertMark } from './Alerts';
 import { DayDivider } from './DayDivider';
-import { LineBar, LineTile } from './RouteBadge';
+import { LineBar } from './RouteBadge';
 import { Card } from './ui/card';
 import { Button } from './ui/button';
 import { StatusText } from './Realtime';
@@ -173,8 +173,7 @@ function Train({ row, isNext, oneLine, now, onOpen }: TrainProps) {
       type="button"
       onClick={onOpen}
       className={cn(
-        'pressable grid w-full items-center gap-x-3 text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring',
-        oneLine ? 'grid-cols-[auto_minmax(0,1fr)_auto]' : 'grid-cols-[2.75rem_minmax(0,1fr)_auto]',
+        'pressable grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3.5 text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring',
         isNext
           ? 'rounded-2xl bg-card p-4 hover:bg-accent'
           : // Set in by the tile's padding, so names and times line up with the next train's
@@ -199,7 +198,7 @@ function Train({ row, isNext, oneLine, now, onOpen }: TrainProps) {
         )}
       </span>
       <span className="col-start-1 row-start-1">
-        {oneLine ? <LineBar route={row.route} off={off} /> : <LineTile route={row.route} off={off} />}
+        <LineBar route={row.route} off={off} className={isNext ? 'h-13' : undefined} />
       </span>
       <span className="col-start-2 row-start-1 flex min-w-0 flex-col gap-0.5">
         <span className="flex min-w-0 items-center gap-2">
@@ -215,6 +214,12 @@ function Train({ row, isNext, oneLine, now, onOpen }: TrainProps) {
           <AlertMark alerts={row.alerts} />
         </span>
         <span className="flex flex-wrap items-center gap-x-1.5 text-[13px] leading-5 text-muted-foreground tabular-nums empty:hidden">
+          {!oneLine && (
+            <>
+              <span title={row.route.route_long_name}>{row.route.route_short_name}</span>
+              {(now !== null && !off || row.call.realtime) && <span aria-hidden="true">&middot;</span>}
+            </>
+          )}
           {wait ? (
             <time dateTime={time} className="font-heading font-medium text-ink-subtle">
               <Ticker>{formatTime(time)}</Ticker>
@@ -241,9 +246,9 @@ function ScheduleBoardLoading({ label }: { label: string }) {
       {Array.from({ length: 6 }, (_, i) => (
         <div
           key={i}
-          className={cn('grid grid-cols-[2.75rem_minmax(0,1fr)_auto] items-center gap-x-3 px-4', i === 0 ? 'mb-1 h-[84px] rounded-2xl bg-card' : 'h-16')}
+          className={cn('grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3.5 px-4', i === 0 ? 'mb-1 h-[84px] rounded-2xl bg-card' : 'h-16')}
         >
-          <div className="size-11 rounded-xl bg-muted" />
+          <div className="h-11 w-1 rounded-full bg-muted" />
           <div className="flex flex-col gap-2">
             <div className="h-4 w-32 rounded bg-muted" />
             <div className="h-3 w-20 rounded bg-muted" />
