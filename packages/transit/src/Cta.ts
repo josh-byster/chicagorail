@@ -176,10 +176,10 @@ const UNSEEN_AFTER_MS = 10 * 60 * 1000
  * it's the tracking that's missing.
  */
 export const unseen = (feed: Feed, snapshot: Snapshot, at: Instant) => {
-  const lines = new Set([...snapshot.vehicles.keys()].map((id) => feed.tripsById.get(id)?.routeId))
+  const lines = new Set([...snapshot.tripUpdates.keys()].map((id) => feed.tripsById.get(id)?.routeId))
   return (trip: Trip, serviceDate: ServiceDate): boolean => {
     if (!lines.has(trip.routeId)) return false
-    if (snapshot.vehicles.get(trip.id)?.some((v) => v.startDate === serviceDate) === true) return false
+    if (snapshot.tripUpdates.get(trip.id)?.some((u) => u.startDate === serviceDate) === true) return false
     const leaves = Time.instantOf(serviceDate, (trip.stopTimes[0] as StopTime).departure, feed.timeZone)
     return at - leaves > UNSEEN_AFTER_MS
   }

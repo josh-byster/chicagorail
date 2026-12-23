@@ -129,6 +129,9 @@ describe("the L's snapshot", () => {
     const snapshot = Cta.snapshotOf(Cta.matchTrains(feed, [lost], NOW), NOW, NOW)
     assert.strictEqual(snapshot.vehicles.size, 0)
     assert.deepStrictEqual(board(snapshot, "40450", "17:12")[0], [trip("9002"), "late", at(DAY, "17:58")])
+    const [lostMatch] = Cta.matchTrains(feed, [lost], NOW)
+    // Well under way, and still a train that's running
+    assert.isFalse(Cta.unseen(feed, snapshot, at(DAY, "17:30"))(lostMatch!.trip, lostMatch!.serviceDate))
   })
 
   it("keeps a held train on the board after its predicted time has passed", () => {
