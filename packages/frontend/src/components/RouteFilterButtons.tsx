@@ -25,8 +25,8 @@ export function RouteFilterButtons({
   }
 
   return (
-    // One row to swipe on phones, wrapping where there's a mouse. Padded so focus rings aren't cut off
-    <div className="no-scrollbar -mx-5 -my-1 flex gap-1.5 overflow-x-auto px-5 py-1 beside:mx-0 beside:flex-wrap beside:overflow-visible beside:px-0">
+    // One row to swipe by touch, wrapping where there's a mouse. Padded so focus rings aren't cut off
+    <div className="no-scrollbar -mx-5 -my-1 flex gap-1.5 overflow-x-auto px-5 py-1 pointer-fine:mx-0 pointer-fine:flex-wrap pointer-fine:overflow-visible pointer-fine:px-0">
       <Chip selected={!selectedRoute} onClick={() => onFilterChange(undefined)}>
         {allLabel}
       </Chip>
