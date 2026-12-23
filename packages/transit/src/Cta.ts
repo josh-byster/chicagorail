@@ -16,7 +16,7 @@ import { runsOn } from "./Feed.ts"
 import type * as Gtfs from "./Gtfs.ts"
 import type { RouteId, StopId, TripId } from "./Ids.ts"
 import type { Snapshot } from "./Realtime.ts"
-import { emptySnapshot } from "./Realtime.ts"
+import { DUE_MS, emptySnapshot } from "./Realtime.ts"
 import * as Time from "./Time.ts"
 import type { Instant, ServiceDate } from "./Time.ts"
 
@@ -123,9 +123,6 @@ export const matchTrains = (
   }
   return [...matched.values()]
 }
-
-/** A train that's still coming is due no sooner than this */
-const DUE_MS = 30 * 1000
 
 /**
  * The matched trains, as they stand `at` a moment, as a snapshot like Metra's.

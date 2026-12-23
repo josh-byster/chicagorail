@@ -222,30 +222,42 @@ export const predict = (
   return update.delay === undefined ? SCHEDULED : delayed(update.delay)
 }
 
+/** A train that's still coming is due no sooner than this, so it isn't taken for gone before the next answer */
+export const DUE_MS = 30 * 1000
+
+/** How long after a train says where it is it's taken to be there still. Metra's positions are up to about 90 seconds old. */
+export const STILL_THERE_MS = 2 * 60 * 1000
+
 /**
  * The prediction for the stop a train was at or heading to when it said where
- * it is, at `seenAt`. Metra stops predicting a stop when its train is all but
- * there, just when riders at it look. It's as late there as at the next stop,
- * or later: it wasn't gone from here yet, and the time to a last stop is padded.
+ * it is, at `seenAt`. It hadn't gone from here then, so it's no earlier than
+ * that; and until that's old news it's still due, whatever time has passed.
+ *
+ * Metra stops predicting a stop when its train is all but there, just when
+ * riders at it look: then it's as late there as at the next stop.
  */
-export const predictWhereItIs = (seenAt: Instant) =>
-(
+export const predictWhereItIs = (
   feed: Feed,
   snapshot: Snapshot,
   trip: Trip,
   serviceDate: ServiceDate,
   index: number,
-  kind: "arrival" | "departure"
+  kind: "arrival" | "departure",
+  { now, seenAt }: { readonly now: Instant; readonly seenAt: Instant }
 ): Prediction => {
-  const prediction = predict(feed, snapshot, trip, serviceDate, index, kind)
+  const own = predict(feed, snapshot, trip, serviceDate, index, kind)
   const update = updateFor(feed, snapshot, trip, serviceDate)
-  if (prediction.state !== "scheduled" || update === undefined || ownUpdate(trip, index, update) !== undefined) return prediction
-  const next = trip.stopTimes
-    .map((_, i) => i > index ? predict(feed, snapshot, trip, serviceDate, i, "arrival") : SCHEDULED)
-    .find((p, i) => i > index && p.state !== "skipped")
-  if (next === undefined || !("delaySeconds" in next)) return prediction
+  const untold = own.state === "scheduled" && update !== undefined && ownUpdate(trip, index, update) === undefined
+  const next = untold
+    ? trip.stopTimes
+      .map((_, i) => i > index ? predict(feed, snapshot, trip, serviceDate, i, "arrival") : SCHEDULED)
+      .find((p, i) => i > index && p.state !== "skipped")
+    : undefined
+  const live = next !== undefined && "delaySeconds" in next ? next : own
+  if (!("delaySeconds" in live)) return own
   const scheduled = Time.instantOf(serviceDate, (trip.stopTimes[index] as StopTime)[kind], feed.timeZone)
-  const delaySeconds = Math.max(next.delaySeconds, Math.round((seenAt - scheduled) / 1000))
+  const soonest = now - seenAt <= STILL_THERE_MS ? now + DUE_MS : seenAt
+  const delaySeconds = Math.max(live.delaySeconds, Math.round((soonest - scheduled) / 1000))
   return {
     state: statusOf(delaySeconds),
     delaySeconds,

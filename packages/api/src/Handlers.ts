@@ -182,6 +182,7 @@ export const ServiceHandlers = HttpApiBuilder.group(
       const now = Time.instantFromMillis(yield* Clock.currentTimeMillis)
       const timetable: Timetable.Timetable = {
         feed,
+        now,
         notRunning: isCta && Option.isSome(snapshot) ? Cta.unseen(feed, snapshot.value, now) : undefined,
         snapshot: Option.match(alerts, {
           onNone: () => Option.getOrElse(snapshot, () => Realtime.emptySnapshot(Time.instantFromMillis(0))),
@@ -307,15 +308,10 @@ export const ServiceHandlers = HttpApiBuilder.group(
         }
       }),
 
-      getCurrentTrip: Effect.fnUntraced(function*({ params }) {
-        const now = Time.instantFromMillis(yield* Clock.currentTimeMillis)
-        return yield* trainResponse(params.trip_id, (t) => Timetable.currentTrainRun(t, params.trip_id, now))
-      }),
+      getCurrentTrip: ({ params }) => trainResponse(params.trip_id, (t) => Timetable.currentTrainRun(t, params.trip_id)),
 
-      getTrip: Effect.fnUntraced(function*({ params }) {
-        const now = Time.instantFromMillis(yield* Clock.currentTimeMillis)
-        return yield* trainResponse(params.trip_id, (t) => Timetable.trainRun(t, params.trip_id, params.service_date, now))
-      })
+      getTrip: ({ params }) =>
+        trainResponse(params.trip_id, (t) => Timetable.trainRun(t, params.trip_id, params.service_date))
     })
   })
 )
