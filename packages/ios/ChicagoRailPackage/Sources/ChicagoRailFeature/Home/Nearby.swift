@@ -1,39 +1,55 @@
 import ChicagoRailKit
 import SwiftUI
 
-/// Stations around the rider, once they've asked for them
-struct Nearby: View {
+/// The stations closest to the rider, each with its next train. Opening it is what asks for their location.
+struct NearbyScreen: View {
     @Environment(Rail.self) private var rail
     @Environment(\.openURL) private var openURL
     @State private var stations = Live<[Station]>()
 
-    private static let shown = 3
-
     var body: some View {
-        switch rail.locator.state {
-        case .notAsked, .finding:
-            EmptyView()
-        case .denied:
-            Notice(
-                symbol: "location.slash", title: "Location is off",
-                message: "Allow it in Settings to see the stations around you.", actionName: "Open Settings"
-            ) {
-                if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
-            }
-        case .found(let place):
-            VStack(alignment: .leading, spacing: 2) {
-                SectionTitle(title: "Near you")
-                if let found = stations.answer {
-                    ForEach(found) { StationNextRow(station: $0) }
-                } else if stations.error != nil {
-                    Text("Couldn’t look up stations near you.").font(.subheadline).foregroundStyle(Palette.quiet)
-                } else {
-                    LoadingRows(count: Self.shown)
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 2) {
+                switch rail.locator.state {
+                case .notAsked: Color.clear.frame(height: 1)
+                case .finding: LoadingRows()
+                case .denied:
+                    Notice(
+                        symbol: "location.slash", title: "Location is off",
+                        message: "Allow it in Settings to see the stations around you.", actionName: "Open Settings"
+                    ) {
+                        if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+                    }
+                case .found(let place): list(place)
                 }
             }
-            .keeping(stations, "\(place.latitude),\(place.longitude)", every: .seconds(600)) { [api = rail.api] in
-                try await api.stations(near: place, limit: Self.shown)
+            .gutter()
+            .padding(.top, 8)
+            .padding(.bottom, 24)
+        }
+        .refreshable {
+            await rail.locator.find()
+            await stations.refresh()
+        }
+        .navigationTitle("Near you")
+        .navigationBarTitleDisplayMode(.inline)
+        .task { await rail.locator.find() }
+    }
+
+    private func list(_ place: Coordinate) -> some View {
+        Group {
+            if let found = stations.answer {
+                ForEach(Array(found.enumerated()), id: \.element.id) { index, station in
+                    StationNextRow(station: station).arriving(index)
+                }
+            } else if let error = stations.error {
+                Notice(error) { stations.retry() }
+            } else {
+                LoadingRows()
             }
+        }
+        .keeping(stations, "\(place.latitude),\(place.longitude)", every: .seconds(600)) { [api = rail.api] in
+            try await api.stations(near: place, limit: 8)
         }
     }
 }

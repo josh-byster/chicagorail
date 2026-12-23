@@ -23,12 +23,11 @@ final class ChicagoRailUITests: XCTestCase {
 
         launch(look)
         see("Plan a trip")
-        see("Live trains")
-        see("Outbound")
-        seeRow("Train 1251 to Aurora")
+        seeRow("Live trains, 70")
         attach("home")
-        app.swipeUp()
-        attach("home-live")
+        app.buttons["Live trains, 70"].tap()
+        seeRow("Train 1257 to Brookfield")
+        attach("live-trains")
 
         open("?from=NAPERVILLE", look)
         seeRow("Train 1251 to Aurora, BNSF, 5:40 PM, in 31 minutes, 22 minutes late")
@@ -71,7 +70,7 @@ final class ChicagoRailUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Naperville"].waitForExistence(timeout: 5))
         // Back to the start, and next time it's offered first
         app.swipeFromLeftEdge()
-        see("Live trains")
+        see("Plan a trip")
         app.textFields["Find a station, train or line"].tap()
         see("Recent")
         attach("search-recent")
@@ -99,8 +98,8 @@ final class ChicagoRailUITests: XCTestCase {
     func testStationsNearby() {
         launch()
         app.buttons["Stations near me"].tap()
-        see("Near you")
-        XCTAssertTrue(app.buttons.containing(contains("Chicago Union Station")).firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.navigationBars["Near you"].waitForExistence(timeout: 5))
+        seeRow("NCS to Antioch")
         attach("nearby")
     }
 
@@ -111,9 +110,20 @@ final class ChicagoRailUITests: XCTestCase {
         attach("settings")
         app.buttons["Done"].tap()
 
-        app.buttons.containing(contains("alerts")).firstMatch.tap()
+        app.buttons.matching(contains("Alerts, ")).firstMatch.tap()
         XCTAssertTrue(app.navigationBars["Alerts"].waitForExistence(timeout: 5))
         attach("alerts")
+    }
+
+    func testBackFromAStationReturnsToTheTrain() {
+        open("?train=BNSF_BN1251_V2_B&service_date=2026-12-23")
+        see("22 min late")
+        app.swipeUp()
+        app.buttons.matching(contains("Lisle, ")).firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Lisle"].waitForExistence(timeout: 5))
+        app.navigationBars.buttons.firstMatch.tap()
+        seeRow("Fairview Ave., ")
+        attach("train-after-back")
     }
 
     // MARK: Harder conditions

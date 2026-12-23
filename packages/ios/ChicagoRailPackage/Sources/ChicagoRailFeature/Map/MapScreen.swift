@@ -20,7 +20,7 @@ struct MapScreen: View {
                 rider: rail.locator.coordinate,
                 locateRequests: locateRequests,
                 insets: insets(proxy)
-            ) { navigator.start($0) }
+            ) { navigator.open($0) }
                 .ignoresSafeArea()
             HStack(alignment: .top) {
                 Wordmark().padding(.top, 10)
@@ -83,7 +83,10 @@ struct MapScreen: View {
             // The part of its run that matters: from the stop it has just left
             let ahead = run.stops.dropFirst(max(0, (run.nextIndex ?? 0) - 1))
             return MapFocus(key: id, stationIDs: ahead.map(\.station.id), lineIDs: [run.line.id], train: run.id)
-        case .alerts, nil:
+        case .nearby:
+            guard let rider = rail.locator.coordinate else { return .everything }
+            return MapFocus(key: "near \(rider.latitude) \(rider.longitude)", rider: rider)
+        case .liveTrains, .alerts, nil:
             return .everything
         }
     }
@@ -97,6 +100,7 @@ struct MapFocus: Equatable {
     /// The rest of the lines fall back. Empty for all of them alike.
     var lineIDs: [String] = []
     var train: RunID?
+    var rider: Coordinate?
 
     static let everything = MapFocus(key: "")
 }

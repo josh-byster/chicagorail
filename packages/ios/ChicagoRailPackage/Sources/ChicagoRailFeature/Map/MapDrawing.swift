@@ -119,7 +119,7 @@ final class MapDrawing: NSObject, MKMapViewDelegate, UIGestureRecognizerDelegate
         hasLookedAround = false
         let places = focus.stationIDs.compactMap { stations[$0]?.station.coordinate }
         let train = focus.train.flatMap { trains[$0]?.vehicle.coordinate }
-        show((places + [train].compactMap(\.self)).map { MKMapPoint($0) }, animated: detail != nil && map.window != nil)
+        show((places + [train, focus.rider].compactMap(\.self)).map { MKMapPoint($0) }, animated: detail != nil && map.window != nil)
     }
 
     /// These places, or without any, all of Metra

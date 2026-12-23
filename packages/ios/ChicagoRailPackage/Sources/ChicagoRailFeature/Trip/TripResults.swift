@@ -1,7 +1,7 @@
 import ChicagoRailKit
 import SwiftUI
 
-/// The next train to catch, large; then the ones already on their way, and the rest of the day in rows that compare
+/// The next train to catch, large; then the rest of the day in rows that compare, and last the ones that have left
 struct TripResults: View {
     let from: String
     let to: String
@@ -53,12 +53,17 @@ struct TripResults: View {
             // Canceled ones ahead of the one to catch, so it's clear why it's the next
             ForEach(all.prefix(split)) { row($0, now) }
         }
-        if let next { NextTrip(trip: next, now: now).arriving() }
-        onTheWay(now)
+        if let next {
+            VStack(alignment: .leading, spacing: 4) {
+                SectionTitle(title: "Next train")
+                NextTrip(trip: next, now: now)
+            }
+            .arriving()
+        }
         if !later.isEmpty {
             LazyVStack(alignment: .leading, spacing: 0) {
                 HStack(alignment: .firstTextBaseline) {
-                    Text(isToday ? "Later today" : "\(all.count) trains").font(.title3.weight(.semibold)).accessibilityAddTraits(.isHeader)
+                    Text(isToday ? "Later today" : "More trains").font(.title3.weight(.semibold)).accessibilityAddTraits(.isHeader)
                     Spacer()
                     // The L's list is only its next trains
                     if let last = later.last, !from.isLStation {
@@ -73,6 +78,7 @@ struct TripResults: View {
                 }
             }
         }
+        left(answer.origin.shortName, now)
     }
 
     private func row(_ trip: Trip, _ now: Date?) -> some View {
@@ -86,11 +92,12 @@ struct TripResults: View {
         )
     }
 
-    @ViewBuilder private func onTheWay(_ now: Date) -> some View {
+    /// Last, under everything that can still be caught
+    @ViewBuilder private func left(_ origin: String, _ now: Date) -> some View {
         let trips = isToday ? (underway.answer?.underway(now: now) ?? []).filter { lineID == nil || $0.line.id == lineID } : []
         if !trips.isEmpty {
             VStack(alignment: .leading, spacing: 0) {
-                Text("Already on the way").font(.footnote.weight(.medium)).foregroundStyle(Palette.quiet).accessibilityAddTraits(.isHeader)
+                SectionTitle(title: "Already left \(origin)")
                 ForEach(trips) { UnderwayRow(trip: $0, now: now) }
             }
         }

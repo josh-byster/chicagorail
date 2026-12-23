@@ -9,7 +9,7 @@ enum Screen: Hashable {
     case trip(from: String?, to: String?, day: ServiceDay? = nil)
     /// Without a day, its current run
     case train(String, day: ServiceDay?)
-    case alerts
+    case nearby, liveTrains, alerts
 
     static func train(_ run: RunID) -> Screen { .train(run.tripID, day: run.day) }
 
@@ -54,7 +54,7 @@ final class Navigator {
         if path.last != screen { path.append(screen) }
     }
 
-    /// Opens a link, or something tapped on the map, which isn't a step further into what was open
+    /// Opens a link, which isn't a step further into what was open
     func start(_ screen: Screen) {
         isSearching = false
         height = .half
