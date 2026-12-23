@@ -18,7 +18,7 @@ Chicago Rail's website is a live map of Metra and the L with everything else flo
 
 ## Logo
 
-A plain, heavy C with round ends, like a line on the map: red (`#E4002B`) on the page, white on red as an icon. Nothing goes in it or on it.
+A plain, heavy C with round ends, like a line on the map: the color of the text on the page, white on black as an icon. Nothing goes in it or on it.
 
 ## Panel
 
@@ -32,7 +32,7 @@ A plain, heavy C with round ends, like a line on the map: red (`#E4002B`) on the
 
 - `floating-panel` and `glass` (small pills on the map) are solid, with a hairline edge. Cards inside the panel are plain tiles with no border.
 - Inter throughout, semibold and tight for headings, tabular figures for times.
-- Neutrals for everything except line colors, the red C of the logo, and how a train is running (green, amber, red). Text on a line color is black or white, whichever contrasts more (`inkOn`).
+- Neutrals for everything except line colors and how a train is running (green, amber, red). Text on a line color is black or white, whichever contrasts more (`inkOn`).
 - Light and dark are equals, following the system until someone chooses.
 
 ## Map
