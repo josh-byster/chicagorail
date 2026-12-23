@@ -106,9 +106,8 @@ const stopEvents = (
     if (!eligible(trip, index)) continue
     const st = trip.stopTimes[index] as StopTime
     for (const serviceDate of dates) {
-      if (!runsOn(feed, trip, serviceDate)) continue
       const at = Time.instantOf(serviceDate, timeOf(st), feed.timeZone)
-      if (inWindow(query.window, at)) events.push({ trip, index, serviceDate, at })
+      if (inWindow(query.window, at) && runsOn(feed, trip, serviceDate)) events.push({ trip, index, serviceDate, at })
     }
   }
   return events.sort(byTime).slice(0, query.limit)

@@ -49,6 +49,20 @@ const services = (l: Layer.Layer<CtaFeed>) =>
 const client = HttpApiTest.groups(Api, ["schedule", "service", "system"])
 
 layer(services(CtaFeed.layerStatic(Option.some(cta), Option.some(snapshot))))("the L", (it) => {
+  it.effect("the feed says when each schedule runs out, counted in Chicago's days", () =>
+    Effect.gen(function*() {
+      const api = yield* client
+      const runsOut = (day: string, time: string) =>
+        Effect.gen(function*() {
+          yield* TestClock.setTime(at(day, time))
+          return (yield* api.system.feed()).runs_out
+        })
+      const end = (days_left: number) => ({ last_day: date("2026-12-31"), days_left })
+      assert.deepStrictEqual(yield* runsOut("2026-11-27", "23:59"), { metra: end(34), cta: end(34) })
+      assert.deepStrictEqual(yield* runsOut("2026-12-31", "12:00"), { metra: end(0), cta: end(0) })
+      assert.deepStrictEqual(yield* runsOut("2027-01-02", "00:01"), { metra: end(-2), cta: end(-2) })
+    }))
+
   it.effect("a station's board has both platforms' trains, each with where it goes from there", () =>
     Effect.gen(function*() {
       yield* TestClock.setTime(FRIDAY_5PM)
@@ -119,6 +133,13 @@ layer(services(CtaFeed.layerStatic(Option.some(cta), Option.some(snapshot))))("t
 })
 
 layer(services(CtaFeed.layerStatic()))("without the L", (it) => {
+  it.effect("the feed has no end for a schedule that isn't loaded", () =>
+    Effect.gen(function*() {
+      const { runs_out } = yield* (yield* client).system.feed()
+      assert.isNull(runs_out.cta)
+      assert.strictEqual(runs_out.metra.last_day, "2026-12-31")
+    }))
+
   it.effect("Metra carries on, and the L's lists are empty", () =>
     Effect.gen(function*() {
       const api = yield* client

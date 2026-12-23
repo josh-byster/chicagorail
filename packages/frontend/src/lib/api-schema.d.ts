@@ -236,7 +236,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Which schedule is loaded and whether realtime data is flowing */
+        /** Which schedule is loaded, when it runs out, and whether realtime data is flowing */
         get: operations["system.feed"];
         put?: never;
         post?: never;
@@ -312,6 +312,12 @@ export interface components {
                 loaded_at: string;
                 last_refresh_error: string | null;
             };
+            /** @description When each railroad's schedule needs replacing by a newer one */
+            runs_out: {
+                metra: components["schemas"]["ScheduleEnd"];
+                /** @description null when the L's schedule isn't loaded */
+                cta: components["schemas"]["ScheduleEnd"] | null;
+            };
             realtime: components["schemas"]["RealtimeStatus"];
         };
         RealtimeStatus: {
@@ -321,6 +327,12 @@ export interface components {
             available: boolean;
             fetched_at: string | null;
         };
+        ScheduleEnd: {
+            last_day: components["schemas"]["ServiceDate_2"];
+            /** @description Days from today to `last_day`: 0 on the last one, negative once it has run out */
+            days_left: number;
+        };
+        ServiceDate_2: string;
         ServiceDate_1: string;
         AlertsResponse: {
             /** @description Those about particular trains first */

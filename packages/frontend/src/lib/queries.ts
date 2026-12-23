@@ -88,11 +88,4 @@ export const queries = {
 
   alerts: (agency: 'metra' | 'cta') =>
     queryOptions({ ...NOTICES, queryKey: ['alerts', agency], queryFn: ({ signal }) => api.getAlerts(agency, { signal }) }),
-
-  scheduleLoadedAt: () =>
-    queryOptions({
-      ...SCHEDULE,
-      queryKey: ['schedule-loaded-at'],
-      queryFn: ({ signal }) => api.getScheduleLoadedAt({ signal }),
-    }),
 };

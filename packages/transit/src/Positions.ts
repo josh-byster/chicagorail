@@ -6,8 +6,9 @@
  * Everything that shows where a train is gets its answer here, so the live
  * list, the train view and the MCP server agree.
  */
-import type { Feed, StopTime, Trip } from "./Feed.ts"
+import type { Feed, Stop, StopTime, Trip } from "./Feed.ts"
 import { runsOn } from "./Feed.ts"
+import { distanceMeters } from "./Queries.ts"
 import type { Snapshot, VehiclePosition } from "./Realtime.ts"
 import { couldBeRunning, expectedAt, predict } from "./Realtime.ts"
 import * as Time from "./Time.ts"
@@ -64,6 +65,18 @@ const projectOnSegment = (
 }
 
 /**
+ * The stretches a train could be on, of those near it. Close to a stop it is
+ * within reach of the stretch either side, but not yet on the one after it, or
+ * no longer on the one before, when that one's nearest point is the stop itself.
+ */
+const notJustNextTo = <A extends { readonly index: number; readonly t: number }>(near: ReadonlyArray<A>) => {
+  const alongAt = new Map(near.map((s) => [s.index, s.t]))
+  return near.filter((s) =>
+    !(s.t === 0 && alongAt.has(s.index - 1)) && !(s.t === 1 && (alongAt.get(s.index + 1) ?? 0) > 0)
+  )
+}
+
+/**
  * The stop a train is at or heading to, from where it is: the closest stretch of
  * its route, breaking near-ties (loops, doubling back) by which stretch the
  * schedule has it on at that moment.
@@ -87,8 +100,7 @@ const stopIndexFromPosition = (
   })
   if (segments.length === 0) return undefined
   const closest = Math.min(...segments.map((s) => s.meters))
-  const best = segments
-    .filter((s) => s.meters <= closest + SEGMENT_TIE_METERS)
+  const best = notJustNextTo(segments.filter((s) => s.meters <= closest + SEGMENT_TIE_METERS))
     .reduce((x, y) => (y.offSchedule < x.offSchedule ? y : x))
   return best.toStartMeters <= AT_STOP_METERS ? best.index : best.index + 1
 }
@@ -112,14 +124,29 @@ const stopIndexOf = (feed: Feed, trip: Trip, serviceDate: ServiceDate, vehicle: 
  */
 export const FINISHED_TRIP_GRACE_MS = 30 * 60 * 1000
 
-/** Past its expected arrival at the last stop (Metra's prediction, else the schedule) by more than the grace */
-const finishedLongAgo = (feed: Feed, trip: Trip, serviceDate: ServiceDate, snapshot: Snapshot, at: Instant): boolean => {
+const metersTo = (feed: Feed, vehicle: VehiclePosition, { stopId }: StopTime): number => {
+  const { lat, lon } = feed.stopsById.get(stopId) as Stop
+  return distanceMeters(vehicle.latitude, vehicle.longitude, lat, lon)
+}
+
+/**
+ * Whether a train is done with its trip: it's at the last stop and was expected
+ * there by now, or was expected there (by Metra's prediction, else the
+ * schedule) longer ago than the grace. Metra goes on tagging a parked train
+ * with the trip it just made.
+ */
+const hasFinished = (
+  feed: Feed,
+  snapshot: Snapshot,
+  { serviceDate, trip, vehicle }: Pick<VehicleInService, "serviceDate" | "trip" | "vehicle">,
+  heading: number | undefined
+): boolean => {
   const lastIndex = trip.stopTimes.length - 1
-  const last = trip.stopTimes[lastIndex]
-  if (last === undefined) return false
+  const last = trip.stopTimes[lastIndex] as StopTime
   const scheduled = Time.instantOf(serviceDate, last.arrival, feed.timeZone)
   const expected = expectedAt(predict(feed, snapshot, trip, serviceDate, lastIndex, "arrival"), scheduled)
-  return at - expected > FINISHED_TRIP_GRACE_MS
+  if (vehicle.timestamp - expected > FINISHED_TRIP_GRACE_MS) return true
+  return heading === lastIndex && snapshot.fetchedAt >= expected && metersTo(feed, vehicle, last) <= AT_STOP_METERS
 }
 
 /** The first stop from `index` on that the train will actually make: Metra may say it is skipping some */
@@ -130,22 +157,45 @@ const nextCall = (feed: Feed, snapshot: Snapshot, trip: Trip, serviceDate: Servi
   return calling === -1 ? index : calling
 }
 
-const inServiceOn = (feed: Feed, snapshot: Snapshot, trip: Trip): ReadonlyArray<VehicleInService> =>
-  (snapshot.vehicles.get(trip.id) ?? []).flatMap((vehicle) => {
-    if (snapshot.fetchedAt - vehicle.timestamp > VEHICLE_MAX_AGE_MS) return []
+/** How far, in time, a train is from where its trip should be: the way left to its stop, against when it's expected there */
+const offExpected = (feed: Feed, snapshot: Snapshot, { serviceDate, stopIndex = 0, trip, vehicle }: VehicleInService): number => {
+  const stop = trip.stopTimes[stopIndex] as StopTime
+  const before = trip.stopTimes[stopIndex - 1]
+  const scheduled = Time.instantOf(serviceDate, stop.arrival, feed.timeZone)
+  const expected = expectedAt(predict(feed, snapshot, trip, serviceDate, stopIndex, "arrival"), scheduled)
+  const here = metersTo(feed, vehicle, stop)
+  const left = before === undefined
+    ? 0
+    : (stop.arrival - before.departure) * 1000 * Math.min(1, here / (metersTo(feed, vehicle, before) + here))
+  return Math.abs(expected - left - vehicle.timestamp)
+}
+
+/** One train for each day the trip is running. Of two with the same trip, it's the one where its times say it should be. */
+const inServiceOn = (feed: Feed, snapshot: Snapshot, trip: Trip): ReadonlyArray<VehicleInService> => {
+  const byDate = new Map<ServiceDate, VehicleInService>()
+  const finished = new Set<ServiceDate>()
+  for (const vehicle of snapshot.vehicles.get(trip.id) ?? []) {
+    if (snapshot.fetchedAt - vehicle.timestamp > VEHICLE_MAX_AGE_MS) continue
     const serviceDate = vehicle.startDate ?? inferServiceDate(feed, trip, snapshot.fetchedAt)
-    if (serviceDate === undefined || !runsOn(feed, trip, serviceDate)) return []
-    if (finishedLongAgo(feed, trip, serviceDate, snapshot, vehicle.timestamp)) return []
+    if (serviceDate === undefined || !runsOn(feed, trip, serviceDate)) continue
     const heading = stopIndexOf(feed, trip, serviceDate, vehicle)
+    // Once one has reached the end of the trip, another tagged with it isn't making it
+    if (hasFinished(feed, snapshot, { serviceDate, trip, vehicle }, heading)) finished.add(serviceDate)
     const stopIndex = heading === undefined ? undefined : nextCall(feed, snapshot, trip, serviceDate, heading)
-    return [{ vehicle, trip, serviceDate, stopIndex }]
-  })
+    const found: VehicleInService = { vehicle, trip, serviceDate, stopIndex }
+    const other = byDate.get(serviceDate)
+    if (other === undefined || offExpected(feed, snapshot, found) < offExpected(feed, snapshot, other)) {
+      byDate.set(serviceDate, found)
+    }
+  }
+  return [...byDate.values()].filter(({ serviceDate }) => !finished.has(serviceDate))
+}
 
 /**
  * Every train with a fresh position in the snapshot, matched to its trip and
  * service date. Positions for unknown trips, for trips that do not run on the
- * reported date, too old, or still reporting under a trip that reached its
- * last stop long ago (by Metra's prediction, else the schedule) are left out.
+ * reported date, too old, or still reporting under a trip that has reached its
+ * last stop are left out, as is all but one of several for the same trip.
  */
 export const vehiclesInService = (feed: Feed, snapshot: Snapshot): ReadonlyArray<VehicleInService> =>
   [...snapshot.vehicles.keys()].flatMap((tripId) => {

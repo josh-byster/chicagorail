@@ -12,6 +12,9 @@ const later = (page: Page) =>
 /** The rows for trains that have left and not yet arrived */
 const onItsWay = (page: Page) => page.getByRole('button', { name: /on its way/ });
 
+/** The line on top that they're folded into */
+const leftLine = (page: Page) => page.locator('summary', { hasText: 'already on the way' });
+
 /** The next train a rider can catch */
 const nextCard = (page: Page) => page.getByRole('group', { name: 'Next train' });
 
@@ -62,11 +65,14 @@ test.describe('The next train, when something is wrong', () => {
 });
 
 test.describe('The rest of the day', () => {
-  test('trains that have already left come after every one still to catch', async ({ page }) => {
+  test('trains that have already left are one line on top, out of the way of the next one', async ({ page }) => {
     await at(page);
-    await page.goto('/?from=CUS&to=NAPERVILLE');
-    await expect(page.getByRole('region', { name: 'Already left Chicago Union Station' })).toBeVisible();
-    await expect(page.getByRole('heading', { level: 3 })).toHaveText(['Next train', 'Later today', /^Already left/]);
+    await page.goto('/?from=CUS&to=AURORA');
+    await expect(leftLine(page)).toHaveText('2 trains already on the way');
+    await expect(onItsWay(page).first()).toBeHidden();
+    await expect(page.getByRole('heading', { level: 3 })).toHaveText(['Next train', 'Later today']);
+    const [line, heading] = [await leftLine(page).boundingBox(), await page.getByRole('heading', { name: 'Next train' }).boundingBox()];
+    expect(line!.y + line!.height).toBeLessThanOrEqual(heading!.y);
   });
 
   test('shows every later train', async ({ page }) => {
@@ -107,6 +113,7 @@ test.describe('A train already on its way', () => {
     await at(page);
     // At 5:00, 1301 (left 4:40) and 1299 (left 4:20, 22 min late) are both still short of Aurora
     await page.goto('/?from=CUS&to=AURORA');
+    await leftLine(page).click();
     const cards = onItsWay(page);
     await expect(cards).toHaveCount(2);
     await expect(cards.first()).toContainText('Train 1301');
@@ -116,12 +123,17 @@ test.describe('A train already on its way', () => {
     await expect(cards.nth(1)).toContainText('5:34 PM');
     await cards.first().click();
     await expect(page).toHaveURL(/train=BNSF_BN1301/);
+    // Back from it, they're still open
+    await page.getByRole('button', { name: 'Back', exact: true }).click();
+    await expect(cards).toHaveCount(2);
   });
 
   test('goes once it reaches your station', async ({ page }) => {
     // 5:33: 1301 is in, 1299 is a minute out
     await at(page, chicago('2026-11-27', '17:33'));
     await page.goto('/?from=CUS&to=AURORA');
+    await expect(leftLine(page)).toHaveText('1 train already on the way');
+    await leftLine(page).click();
     await expect(onItsWay(page)).toHaveCount(1);
     await expect(onItsWay(page).first()).toContainText('Train 1299');
     await expect(onItsWay(page).first()).toContainText('Arriving now');

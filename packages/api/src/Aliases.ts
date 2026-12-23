@@ -15,6 +15,9 @@ const raw: Record<string, ReadonlyArray<string>> = {
   VANBUREN: ["Van Buren Street"],
   MUSEUM: ["Roosevelt", "11th Street", "Museum Campus"],
   OHARE: ["O'Hare", "O'Hare Airport", "ORD"],
+  // Hyde Park has three; which is nearest is for the rider to say
+  "51ST-53RD": ["Hyde Park"],
+  "55-56-57TH": ["Hyde Park", "Museum of Science and Industry"],
   "59TH-UP": ["Hyde Park", "University of Chicago"]
 }
 

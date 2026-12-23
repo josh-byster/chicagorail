@@ -26,7 +26,7 @@ const noRealtime = R.emptySnapshot(at("2026-11-27", "18:44"))
 
 describe("stopEvents", () => {
   const leavingB = (snapshot: R.Snapshot) =>
-    T.stopEvents({ feed, snapshot }, stop("B"), "departure", {
+    T.stopEvents({ feed, snapshot, now: snapshot.fetchedAt }, stop("B"), "departure", {
       window: { from: at("2026-11-27", "18:45"), to: at("2026-11-27", "23:00") },
       limit: 5
     }).map((e) => `${e.trip.id} ${e.serviceDate} ${e.time.prediction.state}`)
@@ -43,7 +43,7 @@ describe("stopEvents", () => {
 
   it("includes a train running early into the window, though it's scheduled after it", () => {
     const early = withUpdates(at("2026-11-27", "18:39"), late("T1", -120))
-    const events = T.stopEvents({ feed, snapshot: early }, stop("B"), "departure", {
+    const events = T.stopEvents({ feed, snapshot: early, now: early.fetchedAt }, stop("B"), "departure", {
       window: { from: at("2026-11-27", "18:00"), to: at("2026-11-27", "18:40") },
       limit: 5
     })
@@ -53,7 +53,7 @@ describe("stopEvents", () => {
 
 describe("serviceDay", () => {
   const day = (d: string, now: R.Snapshot["fetchedAt"]) =>
-    T.stopEvents({ feed, snapshot: noRealtime }, stop("B"), "departure", {
+    T.stopEvents({ feed, snapshot: noRealtime, now }, stop("B"), "departure", {
       ...T.serviceDay(feed, date(d), now),
       limit: Number.POSITIVE_INFINITY
     }).map((e) => `${e.trip.id} ${e.serviceDate}`)
@@ -71,7 +71,7 @@ describe("serviceDay", () => {
 
 describe("directTrips", () => {
   const trips = (snapshot: R.Snapshot, from: string, limit = 5) =>
-    T.directTrips({ feed, snapshot }, stop("A"), stop("D"), {
+    T.directTrips({ feed, snapshot, now: snapshot.fetchedAt }, stop("A"), stop("D"), {
       window: { from: at("2026-11-27", from), to: at("2026-11-28", "02:00") },
       limit
     })
@@ -100,7 +100,7 @@ describe("currentTrainRun", () => {
   // T2 runs 23:50 to 00:40 every weekday, so early Wednesday both Tuesday's and Wednesday's exist
   const tuesday = date("2026-11-24")
   const run = (id: string, day: string, time: string, snapshot: R.Snapshot = noRealtime) =>
-    Result.match(T.currentTrainRun({ feed, snapshot }, trip(id), at(day, time)), {
+    Result.match(T.currentTrainRun({ feed, snapshot, now: at(day, time) }, trip(id)), {
       onFailure: (e) => e._tag as string,
       onSuccess: (r) => r.serviceDate as string
     })
@@ -129,7 +129,7 @@ describe("currentTrainRun", () => {
 describe("trainRun", () => {
   // T1: A 18:30, B 18:40 (leaves 18:41), C 18:50, D 19:00
   const runAt = (time: string, snapshot: R.Snapshot = noRealtime) =>
-    Result.getOrThrow(T.trainRun({ feed, snapshot }, trip("T1"), friday, at("2026-11-27", time)))
+    Result.getOrThrow(T.trainRun({ feed, snapshot, now: at("2026-11-27", time) }, trip("T1"), friday))
   const progress = (time: string, snapshot?: R.Snapshot) => runAt(time, snapshot).progress
 
   it("times each stop as riders mean it: leaving the first, reaching the rest", () => {
@@ -181,12 +181,104 @@ describe("trainRun", () => {
   })
 })
 
+describe("the stop a train is at or coming to", () => {
+  // T1 is due at Naperville (B) at 18:40, and leaves at 18:41. Metra has stopped predicting it there; it
+  // says Western Ave (C) is four minutes late.
+  const clock = (time: string) => at("2026-11-27", time)
+  const standing = { latitude: 41.78, longitude: -88.15 }
+  const approaching = { latitude: 41.7795, longitude: -88.154 }
+  const left = { latitude: 41.785, longitude: -88.12 }
+  const lateAtC: R.StopTimeUpdate = { stopSequence: 3, arrival: { delay: 240 }, relationship: "scheduled" }
+  const plus = (time: R.Snapshot["fetchedAt"], seconds: number) => (time + seconds * 1000) as typeof time
+
+  const timetable = (
+    { now, seenAt = now, updates = [lateAtC], where = standing }: {
+      readonly now: R.Snapshot["fetchedAt"]
+      readonly seenAt?: R.Snapshot["fetchedAt"]
+      readonly where?: typeof standing
+      readonly updates?: ReadonlyArray<R.StopTimeUpdate>
+    }
+  ): T.Timetable => ({
+    feed,
+    now,
+    snapshot: {
+      ...withUpdates(seenAt, { tripId: trip("T1"), startDate: friday, canceled: false, stopTimeUpdates: updates }),
+      vehicles: new Map([[trip("T1"), [{ tripId: trip("T1"), startDate: friday, ...where, timestamp: seenAt }]]])
+    }
+  })
+  const run = (t: T.Timetable) => Result.getOrThrow(T.trainRun(t, trip("T1"), friday))
+  const fromNow = (t: T.Timetable) => ({ window: { from: t.now, to: clock("23:00") }, limit: 5 })
+  const board = (t: T.Timetable) => T.stopEvents(t, stop("B"), "departure", fromNow(t)).find((e) => e.trip.id === trip("T1"))
+  const planned = (t: T.Timetable) => T.directTrips(t, stop("B"), stop("D"), fromNow(t)).find((e) => e.trip.id === trip("T1"))
+  const onTheMap = (t: T.Timetable) => T.runningTrains(t)[0]?.next
+
+  it("is as late as the next one Metra gives a time for", () => {
+    const [origin, here, next] = run(timetable({ now: clock("18:42") })).calls.map((c) => c.time.prediction)
+    assert.deepStrictEqual(here, { state: "late", delaySeconds: 240, predictedAt: clock("18:44") })
+    assert.strictEqual(next?.state, "late")
+    // Stops it has left are left alone
+    assert.deepStrictEqual(origin, { state: "scheduled" })
+  })
+
+  it("keeps the train on the board and the trip list as it comes in and while it stands there", () => {
+    // By now both 18:41 and four minutes after it have passed
+    const now = clock("18:46")
+    for (const where of [approaching, standing]) {
+      const t = timetable({ now, where, seenAt: plus(now, -60) })
+      const due = plus(now, 30)
+      assert.strictEqual(T.expected(board(t)!.time), due)
+      assert.strictEqual(T.expected(planned(t)!.departure.time), due)
+      assert.strictEqual(T.expected(onTheMap(t)!.time), due)
+      assert.strictEqual(T.expected(run(t).calls[1]!.time), due)
+      assert.strictEqual(T.expected(run(t).calls[1]!.departure), due)
+    }
+  })
+
+  it("does so when Metra's own time for the stop has passed too", () => {
+    const now = clock("18:46")
+    const updates: ReadonlyArray<R.StopTimeUpdate> = [
+      { stopSequence: 2, arrival: { delay: 180 }, relationship: "scheduled" },
+      lateAtC
+    ]
+    assert.isDefined(board(timetable({ now, updates })))
+  })
+
+  it("lets it go once it's seen past the stop, or hasn't been seen for two minutes", () => {
+    const now = clock("18:46")
+    const gone = timetable({ now, where: left })
+    assert.strictEqual(onTheMap(gone)?.index, 2)
+    assert.isUndefined(board(gone))
+    assert.isUndefined(planned(gone))
+    const seen = (secondsAgo: number) => timetable({ now, seenAt: plus(now, -secondsAgo) })
+    assert.isDefined(board(seen(120)))
+    assert.isUndefined(board(seen(121)))
+    assert.isUndefined(planned(seen(121)))
+    // On its own page it's no earlier than it was seen there, though Metra has it making up the time
+    const onTimeAtC: R.StopTimeUpdate = { stopSequence: 3, arrival: { delay: 0 }, relationship: "scheduled" }
+    const lastSeen = plus(now, -180)
+    assert.strictEqual(T.expected(run(timetable({ now, seenAt: lastSeen, updates: [onTimeAtC] })).calls[1]!.time), lastSeen)
+  })
+
+  it("isn't put on another day's board", () => {
+    const t = timetable({ now: clock("18:46") })
+    const saturday = { window: { from: at("2026-11-28", "00:10"), to: at("2026-11-28", "12:00") }, limit: 5 }
+    assert.isFalse(T.stopEvents(t, stop("B"), "departure", saturday).some((e) => e.trip.id === trip("T1")))
+  })
+
+  it("has no live time when Metra says it has none, or gives none further on", () => {
+    const here = (updates: ReadonlyArray<R.StopTimeUpdate>) =>
+      run(timetable({ now: clock("18:44"), updates })).calls[1]?.time.prediction
+    assert.deepStrictEqual(here([{ stopSequence: 2, relationship: "no_data" }, lateAtC]), { state: "scheduled" })
+    assert.deepStrictEqual(here([]), { state: "scheduled" })
+  })
+})
+
 describe("lineAlerts", () => {
   const lineAlert: R.Alert = {
     id: "line", title: "R1 works", text: "", activePeriods: [], routeIds: [route("R1")], stopIds: [], tripIds: []
   }
   const snapshot = { ...noRealtime, fetchedAt: at("2026-11-27", "18:00"), alerts: [lineAlert] }
-  const ids = (when: T.When) => T.lineAlerts({ feed, snapshot }, [stop("A"), stop("D")], when).map((a) => a.id)
+  const ids = (when: T.When) => T.lineAlerts({ feed, snapshot, now: snapshot.fetchedAt }, [stop("A"), stop("D")], when).map((a) => a.id)
 
   it("are for today's trains: a window starting today, or today's whole service day", () => {
     assert.deepStrictEqual(ids({ window: { from: at("2026-11-27", "18:00"), to: at("2026-11-28", "18:00") } }), ["line"])
@@ -197,7 +289,7 @@ describe("lineAlerts", () => {
     const now = at("2026-11-28", "00:30")
     const overnight = { ...snapshot, fetchedAt: now }
     const on = (day: string) =>
-      T.lineAlerts({ feed, snapshot: overnight }, [stop("A"), stop("D")], T.serviceDay(feed, date(day), now)).length
+      T.lineAlerts({ feed, snapshot: overnight, now }, [stop("A"), stop("D")], T.serviceDay(feed, date(day), now)).length
     assert.strictEqual(on("2026-11-28"), 1)
     assert.strictEqual(on("2026-11-27"), 1)
     assert.strictEqual(on("2026-11-29"), 0)
