@@ -3,6 +3,7 @@
  * trains a rider can catch there.
  */
 
+import { useState } from 'react';
 import { RefreshCw } from 'lucide-react';
 import { LineAlerts } from './Alerts';
 import { LBoard, LBoardLoading } from './LBoard';
@@ -61,14 +62,7 @@ export function StationBoard({
             )}
           </div>
         </div>
-        <button
-          type="button"
-          onClick={() => board.refetch()}
-          aria-label="Refresh"
-          className="pressable -mt-1 flex size-11 shrink-0 items-center justify-center rounded-full bg-card hover:bg-accent"
-        >
-          <RefreshCw className={`size-4 ${board.isFetching ? 'motion-safe:animate-spin' : ''}`} />
-        </button>
+        <Refresh onRefresh={board.refetch} isFetching={board.isFetching} />
       </div>
 
       {lines.length > 1 || routeId ? (
@@ -100,5 +94,29 @@ export function StationBoard({
         />
       )}
     </section>
+  );
+}
+
+/** Turns while it does what it was pressed for, to the end of a turn; the board refreshing by itself isn't worth a look */
+export function Refresh({ onRefresh, isFetching }: { onRefresh: () => void; isFetching: boolean }) {
+  const [turning, setTurning] = useState(false);
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        setTurning(true);
+        onRefresh();
+      }}
+      aria-label="Refresh"
+      className="pressable -mt-1 flex size-11 shrink-0 items-center justify-center rounded-full bg-card outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50"
+    >
+      <RefreshCw
+        data-turning={turning}
+        className={`size-4 ${turning ? 'motion-safe:animate-[spin_700ms_linear_infinite]' : ''}`}
+        onAnimationIteration={() => {
+          if (!isFetching) setTurning(false);
+        }}
+      />
+    </button>
   );
 }
