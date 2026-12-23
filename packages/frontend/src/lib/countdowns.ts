@@ -6,7 +6,7 @@ import { formatTime } from './time';
 
 /** Trains shown after the next one */
 const MORE = 2;
-/** Further off than this, a clock time says more than a wait */
+/** This far off, a clock time says more than a wait, as on the train's own page */
 const SOON_MINUTES = 60;
 
 const minutesUntil = (time: string, now: number) => Math.floor((Date.parse(time) - now) / 60_000);
@@ -14,7 +14,7 @@ const minutesUntil = (time: string, now: number) => Math.floor((Date.parse(time)
 /** "Now" / "4 min" for a train soon enough to count down to, else null */
 export function shortWait(time: string, now: number): string | null {
   const minutes = minutesUntil(time, now);
-  return minutes < 1 ? 'Now' : minutes > SOON_MINUTES ? null : `${minutes} min`;
+  return minutes < 1 ? 'Now' : minutes >= SOON_MINUTES ? null : `${minutes} min`;
 }
 
 export interface Countdown {
@@ -38,11 +38,11 @@ export function countdowns(rows: readonly BoardRow[], now: number): Countdown[] 
   return [...groups]
     .map(([key, [next, ...later]]) => {
       const first = minutes(next);
-      const soon = later.slice(0, MORE).map(minutes).filter((m) => m <= SOON_MINUTES);
+      const soon = later.slice(0, MORE).map(minutes).filter((m) => m < SOON_MINUTES);
       return {
         key,
         next,
-        wait: first < 1 ? 'Due' : first > SOON_MINUTES ? formatTime(expected(next.call)) : `${first} min`,
+        wait: first < 1 ? 'Due' : first >= SOON_MINUTES ? formatTime(expected(next.call)) : `${first} min`,
         then: soon.length > 0 ? `then ${soon.join(', ')} min` : null,
       };
     })
