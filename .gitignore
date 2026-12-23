@@ -37,3 +37,8 @@ packages/ios/build/
 # Playwright
 packages/e2e/test-results/
 packages/e2e/playwright-report/
+
+# Coding agents: installed skills (listed in skills-lock.json), personal settings and screenshots
+.agents/
+.claude/
+.playwright-mcp/
