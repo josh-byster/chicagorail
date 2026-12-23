@@ -16,6 +16,10 @@ Chicago Rail's website is a live map of Metra and the L with everything else flo
 - Hide map gives the same panel as a plain page, and the browser remembers it. The planner must work without the map: it loads separately, and a browser that can't draw it still gets everything else.
 - Camera framing leaves out what the panel or sheet covers.
 
+## Logo
+
+A plain, heavy C with round ends, like a line on the map: red (`#E4002B`) on the page, white on red as an icon. Nothing goes in it or on it.
+
 ## Panel
 
 - Start: Find a station (also trains and lines) and Plan a trip as cards of equal weight, each with a title and a bright button, Metra's alerts folded into one row (how many trains they change is said outside, in amber), then Live trains as a row of cards. Hide Live trains when nothing is running.
@@ -28,7 +32,7 @@ Chicago Rail's website is a live map of Metra and the L with everything else flo
 
 - `floating-panel` and `glass` (small pills on the map) are solid, with a hairline edge. Cards inside the panel are plain tiles with no border.
 - Inter throughout, semibold and tight for headings, tabular figures for times.
-- Neutrals for everything except line colors, the red star, and how a train is running (green, amber, red). Text on a line color is black or white, whichever contrasts more (`inkOn`).
+- Neutrals for everything except line colors, the red C of the logo, and how a train is running (green, amber, red). Text on a line color is black or white, whichever contrasts more (`inkOn`).
 - Light and dark are equals, following the system until someone chooses.
 
 ## Map
