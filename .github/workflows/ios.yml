@@ -35,6 +35,7 @@ jobs:
             -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO \
             | grep -vE '^(    |$)|^(CompileSwift|SwiftCompile|SwiftDriver|Copy|Create|Process|Write|Touch|Ld|CodeSign|Validate|Register)'
       - name: The same screens on a small iPhone and an iPad
+        if: success() || failure()
         run: |
           for device in "iPhone SE (3rd generation)" "iPad mini (A17 Pro)"; do
             name=$(tr -dc 'a-zA-Z' <<< "$device")
