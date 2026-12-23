@@ -137,6 +137,7 @@ final class ChicagoRailUITests: XCTestCase {
         // The map sorts out taps itself
         mark.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         XCTAssertTrue(app.navigationBars["Aurora"].waitForExistence(timeout: 5))
+        seeName("Aurora")
         attach("map-station")
         app.navigationBars.buttons.firstMatch.tap()
         see("22 min late")
@@ -231,6 +232,8 @@ final class ChicagoRailUITests: XCTestCase {
             attach("home")
             open("?from=NAPERVILLE")
             seeRow("to Aurora, BNSF")
+            // Its name is on it, whatever the shape
+            seeName("Naperville")
             attach("station")
             open("?from=40380")
             seeRow("Blue Line to")
@@ -263,6 +266,12 @@ final class ChicagoRailUITests: XCTestCase {
     private func see(_ text: String, file: StaticString = #filePath, line: UInt = #line) {
         let element = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", text)).firstMatch
         XCTAssertTrue(element.waitForExistence(timeout: 10), "No “\(text)”", file: file, line: line)
+    }
+
+    /// A station's name on its own screen, not only as what its bar is called
+    private func seeName(_ name: String, file: StaticString = #filePath, line: UInt = #line) {
+        let isSeen = app.staticTexts.matching(identifier: name).allElementsBoundByIndex.contains { $0.isHittable }
+        XCTAssertTrue(isSeen, "“\(name)” isn’t on the screen", file: file, line: line)
     }
 
     /// A row whose sentence has this in it
