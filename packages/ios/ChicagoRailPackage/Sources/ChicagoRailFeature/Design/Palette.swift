@@ -25,8 +25,9 @@ extension Color {
         self.init(uiColor: UIColor { UIColor(hex: $0.userInterfaceStyle == .dark ? dark : light) })
     }
 
+    /// Softened in the dark
     init(_ line: LineColor) {
-        self.init(.sRGB, red: line.red, green: line.green, blue: line.blue)
+        self.init(uiColor: UIColor { UIColor(line.onGround($0.userInterfaceStyle == .dark ? .dark : .light)) })
     }
 }
 
@@ -44,12 +45,12 @@ extension UIColor {
 }
 
 extension LineColor {
-    /// As it's drawn as a line or on the map in the dark. On a dark ground full-strength colors look lit up, so
-    /// they're softened toward a light grey, maroon and navy the most so they still show.
+    /// In the dark, where full-strength colors look lit up and maroon, brown, purple and navy hardly show: mixed with
+    /// a light grey, the dark ones by enough to be seen
     var softened: LineColor {
         let brightness = 0.299 * red + 0.587 * green + 0.114 * blue
-        let amount = brightness < 0.27 ? 0.42 : 0.2
-        func soft(_ channel: Double) -> Int { Int(((channel + (0.8 - channel) * amount) * 255).rounded()) }
+        let share = brightness < 0.15 ? 0.36 : brightness < 0.27 ? 0.22 : 0.14
+        func soft(_ channel: Double) -> Int { Int(((channel + (0.804 - channel) * share) * 255).rounded()) }
         return LineColor(hex: String(format: "%02X%02X%02X", soft(red), soft(green), soft(blue))) ?? self
     }
 
@@ -68,17 +69,6 @@ extension RunningStatus.Tone {
         case .good: Palette.good
         case .warning: Palette.warning
         case .bad: Palette.bad
-        }
-    }
-
-    /// On a pill that's black or white itself, over a line's color
-    func color(onPill pill: LineColor.Ink) -> Color {
-        let isBlack = pill == .black
-        return switch self {
-        case .neutral: isBlack ? .white : .black
-        case .good: Color(uiColor: UIColor(hex: isBlack ? 0x34D399 : 0x04784F))
-        case .warning: Color(uiColor: UIColor(hex: isBlack ? 0xFBBF24 : 0xB04A02))
-        case .bad: Color(uiColor: UIColor(hex: isBlack ? 0xF87171 : 0xC81E1E))
         }
     }
 }

@@ -70,10 +70,12 @@ struct StationRow: View {
     var body: some View {
         Button(action: pick) {
             HStack(spacing: 12) {
-                StationRing(lineIDs: station.lineIDs)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(station.name).font(.callout.weight(.medium))
-                    Text(subtitle).font(.footnote).foregroundStyle(Palette.quiet)
+                    HStack(spacing: 6) {
+                        LineDots(lineIDs: station.lineIDs)
+                        Text(subtitle).font(.footnote).foregroundStyle(Palette.quiet)
+                    }
                 }
                 .multilineTextAlignment(.leading)
                 Spacer(minLength: 0)

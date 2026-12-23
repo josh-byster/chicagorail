@@ -39,8 +39,8 @@ struct LiveTrainRow: View {
 
     var body: some View {
         NavigationLink(value: Screen.train(vehicle.id)) {
-            HStack(alignment: .top, spacing: 12) {
-                TrainTile(line: vehicle.line)
+            HStack(spacing: 14) {
+                LineBar(line: vehicle.line)
                 VStack(alignment: .leading, spacing: 5) {
                     HStack(alignment: .firstTextBaseline) {
                         title.font(.callout.weight(.semibold)).lineLimit(1)
@@ -56,7 +56,8 @@ struct LiveTrainRow: View {
                     .font(.footnote)
                 }
             }
-            .padding(.vertical, 9)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.vertical, 10)
         }
         .buttonStyle(.pressable)
         .contextMenu { ShareLink(item: RailLink.train(vehicle.id).url) }

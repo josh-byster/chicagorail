@@ -114,15 +114,20 @@ private struct NextTrip: View {
     var body: some View {
         NavigationLink(value: Screen.train(trip.run)) {
             VStack(alignment: .leading, spacing: 16) {
-                HStack(spacing: 12) {
-                    LineTile(line: trip.line)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(trip.title).font(.headline)
-                        StatusText(status: trip.departure.status).font(.footnote)
+                HStack(spacing: 14) {
+                    LineBar(line: trip.line)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(trip.title).font(.title3.weight(.semibold))
+                        HStack(spacing: 6) {
+                            if !trip.line.isL { Text(trip.line.badge).foregroundStyle(Palette.quiet) }
+                            StatusText(status: trip.departure.status)
+                        }
+                        .font(.footnote)
                     }
                     Spacer(minLength: 4)
                     FigureText(trip.departure.figure(now: now), size: 48).layoutPriority(1)
                 }
+                .fixedSize(horizontal: false, vertical: true)
                 if typeSize.isAccessibilitySize {
                     VStack(alignment: .leading, spacing: 10) {
                         end("Departs", trip.departure, .leading)
@@ -187,8 +192,8 @@ private struct TripRow: View {
 
     var body: some View {
         NavigationLink(value: Screen.train(trip.run)) {
-            HStack(spacing: 12) {
-                Capsule().fill(Color(trip.line.color)).frame(width: 4, height: 42).opacity(trip.trouble == nil ? 1 : 0.5)
+            HStack(spacing: 14) {
+                LineBar(line: trip.line).opacity(trip.trouble == nil ? 1 : 0.4)
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 7) {
                         Text(ChicagoTime.clock(trip.departure.expected)).strikethrough(trip.trouble != nil)
@@ -218,7 +223,8 @@ private struct TripRow: View {
                     .lineLimit(1)
                 }
             }
-            .frame(minHeight: 62)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.vertical, 11)
         }
         .buttonStyle(.pressable)
         .contextMenu { ShareLink(item: RailLink.train(trip.run).url) }

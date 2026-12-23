@@ -183,7 +183,7 @@ private struct StationChoice: View {
         }
         .keeping(reachable, "\(asking) \(ends[asking.other] ?? "")", every: .seconds(3600)) { [api = rail.api, ends, asking] in
             guard let other = ends[asking.other] else { return [] }
-            return asking == .to ? try await api.destinations(from: other) : try await api.origins(to: other)
+            return try await asking == .to ? api.destinations(from: other) : api.origins(to: other)
         }
     }
 

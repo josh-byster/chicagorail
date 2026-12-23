@@ -236,7 +236,7 @@ final class MapDrawing: NSObject, MKMapViewDelegate, UIGestureRecognizerDelegate
         var taken: [CGRect] = []
         let marks = stations.values.compactMap { mark -> (mark: StationMark, view: StationMarkView, rank: Int)? in
             guard let view = map.view(for: mark) as? StationMarkView else { return nil }
-            return rank(mark.station).map { (mark, view, $0) }
+            return rank(mark.station).map { (mark: mark, view: view, rank: $0) }
         }
         for item in marks.sorted(by: { ($0.rank, $0.mark.station.id) < ($1.rank, $1.mark.station.id) }) {
             let center = map.convert(item.mark.coordinate, toPointTo: map)
