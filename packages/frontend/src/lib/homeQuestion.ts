@@ -28,9 +28,12 @@ export interface Question {
 
 export function read(search: URLSearchParams, today: string): Question {
   const tripId = search.get('train');
+  const from = search.get('from');
+  const to = search.get('to');
   return {
-    from: search.get('from'),
-    to: search.get('to'),
+    from,
+    // From a station to itself is just the station
+    to: to === from ? null : to,
     date: dayFrom(search.get('date'), today),
     route: search.get('route') ?? undefined,
     train: tripId ? { tripId, serviceDate: search.get('service_date') } : null,

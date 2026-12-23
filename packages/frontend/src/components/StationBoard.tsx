@@ -91,7 +91,10 @@ export function StationBoard({
           isError={board.isError}
           error={board.error}
           emptyMessage={
-            isToday ? 'No more departures from this station today' : 'No departures from this station that day'
+            `${isToday ? 'No more departures' : 'No departures'} ${
+              // Only the chosen line's are missing
+              routeId && lines.length > 0 ? 'on this line' : 'from this station'
+            } ${isToday ? 'today' : 'that day'}`
           }
           isToday={isToday}
           contextSearch={contextSearch}

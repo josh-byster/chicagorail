@@ -173,6 +173,13 @@ test.describe('Getting around', () => {
     expect(await pane.evaluate((el) => el.scrollTop)).toBe(0);
     await expect(rows.first()).toBeInViewport();
   });
+
+  test('a link from a station to itself shows the station', async ({ page }) => {
+    await at(page);
+    await page.goto('/?from=NBROOK&to=NBROOK');
+    await expect(boardRows(page).first()).toBeVisible();
+    await expect(page.getByRole('alert')).toHaveCount(0);
+  });
 });
 
 test.describe('What it says', () => {
@@ -185,6 +192,35 @@ test.describe('What it says', () => {
       await route.fulfill({ response, json: body });
     });
 
+  test('the last train is one that’s running', async ({ page }) => {
+    await at(page, FRIDAY_5PM, 'schedule');
+    await altered(page, '**/v1/trips?*service_date*', ({ trips }) => {
+      trips.at(-1).departure.realtime = { state: 'canceled', delay_seconds: null, predicted: null };
+    });
+    await page.goto('/?from=CUS&to=DEERFIELD');
+    await expect(page.getByText('Last train 7:50 PM')).toBeVisible();
+  });
+
+  test('a trip with every train gone says so, before it’s refreshed', async ({ page }) => {
+    await at(page, chicago('2026-11-27', '23:39'), 'schedule');
+    await page.goto('/?from=CUS&to=DEERFIELD');
+    await expect(page.getByRole('group', { name: 'Next train' })).toBeVisible();
+    await page.route('**/v1/trips?*', (route) => route.abort());
+    await page.clock.runFor(3 * 60_000);
+    await expect(page.getByText('No more trains')).toBeVisible();
+  });
+
+  test('a day with no trains is written as a day', async ({ page }) => {
+    await at(page);
+    await page.goto('/?from=NBROOK&to=DEERFIELD&date=2026-11-29');
+    await expect(page.getByText('between these stations on Sunday, November 29.')).toBeVisible();
+  });
+
+  test('a line with no trains left isn’t the whole station', async ({ page }) => {
+    await at(page, chicago('2026-11-27', '23:35'), 'schedule');
+    await page.goto('/?from=CUS&route=BNSF');
+    await expect(page.getByText('No more departures on this line today')).toBeVisible();
+  });
 
   test('a live train whose next stop’s time has passed with no word of it isn’t arriving "now"', async ({ page }) => {
     await at(page);

@@ -113,7 +113,7 @@ export function TripsResults({
         <p className="max-w-sm text-sm text-muted-foreground">
           {isToday
             ? 'No more trains run straight through between these stations today.'
-            : `Nothing runs straight through between these stations ${dateLabel.toLowerCase()}.`}{' '}
+            : `Nothing runs straight through between these stations ${dateLabel === 'Tomorrow' ? 'tomorrow' : `on ${dateLabel}`}.`}{' '}
           You may need to transfer downtown.
         </p>
         </Card>
@@ -141,7 +141,7 @@ export function TripsResults({
   const at = next ? shown.indexOf(next) : shown.length;
   const missed = shown.slice(0, at).filter((t) => tripTrouble(t) !== null);
   const later = shown.slice(at + 1);
-  const lastTrip = shown[shown.length - 1];
+  const lastTrip = shown.filter((trip) => tripTrouble(trip) === null).pop();
   const places = { origin: fromStop?.stop_name, destination: toStop?.stop_name };
   const rowProps = { oneLine: lines.length === 1, now: isToday ? now : null, places };
 
@@ -174,6 +174,10 @@ export function TripsResults({
 
       {later.length > 0 && (
         <section aria-labelledby="later-trains">
+      {!next && missed.length === 0 && (
+        <Card className="px-6 py-10 text-center text-sm text-muted-foreground">No more trains between these stations today</Card>
+      )}
+
           <div className="flex items-baseline justify-between gap-3 px-4 pb-1">
             <h3 id="later-trains" className="text-lg font-semibold tracking-tight">{isToday ? 'Later today' : 'More trains'}</h3>
             {/* The L's list is only its next trains */}
