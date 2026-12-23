@@ -212,7 +212,7 @@ function Screen({
 }) {
   return (
     <section className="flex flex-col" aria-label="Train" style={style}>
-      <div className="sticky top-0 z-20 flex h-16 shrink-0 items-center gap-3 bg-panel px-4">
+      <div className="sticky top-0 z-20 flex h-16 shrink-0 items-center gap-3 bg-panel px-5">
         <button
           type="button"
           onClick={onBack}

@@ -250,7 +250,7 @@ export function Home() {
   const start = (
     <div data-way={way ?? undefined} className="screen flex min-h-full flex-col">
       {!mapOpen && (
-        <header className="mx-auto flex min-h-16 w-full max-w-[1080px] items-center gap-1 px-3 sm:px-6">
+        <header className="mx-auto flex min-h-16 w-full max-w-[1080px] items-center gap-1 pr-3 pl-5 sm:px-6">
           <Wordmark className="mr-auto" />
           {mapToggle}
           <Button
@@ -396,7 +396,7 @@ export function Home() {
             type="button"
             onClick={stepBack}
             title="Back (Esc)"
-            className="pressable -ml-1 flex h-11 shrink-0 items-center gap-2 rounded-full pr-4 pl-2.5 text-[15px] font-medium outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50"
+            className="pressable -ml-2.5 flex h-11 shrink-0 items-center gap-2 rounded-full pr-4 pl-2.5 text-[15px] font-medium outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50"
           >
             <ArrowLeft className="size-5" />
             Back
