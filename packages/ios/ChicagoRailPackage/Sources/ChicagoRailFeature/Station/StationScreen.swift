@@ -23,7 +23,12 @@ struct StationScreen: View {
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 14) {
-                if isToday { Freshness(answer: board.answer) }
+                HStack {
+                    if isToday { Freshness(answer: board.answer) }
+                    Spacer()
+                    // With several, the filter names them
+                    if let lines = station?.lineIDs, lines.count == 1 { LinePills(lineIDs: lines) }
+                }
                 choices
                 if let board = board.answer {
                     AlertsCard(board.alerts)
@@ -97,32 +102,11 @@ struct StationScreen: View {
     }
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
-        ToolbarItemGroup(placement: .topBarTrailing) {
-            ShareLink(item: RailLink.station(id, day: isToday ? nil : day).url)
-            if let station {
-                SaveButton(isSaved: rail.saved.isSaved(station), what: "station") { rail.toggle(station) }
-            }
-        }
+        ToolbarItem(placement: .topBarTrailing) { ShareLink(item: RailLink.station(id, day: isToday ? nil : day).url) }
     }
 }
 
 extension String {
     /// The L's stations are numbers; Metra's are words
     var isLStation: Bool { StationRef(id: self, name: "").isL }
-}
-
-/// Keeps a station or trip on the start page
-struct SaveButton: View {
-    let isSaved: Bool
-    let what: String
-    let toggle: () -> Void
-
-    var body: some View {
-        Button(action: toggle) {
-            Image(systemName: isSaved ? "bookmark.fill" : "bookmark").contentTransition(.symbolEffect(.replace))
-        }
-        .accessibilityLabel(isSaved ? "Saved" : "Save \(what)")
-        .accessibilityHint(isSaved ? "Removes it from the start page" : "Keeps it on the start page")
-        .sensoryFeedback(trigger: isSaved) { _, isSaved in isSaved ? .success : .impact(weight: .light) }
-    }
 }

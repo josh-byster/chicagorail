@@ -14,7 +14,7 @@ struct DepartureList: View {
                 if DayBreak.isBetween(index > 0 ? departures[index - 1].timing.expected : nil, and: departure.timing.expected) {
                     DayBreak()
                 }
-                DepartureRow(departure: departure, now: now, isNext: departure.id == next)
+                DepartureRow(departure: departure, now: now, isNext: departure.id == next).arriving(index)
             }
         }
         .animation(.snappy, value: departures.map(\.id))

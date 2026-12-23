@@ -43,31 +43,36 @@ extension View {
     func gutter() -> some View { padding(.horizontal, 20) }
 }
 
-/// Over a group of rows, with a way to the rest of them
+extension View {
+    /// Rises into place, the first few of a list one after another. Not below the fold, where nobody would see it.
+    func arriving(_ index: Int = 0) -> some View { modifier(Arriving(index: index)) }
+}
+
+private struct Arriving: ViewModifier {
+    let index: Int
+    @State private var isHere = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        let isShown = isHere || reduceMotion || index >= 10
+        content
+            .opacity(isShown ? 1 : 0)
+            .offset(y: isShown ? 0 : 14)
+            .onAppear {
+                withAnimation(.spring(duration: 0.45, bounce: 0.12).delay(Double(index) * 0.035)) { isHere = true }
+            }
+    }
+}
+
+/// Over a group of rows
 struct SectionTitle: View {
     let title: String
-    var screen: Screen?
-    var action = "See all"
 
     var body: some View {
-        HStack {
-            Text(title).font(.title3.weight(.semibold)).accessibilityAddTraits(.isHeader)
-            Spacer()
-            if let screen {
-                NavigationLink(value: screen) {
-                    HStack(spacing: 3) {
-                        Text(action)
-                        Image(systemName: "chevron.right").imageScale(.small)
-                    }
-                    .font(.subheadline.weight(.medium))
-                    .foregroundStyle(Palette.quiet)
-                    .frame(minHeight: 44)
-                }
-                .buttonStyle(.pressable)
-                .accessibilityLabel("\(action), \(title)")
-            }
-        }
-        .frame(minHeight: 44)
+        Text(title)
+            .font(.title3.weight(.semibold))
+            .accessibilityAddTraits(.isHeader)
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
     }
 }
 

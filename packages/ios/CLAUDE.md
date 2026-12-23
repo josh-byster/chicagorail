@@ -7,12 +7,13 @@ Read `README.md` for the layout, the root `CLAUDE.md` for the correctness rules 
 - What to say about a train, station or time is decided in `ChicagoRailKit`, with a test there; screens only show it. So the app, its widgets and its Live Activity can't disagree.
 - `rail.api.clock.now`, never `Date()`; show times with `ChicagoTime` and days with `ServiceDay`. Wrap views that follow the clock in `Clocked`.
 - An L train is coming or scheduled, never late or on time.
-- Trains open by `RunID`. After saved places change, reload the widgets: `Rail.savedChanged()`.
-- Flat: colors from `Palette`, no gradients, materials, blur or shadows. A line's color is only ever a thin accent (`LineBar`, `LineDots`, `RunBar`, the stop diagram): never a filled block, badge or header. Only a train's marker on a line is a small tile. How a train is running is colored text, not a pill.
+- Trains open by `RunID`.
+- Lists of trains show every train. A round dot only ever means live; a line is a `LineBar`, a small capsule, or at a station a named pill (`LinePills`).
+- Flat: colors from `Palette`, no gradients, materials, blur or shadows. A line's color is only ever a thin accent (`LineBar`, `LinePills`, `RunBar`, the stop diagram): never a filled block or header. Only a train's marker on a line is a small tile. How a train is running is colored text, not a pill.
 - Motion explains a change and stops under Reduce Motion. Nothing loops.
 - Every row reads as one sentence to VoiceOver (`Spoken.swift`), and works at the largest text sizes: check `isAccessibilitySize` where things sit side by side.
 - `@Observable` only for what's shared (`Rail`, `Navigator`, `Live`); otherwise `@State` in the view. No view models. No third-party packages.
-- Bundle ids, the app group and saved data's keys (`SavedStore`) must not change: people have the app.
+- Bundle ids and the app group must not change: people have the app.
 
 ## Checking
 

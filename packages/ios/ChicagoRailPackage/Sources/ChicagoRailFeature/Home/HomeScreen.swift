@@ -1,7 +1,7 @@
 import ChicagoRailKit
 import SwiftUI
 
-/// The start page: the rider's own trains first, then ways to find another, then what's running now
+/// The start page: ways to find a train, then every one of Metra's that's running now
 struct HomeScreen: View {
     @Environment(Rail.self) private var rail
     @Environment(Navigator.self) private var navigator
@@ -34,11 +34,10 @@ struct HomeScreen: View {
 
     private var start: some View {
         VStack(alignment: .leading, spacing: 20) {
-            YourTrains()
             WaysIn()
             Nearby()
-            LiveNow()
             AlertsLink()
+            LiveTrains()
             Text("Data from Metra and CTA. Not affiliated with either.")
                 .font(.footnote)
                 .foregroundStyle(Palette.quiet)
@@ -133,43 +132,6 @@ private struct WaysIn: View {
             Text(title).font(.callout.weight(.semibold))
         }
         .card(14)
-    }
-}
-
-/// Stations around the rider, once they've asked for them
-private struct Nearby: View {
-    @Environment(Rail.self) private var rail
-    @Environment(\.openURL) private var openURL
-    @State private var stations = Live<[Station]>()
-
-    private static let shown = 3
-
-    var body: some View {
-        switch rail.locator.state {
-        case .notAsked, .finding:
-            EmptyView()
-        case .denied:
-            Notice(
-                symbol: "location.slash", title: "Location is off",
-                message: "Allow it in Settings to see the stations around you.", actionName: "Open Settings"
-            ) {
-                if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
-            }
-        case .found(let place):
-            VStack(alignment: .leading, spacing: 2) {
-                SectionTitle(title: "Near you")
-                if let found = stations.answer {
-                    ForEach(found) { StationNextRow(station: SavedStation($0), distance: $0.distanceMeters) }
-                } else if stations.error != nil {
-                    Text("Couldn’t look up stations near you.").font(.subheadline).foregroundStyle(Palette.quiet)
-                } else {
-                    LoadingRows(count: Self.shown)
-                }
-            }
-            .keeping(stations, "\(place.latitude),\(place.longitude)", every: .seconds(600)) { [api = rail.api] in
-                try await api.stations(near: place, limit: Self.shown)
-            }
-        }
     }
 }
 

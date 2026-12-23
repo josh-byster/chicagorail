@@ -41,7 +41,7 @@ struct TrainScreen: View {
     private func loaded(_ run: TrainRun) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                TrainHeader(run: run)
+                TrainHeader(run: run).arriving()
                 ForEach(run.alerts) { alert in
                     VStack(alignment: .leading, spacing: 4) {
                         Label(alert.title, systemImage: "exclamationmark.triangle").font(.subheadline.weight(.semibold))
@@ -50,7 +50,7 @@ struct TrainScreen: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .card()
                 }
-                LineDiagram(run: run)
+                LineDiagram(run: run).arriving(2)
                 AlertsCard(run.lineAlerts)
                 if run.isRunning, !run.isTracked {
                     Text("This train isn’t reporting where it is, so its place is by the timetable.")

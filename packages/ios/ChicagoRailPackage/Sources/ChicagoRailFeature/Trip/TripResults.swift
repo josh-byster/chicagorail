@@ -9,11 +9,7 @@ struct TripResults: View {
     @State private var search = Live<TripSearch>()
     @State private var underway = Live<TripSearch>()
     @State private var lineID: String?
-    @State private var showsAll = false
     @Environment(Rail.self) private var rail
-
-    /// Later trains are a fallback, so only a few are listed up front
-    private static let laterShown = 6
 
     private var isToday: Bool { day == rail.today }
 
@@ -53,10 +49,10 @@ struct TripResults: View {
             // Canceled ones ahead of the one to catch, so it's clear why it's the next
             ForEach(all.prefix(split)) { row($0, now) }
         }
-        if let next { NextTrip(trip: next, now: now) }
+        if let next { NextTrip(trip: next, now: now).arriving() }
         onTheWay(now)
         if !later.isEmpty {
-            VStack(alignment: .leading, spacing: 0) {
+            LazyVStack(alignment: .leading, spacing: 0) {
                 HStack(alignment: .firstTextBaseline) {
                     Text(isToday ? "Later today" : "\(all.count) trains").font(.title3.weight(.semibold)).accessibilityAddTraits(.isHeader)
                     Spacer()
@@ -66,18 +62,10 @@ struct TripResults: View {
                     }
                 }
                 .padding(.vertical, 8)
-                let shown = showsAll ? later : Array(later.prefix(Self.laterShown))
-                ForEach(Array(shown.enumerated()), id: \.element.id) { index, trip in
-                    let before = index > 0 ? shown[index - 1] : next
+                ForEach(Array(later.enumerated()), id: \.element.id) { index, trip in
+                    let before = index > 0 ? later[index - 1] : next
                     if DayBreak.isBetween(before?.departure.expected, and: trip.departure.expected) { DayBreak() }
-                    row(trip, isToday ? now : nil)
-                }
-                if later.count > shown.count {
-                    Button { withAnimation(.snappy) { showsAll = true } } label: {
-                        Text("Show all \(later.count)").font(.subheadline.weight(.medium)).frame(maxWidth: .infinity).card(14)
-                    }
-                    .buttonStyle(.pressable)
-                    .padding(.top, 8)
+                    row(trip, isToday ? now : nil).arriving(index + 1)
                 }
             }
         }
@@ -99,7 +87,7 @@ struct TripResults: View {
         if !trips.isEmpty {
             VStack(alignment: .leading, spacing: 0) {
                 Text("Already on the way").font(.footnote.weight(.medium)).foregroundStyle(Palette.quiet).accessibilityAddTraits(.isHeader)
-                ForEach(trips.prefix(3)) { UnderwayRow(trip: $0, now: now) }
+                ForEach(trips) { UnderwayRow(trip: $0, now: now) }
             }
         }
     }

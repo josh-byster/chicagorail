@@ -1,14 +1,13 @@
 import ChicagoRailKit
 import Observation
 import SwiftUI
-import WidgetKit
 
-/// What the whole app shares: the API, the stations, what the rider saved, and the trains out there now.
+/// What the whole app shares: the API, the stations, the ones looked up lately, and the trains out there now.
 @MainActor
 @Observable
 final class Rail {
     let api: RailAPI
-    let saved: SavedPlaces
+    let recents: Recents
     let locator: Locator
     /// The train on the Lock Screen
     let follower: TrainFollower
@@ -23,7 +22,7 @@ final class Rail {
 
     init(_ launch: Launch) {
         api = launch.api
-        saved = launch.saved
+        recents = launch.recents
         locator = launch.locator
         follower = TrainFollower(api: launch.api)
     }
@@ -55,24 +54,9 @@ final class Rail {
             allStations = current
             stations = Self.byID(current)
         }
-        saved.update(from: current)
     }
 
     private static func byID(_ stations: [Station]) -> [String: Station] {
         Dictionary(stations.map { ($0.id, $0) }) { first, _ in first }
     }
-
-    // MARK: Saving, which the widgets show too
-
-    func toggle(_ station: Station) {
-        saved.toggle(station)
-        savedChanged()
-    }
-
-    func toggle(_ trip: SavedTrip) {
-        saved.toggle(trip)
-        savedChanged()
-    }
-
-    func savedChanged() { WidgetCenter.shared.reloadAllTimelines() }
 }

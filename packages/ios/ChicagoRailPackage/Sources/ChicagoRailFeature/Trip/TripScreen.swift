@@ -46,7 +46,7 @@ struct TripScreen: View {
     private func showOnMap() { navigator.shownTrip = [ends.from, ends.to].compactMap(\.self) }
 
     private func pick(_ station: Station, for end: TripEnds.End) {
-        rail.saved.visited(station)
+        rail.recents.add(station)
         query = ""
         withAnimation(.snappy) {
             ends[end] = station.id
@@ -57,11 +57,9 @@ struct TripScreen: View {
     }
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
-        ToolbarItemGroup(placement: .topBarTrailing) {
-            if asking == nil, let from = ends.from.flatMap({ rail.stations[$0] }), let to = ends.to.flatMap({ rail.stations[$0] }) {
-                let trip = SavedTrip(from: SavedStation(from), to: SavedStation(to))
-                ShareLink(item: RailLink.trip(from: from.id, to: to.id, day: day == rail.today ? nil : day).url)
-                SaveButton(isSaved: rail.saved.isSaved(trip.id), what: "trip") { rail.toggle(trip) }
+        ToolbarItem(placement: .topBarTrailing) {
+            if asking == nil, let from = ends.from, let to = ends.to {
+                ShareLink(item: RailLink.trip(from: from, to: to, day: day == rail.today ? nil : day).url)
             }
         }
     }

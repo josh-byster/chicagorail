@@ -9,7 +9,9 @@ struct CountdownBoard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            ForEach(signs, id: \.line.id) { Sign(line: $0.line, countdowns: $0.rows) }
+            ForEach(Array(signs.enumerated()), id: \.element.line.id) { index, sign in
+                Sign(line: sign.line, countdowns: sign.rows).arriving(index)
+            }
             if countdowns.contains(where: { !$0.isLive }) {
                 HStack(spacing: 6) {
                     if countdowns.contains(where: \.isLive) {

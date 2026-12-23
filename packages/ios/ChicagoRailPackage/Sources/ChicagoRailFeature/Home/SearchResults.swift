@@ -19,9 +19,7 @@ struct SearchResults: View {
                 }
                 if !trains.isEmpty {
                     SectionTitle(title: "Running now")
-                    Clocked { now in
-                        ForEach(trains.prefix(12)) { LiveTrainRow(vehicle: $0, now: now) }
-                    }
+                    ForEach(trains) { LiveTrainRow(vehicle: $0) }
                 }
                 if stations.isEmpty, trains.isEmpty { NothingFound(query: query) }
             }
@@ -29,7 +27,7 @@ struct SearchResults: View {
     }
 
     private func pick(_ station: Station) {
-        rail.saved.visited(station)
+        rail.recents.add(station)
         navigator.open(.station(station.id))
     }
 }
@@ -49,7 +47,7 @@ struct StationSuggestions: View {
     @Environment(Rail.self) private var rail
 
     var body: some View {
-        let recents = rail.saved.recents.compactMap { rail.stations[$0.id] }
+        let recents = rail.recents.stationIDs.compactMap { rail.stations[$0] }
         SectionTitle(title: recents.isEmpty ? "Downtown" : "Recent")
         ForEach(recents.isEmpty ? downtown : recents) { station in
             StationRow(station: station) { pick(station) }
@@ -70,22 +68,21 @@ struct StationRow: View {
     var body: some View {
         Button(action: pick) {
             HStack(spacing: 12) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(station.name).font(.callout.weight(.medium))
-                    HStack(spacing: 6) {
-                        LineDots(lineIDs: station.lineIDs)
-                        Text(subtitle).font(.footnote).foregroundStyle(Palette.quiet)
+                VStack(alignment: .leading, spacing: 5) {
+                    Text(station.name).font(.callout.weight(.semibold))
+                    if let alias = station.matchedAlias(query) {
+                        Text(alias).font(.footnote).foregroundStyle(Palette.quiet)
                     }
+                    LinePills(lineIDs: station.lineIDs)
                 }
                 .multilineTextAlignment(.leading)
                 Spacer(minLength: 0)
             }
-            .frame(minHeight: 58)
+            .padding(.vertical, 11)
         }
         .buttonStyle(.pressable)
-    }
-
-    private var subtitle: String {
-        station.matchedAlias(query).map { "\($0) · \(station.subtitle)" } ?? station.subtitle
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel([station.name, station.matchedAlias(query), station.subtitle].compactMap(\.self).joined(separator: ", "))
+        .accessibilityAddTraits(.isButton)
     }
 }
