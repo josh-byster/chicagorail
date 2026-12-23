@@ -24,17 +24,21 @@ export const LINE_SHAPES = network.lines.flatMap((line) =>
 export function directionAt([lon, lat]: Point, tracks: readonly (readonly Point[])[]): Point | null {
   const squeeze = Math.cos((lat * Math.PI) / 180);
   let closest = Infinity;
-  let direction: Point | null = null;
+  let near: { track: readonly Point[]; i: number } | null = null;
   for (const track of tracks) {
     for (let i = 0; i < track.length; i++) {
-      const distance = Math.hypot((track[i][0] - lon) * squeeze, track[i][1] - lat);
+      const east = (track[i][0] - lon) * squeeze;
+      const north = track[i][1] - lat;
+      const distance = east * east + north * north;
       if (distance >= closest) continue;
       closest = distance;
-      const [a, b] = [track[Math.max(0, i - 2)], track[Math.min(track.length - 1, i + 2)]];
-      direction = [(b[0] - a[0]) * squeeze, b[1] - a[1]];
+      near = { track, i };
     }
   }
-  return direction;
+  if (!near) return null;
+  const { track, i } = near;
+  const [a, b] = [track[Math.max(0, i - 2)], track[Math.min(track.length - 1, i + 2)]];
+  return [(b[0] - a[0]) * squeeze, b[1] - a[1]];
 }
 
 const tracks = new Map<string, Track>([
