@@ -74,4 +74,22 @@ test.describe('A tab left open', () => {
     await expect(boardRows(page).first()).toContainText(/PM/, { timeout: 4000 });
     await expect(page.getByText(/No more departures/)).toHaveCount(0);
   });
+
+  test('a train that can’t be refreshed says how old it is', async ({ page }) => {
+    await at(page);
+    await page.goto('/?train=BNSF_BN1301_V1_A&service_date=2026-11-27');
+    await expect(page.getByText('On time').first()).toBeVisible();
+    await page.route('**/v1/trips/**', (route) => route.fulfill({ status: 503, body: '{}' }));
+    await page.clock.runFor(4 * 60_000);
+    await expect(page.getByText(/pdated \dm ago/)).toBeVisible();
+  });
+
+  test('live trains that can’t be refreshed don’t stay live for long', async ({ page }) => {
+    await at(page);
+    await page.goto('/');
+    await expect(liveTrains(page)).toBeVisible();
+    await page.route('**/v1/vehicles**', (route) => route.fulfill({ status: 503, body: '{}' }));
+    await page.clock.runFor(8 * 60_000);
+    await expect(liveTrains(page)).toHaveCount(0);
+  });
 });

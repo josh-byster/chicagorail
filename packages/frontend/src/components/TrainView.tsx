@@ -13,6 +13,7 @@ import { ArrowLeft, ChevronDown } from 'lucide-react';
 import type { GetTripDetailsResponse, RealtimePrediction, TripStop } from '@/types/transit';
 import { LineAlerts, TrainAlerts } from '@/components/Alerts';
 import { JourneyBar } from '@/components/JourneyBar';
+import { LiveStatus } from '@/components/LiveStatus';
 import { LineBar, TrainMarker } from '@/components/RouteBadge';
 import { Ticker } from '@/components/Ticker';
 import { useFlip } from '@/hooks/useFlip';
@@ -45,7 +46,7 @@ const DRAW_MS = 420;
 export function TrainView({ tripId, serviceDate, onStationSelect, onBack, actions }: TrainViewProps) {
   const now = useNow();
 
-  const { data: trip, isLoading, error, notFound } = useTripDetails(tripId, serviceDate);
+  const { data: trip, isLoading, error, notFound, updatedAt } = useTripDetails(tripId, serviceDate);
 
   const number = trip?.train_number;
 
@@ -141,6 +142,7 @@ export function TrainView({ tripId, serviceDate, onStationSelect, onBack, action
             from {withoutLines(origin.stop.stop_name)}
             {!report && !trip.canceled && !serviceDay.isToday(trip.service_date) && ` · ${serviceDay.dayLabel(trip.service_date)}`}
           </p>
+          <LiveStatus updatedAt={updatedAt} live={isRunning} onlyWhenStale />
         </div>
 
         <dl ref={answer} className="flex flex-col gap-3 pt-1">
