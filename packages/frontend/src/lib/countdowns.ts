@@ -1,4 +1,4 @@
-/** The L's board: each line's next few trains to each place, as waits */
+/** Waits: how long until a train, and the L's board as each line's next few trains to each place */
 
 import type { BoardRow } from '@/types/transit';
 import { expected, expectedMs, isOff } from './liveTime';
@@ -8,6 +8,14 @@ import { formatTime } from './time';
 const MORE = 2;
 /** Further off than this, a clock time says more than a wait */
 const SOON_MINUTES = 60;
+
+const minutesUntil = (time: string, now: number) => Math.floor((Date.parse(time) - now) / 60_000);
+
+/** "Now" / "4 min" for a train soon enough to count down to, else null */
+export function shortWait(time: string, now: number): string | null {
+  const minutes = minutesUntil(time, now);
+  return minutes < 1 ? 'Now' : minutes > SOON_MINUTES ? null : `${minutes} min`;
+}
 
 export interface Countdown {
   key: string;
@@ -26,7 +34,7 @@ export function countdowns(rows: readonly BoardRow[], now: number): Countdown[] 
     const key = `${row.route.route_id}|${row.place}`;
     groups.set(key, [...(groups.get(key) ?? []), row]);
   }
-  const minutes = (row: BoardRow) => Math.floor((expectedMs(row.call) - now) / 60_000);
+  const minutes = (row: BoardRow) => minutesUntil(expected(row.call), now);
   return [...groups]
     .map(([key, [next, ...later]]) => {
       const first = minutes(next);
@@ -40,4 +48,15 @@ export function countdowns(rows: readonly BoardRow[], now: number): Countdown[] 
     })
     // By line and place, not by time, so rows stay put as trains go by
     .sort((a, b) => a.key.localeCompare(b.key));
+}
+
+/** The same rows with each line's together, as one sign per line */
+export function byLine(board: readonly Countdown[]): { row: Countdown; first: boolean; last: boolean; size: number }[] {
+  const line = (row: Countdown | undefined) => row?.next.route.route_id;
+  return board.map((row, i) => ({
+    row,
+    first: line(board[i - 1]) !== line(row),
+    last: line(board[i + 1]) !== line(row),
+    size: board.filter((other) => line(other) === line(row)).length,
+  }));
 }

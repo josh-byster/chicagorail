@@ -36,6 +36,6 @@ export const APP_CONFIG = {
     display: 'EEEE, MMMM d',
 
     /** Date picker display */
-    datePicker: 'MMM d, yyyy',
+    datePicker: 'EEE, MMM d',
   },
 } as const;

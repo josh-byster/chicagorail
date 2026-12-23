@@ -193,6 +193,16 @@ test.describe('Station board', () => {
     await expect(page).toHaveURL(/\/$/);
   });
 
+  test('a train that has gone leaves the board, even when it can’t be refreshed', async ({ page }) => {
+    await at(page);
+    await page.goto('/?from=NBROOK');
+    await expect(boardRows(page).first()).toContainText('5:29 PM');
+    await page.route('**/v1/stops/NBROOK/departures**', (route) => route.abort());
+    await page.clock.runFor(32 * 60_000);
+    await expect(boardRows(page).first()).toContainText('6:26 PM');
+    await expect(boardRows(page)).toHaveCount(3);
+  });
+
   test('a failed request says so instead of showing an empty board', async ({ page }) => {
     await at(page);
     await page.route('**/v1/stops/NBROOK/departures**', (route) =>
