@@ -88,7 +88,12 @@ public struct FollowedTrainRide: View {
         VStack(alignment: .leading, spacing: 7) {
             HStack(alignment: .center, spacing: 8) {
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(moment.label).font(.subheadline.weight(.semibold)).lineLimit(2).minimumScaleFactor(0.8)
+                    // One line where it can be: the island has no room for two
+                    ViewThatFits(in: .horizontal) {
+                        Text(moment.label).lineLimit(1)
+                        CompactName(moment.label).lineLimit(size < 42 ? 1 : 2).minimumScaleFactor(0.8)
+                    }
+                    .font(.subheadline.weight(.semibold))
                     Text(moment.asOf).font(.caption.weight(.medium)).lineLimit(1).quiet()
                 }
                 Spacer(minLength: 4)
@@ -149,6 +154,7 @@ public struct FollowedTrainRide: View {
 struct HeadlineText: View {
     let headline: FollowedTrainMoment.Headline
     let size: CGFloat
+    var alignment = Alignment.trailing
 
     var body: some View {
         Group {
@@ -156,9 +162,9 @@ struct HeadlineText: View {
             case .countdown(let date):
                 Text(timerInterval: min(Date(), date)...date, countsDown: true)
                     .monospacedDigit()
-                    .multilineTextAlignment(.trailing)
+                    .multilineTextAlignment(alignment == .center ? .center : .trailing)
                     // It would take all the width there is
-                    .frame(width: size * (date.timeIntervalSinceNow >= 3600 ? 3.7 : 2.7), alignment: .trailing)
+                    .frame(width: size * (date.timeIntervalSinceNow >= 3600 ? 3.7 : 2.7), alignment: alignment)
             case .words(let words):
                 Text(words)
             }
@@ -236,7 +242,7 @@ public struct FollowedTrainIslandWait: View {
         case .words where isAlone:
             Image(systemName: "tram.fill").font(.system(size: size, weight: .semibold))
         default:
-            HeadlineText(headline: moment.headline, size: size)
+            HeadlineText(headline: moment.headline, size: size, alignment: isAlone ? .center : .trailing)
         }
     }
 

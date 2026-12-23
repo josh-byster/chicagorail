@@ -72,7 +72,7 @@ struct AccessoryView: View {
                 .foregroundStyle(.secondary)
                 ForEach(rows) { row in
                     HStack(alignment: .firstTextBaseline, spacing: 4) {
-                        Text(row.train.destination).font(.headline.weight(.medium)).lineLimit(1).minimumScaleFactor(0.8)
+                        CompactName(row.train.destination).font(.headline.weight(.medium)).lineLimit(1).minimumScaleFactor(0.8)
                         Spacer(minLength: 2)
                         WaitText(wait: row.wait, size: 19).widgetAccentable().layoutPriority(1)
                     }
