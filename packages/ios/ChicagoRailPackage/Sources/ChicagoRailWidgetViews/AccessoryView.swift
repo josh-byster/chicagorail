@@ -26,8 +26,7 @@ struct AccessoryView: View {
             AccessoryWidgetBackground()
             if let row = rows.first {
                 VStack(spacing: -1) {
-                    Text(row.train.line.text).font(.system(size: 10, weight: .bold)).lineLimit(1).minimumScaleFactor(0.7)
-                        .frame(maxWidth: 38)
+                    Text(row.train.line.text).font(.system(size: 10, weight: .bold)).fixedSize()
                     Text(row.wait.number)
                         .font(.system(size: 23, weight: .bold)).tracking(-0.5).monospacedDigit()
                         .lineLimit(1).minimumScaleFactor(0.55).frame(maxWidth: 48)

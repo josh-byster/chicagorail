@@ -39,7 +39,7 @@ struct WaitText: View {
 struct FreshnessText: View {
     let freshness: GlanceMoment.Freshness
     let isOffline: Bool
-    /// Only what isn't as it should be
+    /// Just the dot
     var isShort = false
 
     var body: some View {
@@ -49,16 +49,11 @@ struct FreshnessText: View {
             } else if freshness == .live {
                 Circle().fill(Color.good).frame(width: 6, height: 6).accessibilityLabel("Live")
             }
-            if let text { Text(text) }
+            if !isShort { Text(freshness.label) }
         }
         .font(.caption2.weight(.medium))
         .lineLimit(1)
         .quiet()
-    }
-
-    private var text: String? {
-        guard isShort else { return freshness.label }
-        return if case .asOf(let date) = freshness { "as of \(ChicagoTime.clockDigits(date))" } else { nil }
     }
 }
 

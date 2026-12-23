@@ -240,6 +240,7 @@ final class PictureTests: XCTestCase {
         .environment(\.look, scene == .tinted ? .tinted : .color)
         .environment(\.colorScheme, scene == .light ? .light : .dark)
         .environment(\.dynamicTypeSize, textSize)
+        .environment(\.isPicture, true)
 
         let renderer = ImageRenderer(content: sheet)
         renderer.scale = 2
