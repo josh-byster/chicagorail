@@ -18,7 +18,7 @@ struct Launch {
     static func fromArguments() -> Launch {
         let arguments = UserDefaults.standard
         guard arguments.bool(forKey: "fixtures") else {
-            return Launch(api: RailAPI(), recents: Recents(), locator: Locator(), link: nil)
+            return Launch(api: RailAPI(), recents: .shared(), locator: Locator(), link: nil)
         }
         return Launch(
             api: RailAPI(transport: FixtureTransport(isOffline: arguments.bool(forKey: "offline")), clock: Fixtures.clock),

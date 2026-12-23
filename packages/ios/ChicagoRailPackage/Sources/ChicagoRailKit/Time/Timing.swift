@@ -120,9 +120,19 @@ struct WireCall: Decodable {
         case scheduled, realtime
     }
 
+    /// The difference between the two times as clocks show them, without seconds: 5:16 and 5:13:50, shown as 5:13, are
+    /// 3 minutes apart and not the 2 that the seconds round to
+    private var minutesOff: Int {
+        guard let predicted = realtime.predicted else {
+            // An unknown delay is as good as none
+            return max(1, Int((Double(abs(realtime.delaySeconds ?? 0)) / 60).rounded()))
+        }
+        func minute(_ date: Date) -> Int { Int((date.timeIntervalSince1970 / 60).rounded(.down)) }
+        return max(1, abs(minute(predicted) - minute(scheduled)))
+    }
+
     func timing(on line: Line) -> Timing {
-        // An unknown delay is as good as none
-        let minutes = max(1, Int((Double(abs(realtime.delaySeconds ?? 0)) / 60).rounded()))
+        let minutes = minutesOff
         switch realtime.state {
         case .canceled:
             return Timing(scheduled: scheduled, status: .canceled)

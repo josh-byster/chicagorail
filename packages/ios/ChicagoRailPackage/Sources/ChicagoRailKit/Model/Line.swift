@@ -81,6 +81,12 @@ public struct LineColor: Hashable, Sendable {
         blue = Double(value & 0xFF) / 255
     }
 
+    private init(red: Double, green: Double, blue: Double) {
+        self.red = red
+        self.green = green
+        self.blue = blue
+    }
+
     /// Grey, for a line the feed gives no color
     public static let unknown = LineColor(hex: "6B7280")!
 
@@ -100,6 +106,15 @@ public struct LineColor: Hashable, Sendable {
         let luminance = 0.2126 * linear(red) + 0.7152 * linear(green) + 0.0722 * linear(blue)
         // Above this, WCAG contrast is higher against black
         return luminance > 0.179 ? .black : .white
+    }
+
+    /// In the dark, where full-strength colors look lit up and maroon, brown, purple and navy hardly show: mixed with
+    /// a light grey, the dark ones by enough to be seen
+    public var softened: LineColor {
+        let brightness = 0.299 * red + 0.587 * green + 0.114 * blue
+        let share = brightness < 0.15 ? 0.36 : brightness < 0.27 ? 0.22 : 0.14
+        func soft(_ channel: Double) -> Double { channel + (0.804 - channel) * share }
+        return LineColor(red: soft(red), green: soft(green), blue: soft(blue))
     }
 
     public enum Ink: Sendable { case black, white }

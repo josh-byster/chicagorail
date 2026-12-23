@@ -45,15 +45,6 @@ extension UIColor {
 }
 
 extension LineColor {
-    /// In the dark, where full-strength colors look lit up and maroon, brown, purple and navy hardly show: mixed with
-    /// a light grey, the dark ones by enough to be seen
-    var softened: LineColor {
-        let brightness = 0.299 * red + 0.587 * green + 0.114 * blue
-        let share = brightness < 0.15 ? 0.36 : brightness < 0.27 ? 0.22 : 0.14
-        func soft(_ channel: Double) -> Int { Int(((channel + (0.804 - channel) * share) * 255).rounded()) }
-        return LineColor(hex: String(format: "%02X%02X%02X", soft(red), soft(green), soft(blue))) ?? self
-    }
-
     func onGround(_ scheme: ColorScheme) -> LineColor { scheme == .dark ? softened : self }
 }
 

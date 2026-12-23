@@ -136,6 +136,32 @@ final class ChicagoRailUITests: XCTestCase {
         attach("trip-left")
     }
 
+    /// What a widget or Live Activity opens, whatever is on screen at the time
+    func testWidgetLinks() {
+        launch()
+        app.buttons["Settings"].tap()
+        see("Not affiliated with Metra or CTA.")
+
+        tapWidget("?from=NAPERVILLE")
+        XCTAssertTrue(app.navigationBars["Naperville"].waitForExistence(timeout: 10))
+        seeRow("Train 1251 to Aurora")
+        tapWidget("?from=CUS&to=NAPERVILLE")
+        seeRow("Next: Train 1265")
+        tapWidget("?train=BNSF_BN1251_V2_B&service_date=2026-12-23")
+        see("22 min late")
+        tapWidget("?train=BNSF_BN1284_V2_B&service_date=2026-12-23")
+        see("3 min early")
+        attach("train-early")
+        tapWidget("?from=40380")
+        seeRow("Blue Line to")
+    }
+
+    private func tapWidget(_ query: String) {
+        XCUIDevice.shared.system.open(URL(string: "chicagorail://open\(query)")!)
+        let confirm = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Open"]
+        if confirm.waitForExistence(timeout: 2) { confirm.tap() }
+    }
+
     // MARK: Harder conditions
 
     func testOffline() {

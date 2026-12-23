@@ -11,9 +11,10 @@ private func minutes(_ minutes: Double) -> String { now.adding(minutes: minutes)
         try #require(try await board(event("1", on: line, "2026-11-27T17:10:00-06:00", realtime)).departures.first).timing
     }
 
+    /// The minutes are the ones between the two times shown, which leave out the seconds
     @Test(arguments: [
-        ("on_time", 40, "On time"), ("late", 61, "1 min late"), ("late", 90, "2 min late"), ("late", 1320, "22 min late"),
-        ("early", -130, "2 min early"),
+        ("on_time", 40, "On time"), ("late", 61, "1 min late"), ("late", 90, "1 min late"), ("late", 1320, "22 min late"),
+        ("early", -130, "3 min early"), ("early", -120, "2 min early"),
     ])
     func metraSaysHowATrainIsRunning(state: String, delay: Int, label: String) async throws {
         let predicted = at("2026-11-27T17:10:00-06:00").addingTimeInterval(Double(delay))
@@ -109,7 +110,7 @@ private func minutes(_ minutes: Double) -> String { now.adding(minutes: minutes)
         #expect(board.lines.map(\.badge) == ["BNSF"])
         #expect(board.freshness(now: Fixtures.now) == "Live")
         #expect(status("1251") == "22 min late")
-        #expect(status("1284") == "2 min early")
+        #expect(status("1284") == "3 min early")
         #expect(status("1267") == "Canceled")
         #expect(status("1261") == "On time")
         #expect(status("1281") == "Scheduled")

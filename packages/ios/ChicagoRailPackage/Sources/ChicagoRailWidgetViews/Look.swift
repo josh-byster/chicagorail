@@ -12,13 +12,11 @@ extension EnvironmentValues {
 }
 
 extension Color {
-    /// A line's color, as an accent on the surface. In the dark it's softened toward a light gray so that it doesn't
-    /// look lit up, the darkest ones the most so that they show at all: as in the app and on the website.
+    /// A line's color, as an accent on the surface: softened in the dark, as in the app
     public init(_ line: LineColor) {
-        self.init(uiColor: UIColor { traits in
-            guard traits.userInterfaceStyle == .dark else { return UIColor(line, mixing: 0) }
-            let brightness = 0.299 * line.red + 0.587 * line.green + 0.114 * line.blue
-            return UIColor(line, mixing: brightness < 0.27 ? 0.42 : 0.22)
+        self.init(uiColor: UIColor {
+            let color = $0.userInterfaceStyle == .dark ? line.softened : line
+            return UIColor(red: color.red, green: color.green, blue: color.blue, alpha: 1)
         })
     }
 
@@ -46,13 +44,6 @@ extension Color {
         case .warning: Color(light: 0xB04A02, dark: 0xFBBF24)
         case .bad: Color(light: 0xC81E1E, dark: 0xF87171)
         }
-    }
-}
-
-extension UIColor {
-    fileprivate convenience init(_ line: LineColor, mixing amount: Double) {
-        func mixed(_ channel: Double) -> Double { channel + (205 / 255 - channel) * amount }
-        self.init(red: mixed(line.red), green: mixed(line.green), blue: mixed(line.blue), alpha: 1)
     }
 }
 

@@ -28,6 +28,8 @@ struct HomeScreen: View {
         .background(Palette.panel)
         .toolbar(.hidden, for: .navigationBar)
         .refreshable { await rail.metraTrains.refresh() }
+        // A link was opened
+        .onChange(of: navigator.path) { showsSettings = false }
         .sheet(isPresented: $showsSettings) {
             SettingsScreen().presentationBackground(Palette.panel)
         }
