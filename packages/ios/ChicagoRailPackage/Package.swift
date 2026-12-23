@@ -6,7 +6,7 @@ let package = Package(
     name: "ChicagoRailFeature",
     platforms: [.iOS(.v18)],
     products: [
-        // The API, the display rules and what riders saved: for the app and its widgets. Foundation only.
+        // The API and the display rules, for the app and its widgets. Foundation only.
         .library(name: "ChicagoRailKit", targets: ["ChicagoRailKit"]),
         // Recorded answers, for UI tests and previews
         .library(name: "ChicagoRailFixtures", targets: ["ChicagoRailFixtures"]),

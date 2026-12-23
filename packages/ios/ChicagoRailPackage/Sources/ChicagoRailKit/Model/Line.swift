@@ -41,7 +41,7 @@ public struct Line: Hashable, Identifiable, Sendable {
         (try? JSONDecoder.rail.decode(WireLines.self, from: BundledData.lines($0)))?.routes ?? []
     }
 
-    /// A line of a station or saved station, by its id
+    /// A line of a station, by its id
     public static func bundled(_ id: String) -> Line? { bundled.first { $0.id == id } }
 }
 

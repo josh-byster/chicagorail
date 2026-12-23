@@ -10,6 +10,7 @@ Read `README.md` for the layout, the root `CLAUDE.md` for the correctness rules 
 - Trains open by `RunID`.
 - Lists of trains show every train. A round dot only ever means live; a line is a small bar: `LineBar` beside what's about one, `LineBars` for a station's.
 - Flat: colors from `Palette`, no gradients, materials, blur or shadows. A line's color is only ever a thin accent (`LineBar`, `LineBars`, `RunBar`, the stop diagram): never a filled block, badge or header, and never behind text. Only a train's marker on a line is a small tile. How a train is running is colored text, not a pill.
+- The start page is search and a line for each other way in. Going somewhere from a screen, the map included, adds to the path so that Back returns; only a link starts over.
 - Motion explains a change and stops under Reduce Motion. Nothing loops.
 - Every row reads as one sentence to VoiceOver (`Spoken.swift`), and works at the largest text sizes: check `isAccessibilitySize` where things sit side by side.
 - `@Observable` only for what's shared (`Rail`, `Navigator`, `Live`); otherwise `@State` in the view. No view models. No third-party packages.
