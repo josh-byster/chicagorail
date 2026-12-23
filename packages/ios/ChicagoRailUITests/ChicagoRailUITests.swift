@@ -144,14 +144,27 @@ final class ChicagoRailUITests: XCTestCase {
         attach("map-station-back")
     }
 
-    func testTrainsThatHaveLeftComeLast() {
+    func testTrainsThatHaveLeftFoldIntoALine() {
         open("?from=CUS&to=NAPERVILLE")
         seeRow("Next: Train 1265")
-        let left = app.staticTexts["Already left Chicago Union Station"]
-        for _ in 0..<12 where !(left.exists && left.isHittable) { app.swipeUp() }
-        XCTAssertTrue(left.isHittable)
+        let line = app.buttons["5 trains already on the way"]
+        XCTAssertTrue(line.waitForExistence(timeout: 5))
+        XCTAssertEqual(line.value as? String, "Collapsed")
+        XCTAssertLessThan(line.frame.maxY, app.staticTexts["Next train"].frame.minY)
+        let row = app.buttons.matching(contains("Train 1251, on its way")).firstMatch
+        XCTAssertFalse(row.exists)
+        line.tap()
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        XCTAssertEqual(line.value as? String, "Expanded")
+        attach("trip-left-half")
         app.swipeUp()
         attach("trip-left")
+        // Still open after looking at one of them
+        row.tap()
+        see("from Chicago Union Station")
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        XCTAssertEqual(line.value as? String, "Expanded")
     }
 
     /// What a widget or Live Activity opens, whatever is on screen at the time

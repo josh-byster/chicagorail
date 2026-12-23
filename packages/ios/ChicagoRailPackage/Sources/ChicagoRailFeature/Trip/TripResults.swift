@@ -1,7 +1,8 @@
 import ChicagoRailKit
 import SwiftUI
 
-/// The next train to catch, large; then the rest of the day in rows that compare, and last the ones that have left
+/// The ones that have left folded into a line; the next train to catch, large; then the rest of the day in rows that
+/// compare
 struct TripResults: View {
     let from: String
     let to: String
@@ -9,6 +10,10 @@ struct TripResults: View {
     @State private var search = Live<TripSearch>()
     @State private var underway = Live<TripSearch>()
     @State private var lineID: String?
+    /// Kept here, so it's still open on coming back from one of them
+    @State private var showsUnderway = false
+    /// It has been long enough: the trains that have left can still come later
+    @State private var hasWaited = false
     @Environment(Rail.self) private var rail
 
     private var isToday: Bool { day == rail.today }
@@ -20,7 +25,7 @@ struct TripResults: View {
                 Spacer()
                 if isToday { Freshness(answer: search.answer) }
             }
-            if let answer = search.answer {
+            if let answer = search.answer, isUnderwayKnown {
                 if answer.lines.count > 1 { LineFilter(lines: answer.lines, selection: $lineID) }
                 AlertsCard(answer.alerts)
                 Clocked { now in
@@ -33,6 +38,10 @@ struct TripResults: View {
             }
         }
         .keeping(search, day.rawValue) { [from, to, day] api in try await api.trips(from: from, to: to, day: day) }
+        .task {
+            try? await Task.sleep(for: .seconds(1))
+            hasWaited = true
+        }
         .task(id: isToday) {
             // On the L the next one matters more, and there are too many on the way
             guard isToday, !from.isLStation else { return }
@@ -42,12 +51,19 @@ struct TripResults: View {
         }
     }
 
+    /// They go above the rest, which would jump down if it were there first
+    private var isUnderwayKnown: Bool {
+        !isToday || from.isLStation || hasWaited || underway.answer != nil || underway.failures > 0
+    }
+
     @ViewBuilder private func trips(_ answer: TripSearch, _ now: Date) -> some View {
         let all = answer.upcoming(now: now, lineID: lineID)
         let next = isToday ? answer.next(now: now, lineID: lineID) : nil
         let split = next.flatMap { all.firstIndex(of: $0) } ?? (isToday ? all.count : 0)
         let later = isToday ? Array(all.dropFirst(split + 1)) : all
+        let left = isToday ? (underway.answer?.underway(now: now) ?? []).filter { lineID == nil || $0.line.id == lineID } : []
 
+        if !left.isEmpty { Underway(trips: left, now: now, isOpen: $showsUnderway) }
         if all.isEmpty { noTrains }
         if isToday {
             // Canceled ones ahead of the one to catch, so it's clear why it's the next
@@ -78,7 +94,6 @@ struct TripResults: View {
                 }
             }
         }
-        left(answer.origin.shortName, now)
     }
 
     private func row(_ trip: Trip, _ now: Date?) -> some View {
@@ -90,17 +105,6 @@ struct TripResults: View {
             symbol: "tram", title: isToday ? "No more direct trains today" : "No direct trains",
             message: "You may need to change trains downtown, or try another day."
         )
-    }
-
-    /// Last, under everything that can still be caught
-    @ViewBuilder private func left(_ origin: String, _ now: Date) -> some View {
-        let trips = isToday ? (underway.answer?.underway(now: now) ?? []).filter { lineID == nil || $0.line.id == lineID } : []
-        if !trips.isEmpty {
-            VStack(alignment: .leading, spacing: 0) {
-                SectionTitle(title: "Already left \(origin)")
-                ForEach(trips) { UnderwayRow(trip: $0, now: now) }
-            }
-        }
     }
 }
 
@@ -244,6 +248,35 @@ private struct TripRow: View {
         case .skipsDestination: Text("Not stopping at \(destination)").fontWeight(.medium).foregroundStyle(Palette.bad)
         case .canceled: StatusText(status: .canceled)
         case nil: if trip.status.isLive { StatusText(status: trip.status) }
+        }
+    }
+}
+
+/// The trains that have left: a quiet line that opens where it is
+private struct Underway: View {
+    let trips: [Trip]
+    let now: Date
+    @Binding var isOpen: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Button {
+                withAnimation(.snappy) { isOpen.toggle() }
+            } label: {
+                HStack(spacing: 6) {
+                    Ticking("\(trips.count) \(trips.count == 1 ? "train" : "trains") already on the way")
+                    Image(systemName: "chevron.down").imageScale(.small).rotationEffect(.degrees(isOpen ? 180 : 0))
+                }
+                .font(.subheadline)
+                .foregroundStyle(Palette.quiet)
+                .multilineTextAlignment(.leading)
+                .frame(minHeight: 44)
+            }
+            .buttonStyle(.pressable)
+            .accessibilityValue(isOpen ? "Expanded" : "Collapsed")
+            if isOpen {
+                ForEach(trips) { UnderwayRow(trip: $0, now: now) }
+            }
         }
     }
 }
