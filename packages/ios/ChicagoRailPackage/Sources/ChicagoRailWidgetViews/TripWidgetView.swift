@@ -8,7 +8,7 @@ struct TripWidgetView: View {
     let family: WidgetFamily
 
     /// How many trains each size has room for
-    static func choice(_ family: WidgetFamily) -> GlanceChoice {
+    nonisolated static func choice(_ family: WidgetFamily) -> GlanceChoice {
         switch family {
         case .systemMedium: .board(5)
         case .systemSmall, .accessoryRectangular: .running(3)
