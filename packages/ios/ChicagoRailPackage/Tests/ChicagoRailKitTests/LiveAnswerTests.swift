@@ -115,13 +115,25 @@ import Testing
         await #expect(throws: RailError.self) { try await soon.board(at: "CUS", day: Fixtures.day.adding(days: 1)) }
     }
 
-    @Test func nothingIsRememberedThatWillNotBeAskedAgain() async throws {
+    @Test func errorsAreNotRemembered() async throws {
         let cache = MemoryCache()
         let api = RailAPI(transport: FixtureTransport(), clock: Fixtures.clock, cache: cache)
-        _ = try await api.tripsUnderway(from: "CUS", to: "NAPERVILLE")
-        #expect(cache.count == 0)
         await #expect(throws: RailError.self) { try await api.train(tripID: "NOPE") }
         #expect(cache.count == 0)
+    }
+
+    /// They're asked for by the minute, but it's one question
+    @Test func trainsThatHaveLeftAreRemembered() async throws {
+        let cache = MemoryCache()
+        let online = RailAPI(transport: FixtureTransport(), clock: Fixtures.clock, cache: cache)
+        let left = try await online.tripsUnderway(from: "CUS", to: "NAPERVILLE").underway(now: Fixtures.now)
+        _ = try await online.trips(from: "CUS", to: "NAPERVILLE")
+        let later = Fixtures.now.adding(minutes: 5)
+        let remembered = try #require(offline(cache, at: later).remembered)
+        let still = try await remembered.tripsUnderway(from: "CUS", to: "NAPERVILLE").underway(now: later)
+        // 1253 has got to Naperville since
+        #expect(left.count == 5 && still.map(\.train.number) == ["1263", "1261", "1259", "1251"])
+        #expect(cache.count == 2)
     }
 
     @Test func filesKeepAnswersUntilTheyAreOld() throws {

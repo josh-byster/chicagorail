@@ -47,8 +47,10 @@ public struct RailAPI: Sendable {
         }
     }
 
+    /// Without `after` and `before`: the trains that left lately are the same question a minute later, and what has got
+    /// in since is left out of its answer anyway
     private static func cacheKey(_ url: URL) -> String {
-        url.absoluteString.replacing(#/^[a-z]+:\/\//#, with: "").replacing("/", with: "_")
+        url.absoluteString.replacing(#/(after|before)=[^&]*&?/#, with: "").replacing(#/^[a-z]+:\/\//#, with: "").replacing("/", with: "_")
     }
 
     /// How often to ask again while something is on screen
@@ -210,8 +212,7 @@ public struct RailAPI: Sendable {
             if let live = answer as? any LiveAnswer, clock.now.timeIntervalSince(live.generatedAt) > live.lasts {
                 throw RailError.unreachable
             }
-        } else if query["after"] == nil {
-            // One that asks about this very moment is never asked again
+        } else {
             cache?.set(response.body, forKey: Self.cacheKey(url))
         }
         return answer
