@@ -158,4 +158,19 @@ test.describe('Getting around', () => {
     await page.getByRole('button', { name: 'Back', exact: true }).click();
     await expect(page.getByRole('group', { name: 'Station trains' })).toBeFocused();
   });
+
+  test('typing in a search scrolls back up to its best match @phone', async ({ page }) => {
+    await at(page);
+    // Every real station, from the map's own list: too many to fit
+    await page.route('**/v1/stops?*', (route) => route.abort());
+    await page.goto('/?view=station');
+    const rows = page.getByRole('option');
+    await expect.poll(() => rows.count()).toBeGreaterThan(200);
+    const pane = page.locator('[data-pane]');
+    await pane.evaluate((el) => (el.scrollTop = 900));
+    await page.getByRole('combobox').pressSequentially('st');
+    await expect.poll(() => rows.count()).toBeLessThan(200);
+    expect(await pane.evaluate((el) => el.scrollTop)).toBe(0);
+    await expect(rows.first()).toBeInViewport();
+  });
 });

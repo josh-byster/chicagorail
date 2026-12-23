@@ -137,7 +137,11 @@ export function StationSearch({
   useLayoutEffect(() => {
     if (typed.current === query) return;
     typed.current = query;
-    (inline ? list.current?.closest('[data-pane]') : list.current)?.scrollTo?.({ top: 0 });
+    // Before it's drawn, but after cmdk, which scrolls to whichever row was picked out until now
+    const frame = requestAnimationFrame(() =>
+      (inline ? list.current?.closest('[data-pane]') : list.current)?.scrollTo?.({ top: 0 })
+    );
+    return () => cancelAnimationFrame(frame);
   }, [query, inline]);
   const { from: fromId, to: toId, date: dateString } = useHomeQuestion().question;
   const fixedId = field === 'to' ? fromId : toId;
