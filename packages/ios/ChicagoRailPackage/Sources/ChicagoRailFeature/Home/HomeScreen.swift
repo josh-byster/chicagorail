@@ -1,7 +1,7 @@
 import ChicagoRailKit
 import SwiftUI
 
-/// The start page: ways to find a train, then every one of Metra's that's running now
+/// The start page: search, and a line for each of the other ways in
 struct HomeScreen: View {
     @Environment(Rail.self) private var rail
     @Environment(Navigator.self) private var navigator
@@ -35,9 +35,9 @@ struct HomeScreen: View {
     private var start: some View {
         VStack(alignment: .leading, spacing: 20) {
             WaysIn()
-            Nearby()
-            AlertsLink()
-            LiveTrains()
+            if let error = rail.metraTrains.error, rail.metraTrains.answer == nil {
+                Notice(error) { Task { await rail.metraTrains.refresh() } }
+            }
             Text("Data from Metra and CTA. Not affiliated with either.")
                 .font(.footnote)
                 .foregroundStyle(Palette.quiet)
@@ -97,68 +97,47 @@ private struct SearchHeader: View {
     }
 }
 
-/// Planning a trip and finding stations nearby, side by side
+/// The ways in besides search, a line each: the map above already shows the trains
 private struct WaysIn: View {
     @Environment(Rail.self) private var rail
-    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        let layout = typeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 10))
-        layout {
-            NavigationLink(value: Screen.trip(from: nil, to: nil)) {
-                tile("Plan a trip", symbol: "arrow.triangle.swap")
+        VStack(spacing: 0) {
+            row(.trip(from: nil, to: nil), "Plan a trip", symbol: "arrow.triangle.swap")
+            row(.nearby, "Stations near me", symbol: "location")
+            if let trains = rail.metraTrains.answer?.vehicles.count, trains > 0 {
+                row(.liveTrains, "Live trains", symbol: "tram", note: "\(trains)")
             }
-            if rail.locator.coordinate == nil {
-                Button {
-                    Task { await rail.locator.find() }
-                } label: {
-                    tile("Near me", symbol: rail.locator.state == .denied ? "location.slash" : "location")
-                }
-                .disabled(rail.locator.state == .finding)
-                .accessibilityLabel("Stations near me")
+            if alerts > 0 {
+                let changed = rail.metraAlerts.answer?.trainChanges ?? 0
+                row(
+                    .alerts, "Alerts", symbol: "exclamationmark.triangle",
+                    note: changed == 0 ? "\(alerts)" : changed == 1 ? "1 train changed" : "\(changed) trains changed"
+                )
             }
+        }
+        .animation(.snappy, value: alerts)
+        .animation(.snappy, value: rail.metraTrains.answer == nil)
+    }
+
+    private var alerts: Int {
+        (rail.metraAlerts.answer?.alerts.count ?? 0) + (rail.lAlerts.answer?.alerts.count ?? 0)
+    }
+
+    private func row(_ screen: Screen, _ title: String, symbol: String, note: String? = nil) -> some View {
+        NavigationLink(value: screen) {
+            HStack(spacing: 14) {
+                Image(systemName: symbol).font(.system(size: 18, weight: .medium)).frame(width: 26)
+                Text(title).fontWeight(.medium)
+                Spacer(minLength: 8)
+                if let note { Ticking(note).font(.subheadline).foregroundStyle(Palette.quiet) }
+                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(Palette.quiet)
+            }
+            .multilineTextAlignment(.leading)
+            .frame(minHeight: 56)
         }
         .buttonStyle(.pressable)
-    }
-
-    private func tile(_ title: String, symbol: String) -> some View {
-        HStack(spacing: 12) {
-            Image(systemName: symbol)
-                .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(Palette.panel)
-                .frame(width: 34, height: 34)
-                .background(Palette.ink, in: .circle)
-            Text(title).font(.callout.weight(.semibold))
-        }
-        .card(14)
-    }
-}
-
-/// How many alerts there are, and how many are about particular trains
-private struct AlertsLink: View {
-    @Environment(Rail.self) private var rail
-
-    var body: some View {
-        let changed = rail.metraAlerts.answer?.trainChanges ?? 0
-        let count = (rail.metraAlerts.answer?.alerts.count ?? 0) + (rail.lAlerts.answer?.alerts.count ?? 0)
-        if count > 0 {
-            NavigationLink(value: Screen.alerts) {
-                HStack(spacing: 10) {
-                    Image(systemName: "exclamationmark.triangle").foregroundStyle(Palette.quiet)
-                    Text(count == 1 ? "1 alert" : "\(count) alerts").fontWeight(.medium)
-                    Spacer()
-                    if changed > 0 {
-                        Text(changed == 1 ? "1 train changed" : "\(changed) trains changed")
-                            .fontWeight(.medium)
-                            .foregroundStyle(Palette.warning)
-                    }
-                    Image(systemName: "chevron.right").imageScale(.small).foregroundStyle(Palette.quiet)
-                }
-                .font(.subheadline)
-                .card()
-            }
-            .buttonStyle(.pressable)
-        }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel([title, note].compactMap(\.self).joined(separator: ", "))
     }
 }

@@ -346,8 +346,6 @@ export function Home() {
     }));
   }, [openTrip]);
 
-  /** The question that's been answered: beside Back over the map, on its own line where Back shares its row with the header */
-  const answered = kind !== 'live' && !searching;
   const fields = (
     <TripFields
       onEdit={(field) => {
@@ -391,17 +389,24 @@ export function Home() {
   ) : (
     <>
       {!inPlace && (
-        <div className="sticky top-0 z-10 flex min-h-14 items-start gap-2 bg-panel px-4 py-1.5">
-          {back}
-          {mapOpen && answered && <div className="min-w-0 flex-1">{fields}</div>}
-          {!mapOpen && <Wordmark className="mr-auto self-center text-base" />}
+        <div className="sticky top-0 z-10 flex items-center gap-2 bg-panel px-4 pb-1 beside:pt-2">
+          <button
+            type="button"
+            onClick={goBack}
+            title="Back (Esc)"
+            className="pressable -ml-1 flex h-11 shrink-0 items-center gap-2 rounded-full pr-4 pl-2.5 text-[15px] font-medium outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50"
+          >
+            <ArrowLeft className="size-5" />
+            Back
+          </button>
+          {!mapOpen && <Wordmark className="mr-auto text-base" />}
           {mapToggle}
         </div>
       )}
       <div
         key={kind}
         data-way={inPlace ? undefined : (way ?? undefined)}
-        className={cn('screen relative flex flex-col gap-5 px-5 pb-6', !inPlace && 'pt-2')}
+        className={cn('screen relative flex flex-col gap-5 px-5 pb-6', !inPlace && 'pt-1')}
       >
         {kind === 'live' ? (
           live
@@ -438,7 +443,7 @@ export function Home() {
             ) : (
               <>
                 <div className="flex flex-col gap-4">
-                  {!mapOpen && fields}
+                  {fields}
                   {dateChooser}
                 </div>
                 {answers}

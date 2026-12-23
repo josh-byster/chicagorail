@@ -101,6 +101,8 @@ private struct Panel: View {
         case .station(let id, let day): StationScreen(id: id, day: day)
         case .trip(let from, let to, let day): TripScreen(from: from, to: to, day: day)
         case .train(let id, let day): TrainScreen(tripID: id, day: day)
+        case .nearby: NearbyScreen()
+        case .liveTrains: LiveTrainsScreen()
         case .alerts: AlertsScreen()
         }
     }
