@@ -11,7 +11,7 @@ struct FigureText: View {
     /// rest does when it's already large.
     init(_ figure: Figure, size: Double) {
         self.figure = figure
-        _size = ScaledMetric(wrappedValue: size, relativeTo: size > 30 ? .largeTitle : .body)
+        _size = ScaledMetric(wrappedValue: size, relativeTo: size >= 30 ? .largeTitle : .body)
     }
 
     var body: some View {
@@ -21,7 +21,7 @@ struct FigureText: View {
                 .tracking(-size * 0.03)
                 .contentTransition(.numericText(countsDown: true))
             if let unit = figure.unit {
-                Text(unit).font(.system(size: max(12, size * 0.38), weight: .semibold))
+                Text(unit).font(.system(size: max(13, size * 0.42), weight: .semibold))
             }
         }
         .monospacedDigit()
@@ -48,35 +48,46 @@ struct Ticking: View {
     }
 }
 
-/// When a train is expected, with the timetable's time crossed out before it, or under it, when that's different
+/// When a train is expected, with the timetable's time crossed out before it when that's different
 struct TimeText: View {
     let timing: Timing
-    var isStacked = false
 
     var body: some View {
-        Group {
-            if isStacked {
-                VStack(alignment: .trailing, spacing: 0) {
-                    expected
-                    replaced?.font(.caption)
-                }
-            } else {
-                HStack(spacing: 5) {
-                    replaced
-                    expected
-                }
+        HStack(spacing: 5) {
+            if let replaced = timing.replacedTime {
+                Text(ChicagoTime.clock(replaced)).strikethrough().fontWeight(.regular).foregroundStyle(Palette.quiet)
             }
+            Ticking(ChicagoTime.clock(timing.expected)).strikethrough(timing.isOff)
         }
         .monospacedDigit()
         .lineLimit(1)
     }
+}
 
-    private var expected: some View {
-        Ticking(ChicagoTime.clock(timing.expected)).strikethrough(timing.isOff)
+/// The second line of a train's row, "BNSF 1265 · 2 min late": how it's running is said only when that's not as planned
+struct TrainDetails: View {
+    let text: String
+    let news: String?
+    let tone: RunningStatus.Tone
+
+    init(_ text: String, status: RunningStatus, news: String? = nil) {
+        self.text = text
+        self.news = news ?? (status.isNews ? status.label : nil)
+        tone = status.tone
     }
 
-    private var replaced: Text? {
-        timing.replacedTime.map { Text(ChicagoTime.clock($0)).strikethrough().fontWeight(.regular).foregroundStyle(Palette.quiet) }
+    var body: some View {
+        Group {
+            if let news {
+                let colored = Text(news).fontWeight(.medium).foregroundStyle(tone.color)
+                if text.isEmpty { colored } else { Text("\(text) · \(colored)") }
+            } else {
+                Text(text)
+            }
+        }
+        .font(.footnote)
+        .monospacedDigit()
+        .foregroundStyle(Palette.quiet)
     }
 }
 

@@ -41,6 +41,12 @@ final class ChicagoRailUITests: XCTestCase {
         seeRow("Next: Train 1265, departs 5:12 PM, in 3 minutes, 2 minutes late")
         attach("trip")
 
+        // Another day is named by its date
+        open("?from=CUS&to=NAPERVILLE&date=2026-12-24", look)
+        see("More trains")
+        XCTAssertTrue(app.buttons["Day: Thursday, December 24"].exists)
+        attach("trip-tomorrow")
+
         open("?train=BNSF_BN1251_V2_B&service_date=2026-12-23", look)
         see("22 min late")
         attach("train-late")
@@ -62,8 +68,12 @@ final class ChicagoRailUITests: XCTestCase {
     func testSearchOpensAStation() {
         launch()
         app.textFields["Find a station, train or line"].tap()
-        see("Downtown")
+        see("All stations")
         attach("search-empty")
+        // Only pressing it asks where the rider is
+        app.buttons["Stations near me"].firstMatch.tap()
+        see("Near you")
+        attach("search-near")
         app.typeText("naper")
         attach("search")
         app.buttons.matching(contains("Naperville, Metra")).firstMatch.tap()

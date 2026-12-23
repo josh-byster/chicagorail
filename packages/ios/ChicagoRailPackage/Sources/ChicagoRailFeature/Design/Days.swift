@@ -19,12 +19,12 @@ struct DayMenu: View {
         } label: {
             HStack(spacing: 6) {
                 Image(systemName: "calendar")
-                Text(day.shortLabel(now: rail.now))
+                Text(day.shortDateLabel(now: rail.now))
                 Image(systemName: "chevron.down").imageScale(.small).foregroundStyle(Palette.quiet)
             }
             .chip()
         }
-        .accessibilityLabel("Day: \(day.label(now: rail.now))")
+        .accessibilityLabel("Day: \(day.dateLabel(now: rail.now))")
         .sensoryFeedback(.selection, trigger: day)
         .sheet(isPresented: $isPicking) {
             DayPicker(day: $day).presentationDetents([.medium, .large]).presentationBackground(Palette.panel)

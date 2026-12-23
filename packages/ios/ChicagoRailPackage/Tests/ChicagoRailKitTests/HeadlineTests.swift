@@ -32,8 +32,10 @@ import Testing
     @Test func readsLikeSentences() async throws {
         let board = try await api.board(at: Fixtures.naperville)
         #expect(board.departures.contains {
-            $0.spoken(now: Fixtures.now) == "Train 1251 to Aurora, BNSF, 5:40 PM, in 31 minutes, 22 minutes late"
+            $0.spoken(now: Fixtures.now) == "Train 1251 to Aurora, BNSF, 5:40 PM, in 31 minutes, 22 minutes late, scheduled 5:18 PM"
         })
+        let run = try await api.train(Fixtures.lateTrain)
+        #expect(run.stops.indices.contains { run.spoken($0) == "Naperville, 5:40 PM, scheduled 5:18 PM" })
         let trips = try await api.trips(from: "CUS", to: "NAPERVILLE")
         #expect(trips.trips[0].spoken(now: Fixtures.now).hasPrefix("Train 1265, departs 5:12 PM, in 3 minutes, 2 minutes late, scheduled 5:10 PM, arrives"))
         #expect(trips.trips[1].spoken(now: Fixtures.now) == "Train 1267, departs 5:20 PM, canceled")

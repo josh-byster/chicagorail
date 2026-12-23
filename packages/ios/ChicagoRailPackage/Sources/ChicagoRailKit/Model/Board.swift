@@ -78,6 +78,15 @@ public struct Departure: Hashable, Sendable, Identifiable {
     /// An L train can call twice, on its way to the Loop and back, so which call is part of it
     public var id: ID { ID(run: run, stopSequence: stopSequence) }
 
+    /// Under where it goes, with what's not beside it already: "5:40 PM" by the wait, "in 1 hr 9 min" by the time, and
+    /// which train on another day. `namesLine`: the station has several.
+    public func details(now: Date?, namesLine: Bool) -> String {
+        guard let now else { return train.label(on: line) }
+        let wait = timing.wait(now: now)
+        let when = timing.isOff ? nil : wait.minutes < 60 ? ChicagoTime.clock(timing.expected) : wait.phrase
+        return [namesLine ? line.badge : nil, when].compactMap(\.self).joined(separator: " · ")
+    }
+
     public struct ID: Hashable, Sendable {
         public let run: RunID
         public let stopSequence: Int

@@ -27,7 +27,6 @@ struct TripResults: View {
             }
             if let answer = search.answer, isUnderwayKnown {
                 if answer.lines.count > 1 { LineFilter(lines: answer.lines, selection: $lineID) }
-                AlertsCard(answer.alerts)
                 Clocked { now in
                     VStack(alignment: .leading, spacing: 14) { trips(answer, now) }
                 }
@@ -58,21 +57,24 @@ struct TripResults: View {
 
     @ViewBuilder private func trips(_ answer: TripSearch, _ now: Date) -> some View {
         let all = answer.upcoming(now: now, lineID: lineID)
-        let next = isToday ? answer.next(now: now, lineID: lineID) : nil
-        let split = next.flatMap { all.firstIndex(of: $0) } ?? (isToday ? all.count : 0)
-        let later = isToday ? Array(all.dropFirst(split + 1)) : all
+        let next = answer.next(now: now, lineID: lineID)
+        let split = next.flatMap { all.firstIndex(of: $0) } ?? all.count
+        let later = Array(all.dropFirst(split + 1))
         let left = isToday ? (underway.answer?.underway(now: now) ?? []).filter { lineID == nil || $0.line.id == lineID } : []
 
-        if !left.isEmpty { Underway(trips: left, now: now, isOpen: $showsUnderway) }
-        if all.isEmpty { noTrains }
-        if isToday {
-            // Canceled ones ahead of the one to catch, so it's clear why it's the next
-            ForEach(all.prefix(split)) { row($0, now) }
+        if !left.isEmpty || !answer.alerts.isEmpty {
+            VStack(alignment: .leading, spacing: 0) {
+                if !left.isEmpty { Underway(trips: left, now: now, isOpen: $showsUnderway) }
+                AlertsLine(answer.alerts)
+            }
         }
+        if all.isEmpty { noTrains }
+        // Canceled ones ahead of the one to catch, so it's clear why it's the next
+        ForEach(all.prefix(split)) { row($0, isToday ? now : nil) }
         if let next {
             VStack(alignment: .leading, spacing: 4) {
-                SectionTitle(title: "Next train")
-                NextTrip(trip: next, now: now)
+                if isToday { SectionTitle(title: "Next train") }
+                NextTrip(trip: next, now: isToday ? now : nil)
             }
             .arriving()
         }
@@ -82,7 +84,7 @@ struct TripResults: View {
                     Text(isToday ? "Later today" : "More trains").font(.title3.weight(.semibold)).accessibilityAddTraits(.isHeader)
                     Spacer()
                     // The L's list is only its next trains
-                    if let last = later.last, !from.isLStation {
+                    if let last = later.last(where: { $0.trouble == nil }), !from.isLStation {
                         Text("Last train \(ChicagoTime.clock(last.departure.expected))").font(.footnote).foregroundStyle(Palette.quiet)
                     }
                 }
@@ -111,10 +113,10 @@ struct TripResults: View {
 /// The one to catch: a row like the later ones, larger
 private struct NextTrip: View {
     let trip: Trip
-    let now: Date
+    /// Nil on another day, when there's nothing to count down to
+    let now: Date?
 
     var body: some View {
-        let wait = trip.departure.wait(now: now)
         NavigationLink(value: Screen.train(trip.run)) {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 14) {
@@ -122,14 +124,16 @@ private struct NextTrip: View {
                     Sides {
                         VStack(alignment: .leading, spacing: 3) {
                             TripTimes(trip: trip).font(.title3.weight(.semibold))
-                            TripDetails(trip.train.label(on: trip.line), status: trip.status)
+                            TrainDetails(trip.train.label(on: trip.line), status: trip.status)
                         }
                     } trailing: {
-                        // The time itself is already beside it, so an hour or more is still a wait
-                        if wait.minutes < 60 {
-                            FigureText(Figure(wait.text), size: 44)
-                        } else {
-                            Ticking(wait.phrase).font(.title3.weight(.semibold)).lineLimit(1)
+                        if let wait = now.map(trip.departure.wait(now:)) {
+                            // The time itself is already beside it, so an hour or more is still a wait
+                            if wait.minutes < 60 {
+                                FigureText(Figure(wait.text), size: 30)
+                            } else {
+                                Ticking(wait.phrase).font(.headline).lineLimit(1)
+                            }
                         }
                     }
                 }
@@ -144,7 +148,7 @@ private struct NextTrip: View {
         .buttonStyle(.pressable)
         .contextMenu { ShareLink(item: RailLink.train(trip.run).url) }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Next: " + trip.spoken(now: now) + trip.alerts.map { ". \($0.title)" }.joined())
+        .accessibilityLabel((now == nil ? "" : "Next: ") + trip.spoken(now: now) + trip.alerts.map { ". \($0.title)" }.joined())
         .accessibilityAddTraits(.isButton)
     }
 }
@@ -163,31 +167,6 @@ private struct TripTimes: View {
         .lineLimit(1)
         .minimumScaleFactor(0.6)
         .foregroundStyle(trip.trouble == nil ? Palette.ink : Palette.quiet)
-    }
-}
-
-/// "BNSF 1265 · 2 min late": how it's running is said only when that's not as planned
-private struct TripDetails: View {
-    let text: String
-    let news: String?
-    let tone: RunningStatus.Tone
-
-    init(_ text: String, status: RunningStatus, news: String? = nil) {
-        self.text = text
-        self.news = news ?? (status.isNews ? status.label : nil)
-        tone = status.tone
-    }
-
-    var body: some View {
-        Group {
-            if let news {
-                Text("\(text) · \(Text(news).fontWeight(.medium).foregroundStyle(tone.color))")
-            } else {
-                Text(text)
-            }
-        }
-        .font(.footnote)
-        .foregroundStyle(Palette.quiet)
     }
 }
 
@@ -211,7 +190,7 @@ private struct TripRow: View {
                                 Image(systemName: "exclamationmark.triangle").font(.footnote).foregroundStyle(Palette.warning)
                             }
                         }
-                        TripDetails(details, status: trip.status, news: missed)
+                        TrainDetails(details, status: trip.status, news: missed)
                     }
                     .multilineTextAlignment(.leading)
                 } trailing: {
@@ -251,20 +230,7 @@ private struct Underway: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Button {
-                withAnimation(.snappy) { isOpen.toggle() }
-            } label: {
-                HStack(spacing: 6) {
-                    Ticking("\(trips.count) \(trips.count == 1 ? "train" : "trains") already on the way")
-                    Image(systemName: "chevron.down").imageScale(.small).rotationEffect(.degrees(isOpen ? 180 : 0))
-                }
-                .font(.subheadline)
-                .foregroundStyle(Palette.quiet)
-                .multilineTextAlignment(.leading)
-                .frame(minHeight: 44)
-            }
-            .buttonStyle(.pressable)
-            .accessibilityValue(isOpen ? "Expanded" : "Collapsed")
+            FoldButton(title: "\(trips.count) \(trips.count == 1 ? "train" : "trains") already on the way", isOpen: $isOpen)
             if isOpen {
                 ForEach(trips) { UnderwayRow(trip: $0, now: now) }
             }

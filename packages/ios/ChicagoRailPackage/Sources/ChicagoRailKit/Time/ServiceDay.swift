@@ -45,6 +45,16 @@ public struct ServiceDay: RawRepresentable, Hashable, Comparable, Sendable {
         relativeLabel(now: now) ?? formatted("MMM d")
     }
 
+    /// "Today" or "Thursday, December 24": which day it is that's shown, where "Tomorrow" would leave it to be worked out
+    public func dateLabel(now: Date) -> String {
+        self == ServiceDay(containing: now) ? "Today" : formatted("EEEE, MMMM d")
+    }
+
+    /// "Today" or "Thu, Dec 24"
+    public func shortDateLabel(now: Date) -> String {
+        self == ServiceDay(containing: now) ? "Today" : formatted("EEE, MMM d")
+    }
+
     public static func < (a: ServiceDay, b: ServiceDay) -> Bool {
         a.rawValue < b.rawValue
     }

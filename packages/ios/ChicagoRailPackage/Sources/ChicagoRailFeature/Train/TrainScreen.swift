@@ -51,7 +51,7 @@ struct TrainScreen: View {
                     .card()
                 }
                 LineDiagram(run: run).arriving(2)
-                AlertsCard(run.lineAlerts)
+                AlertsLine(run.lineAlerts)
                 if run.isRunning, !run.isTracked {
                     Text("This train isn’t reporting where it is, so its place is by the timetable.")
                         .font(.footnote).foregroundStyle(Palette.quiet)

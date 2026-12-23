@@ -41,7 +41,7 @@ struct StationScreen: View {
                 }
                 choices
                 if let board = board.answer {
-                    AlertsCard(board.alerts)
+                    AlertsLine(board.alerts)
                     Clocked { now in trains(board, now) }
                 } else if let error = board.error {
                     Notice(error) { board.retry() }

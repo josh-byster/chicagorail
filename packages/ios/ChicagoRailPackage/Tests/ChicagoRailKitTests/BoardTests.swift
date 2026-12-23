@@ -120,6 +120,19 @@ private func minutes(_ minutes: Double) -> String { now.adding(minutes: minutes)
 }
 
 @Suite struct BoardTests {
+    /// Under where it goes: what the figure beside it doesn't say
+    @Test func aRowSaysEachThingOnce() async throws {
+        let departures = try await board(
+            event("1", on: "BNSF", minutes(4)), event("2", on: "BNSF", minutes(69)), event("3", on: "BNSF", minutes(5), realtime("canceled"))
+        ).departures
+        func details(_ id: String, namesLine: Bool = false) -> String? {
+            departures.first { $0.train.tripID == id }?.details(now: now, namesLine: namesLine)
+        }
+        #expect(details("1") == "5:04 PM" && details("1", namesLine: true) == "BNSF · 5:04 PM")
+        #expect(details("2") == "in 1 hr 9 min")
+        #expect(details("3") == "" && details("3", namesLine: true) == "BNSF")
+    }
+
     @Test func aRecordedBoardShowsEveryState() async throws {
         let board = try await api.board(at: Fixtures.naperville)
         func status(_ number: String) -> String? { board.departures.first { $0.train.number == number }?.timing.status.label }

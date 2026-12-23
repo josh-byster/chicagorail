@@ -20,7 +20,7 @@ struct TrainHeader: View {
     }
 
     private var from: String {
-        let day = run.day == rail.today || run.isRunning ? "" : " · \(run.day.label(now: rail.now))"
+        let day = run.day == rail.today || run.isRunning ? "" : " · \(run.day.dateLabel(now: rail.now))"
         return "from \(run.origin.station.shortName)\(day)"
     }
 
@@ -43,7 +43,7 @@ struct TrainHeader: View {
                         StatusText(status: run.status).font(.subheadline)
                     }
                     if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
-                    FigureText(headline.figure, size: headline.figure.unit == "min" ? 72 : 52).layoutPriority(1)
+                    FigureText(headline.figure, size: 36).layoutPriority(1)
                 }
                 journey(now)
             }

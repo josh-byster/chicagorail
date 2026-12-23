@@ -1,8 +1,8 @@
 import ChicagoRailKit
 import SwiftUI
 
-/// Alerts folded into one row, which opens where it is
-struct AlertsCard: View {
+/// Alerts folded into one quiet line, which opens where it is
+struct AlertsLine: View {
     let title: String
     let alerts: [ServiceAlert]
     @State private var isOpen = false
@@ -15,30 +15,41 @@ struct AlertsCard: View {
     var body: some View {
         if !alerts.isEmpty {
             VStack(alignment: .leading, spacing: 0) {
-                Button {
-                    withAnimation(.snappy) { isOpen.toggle() }
-                } label: {
-                    HStack(spacing: 10) {
-                        Image(systemName: "exclamationmark.triangle").foregroundStyle(Palette.quiet)
-                        Text(title).fontWeight(.medium)
-                        Spacer()
-                        Image(systemName: "chevron.down")
-                            .imageScale(.small)
-                            .foregroundStyle(Palette.quiet)
-                            .rotationEffect(.degrees(isOpen ? 180 : 0))
-                    }
-                    .font(.subheadline)
-                    .frame(minHeight: 48)
-                }
-                .buttonStyle(.pressable)
-                .accessibilityValue(isOpen ? "Open" : "Closed")
+                FoldButton(title: title, symbol: "exclamationmark.triangle", isOpen: $isOpen)
                 if isOpen {
                     ForEach(alerts) { AlertRow(alert: $0) }
                 }
             }
-            .padding(.horizontal, 16)
-            .background(Palette.card, in: .rect(cornerRadius: 20))
         }
+    }
+}
+
+/// A line that opens what's under it
+struct FoldButton: View {
+    let title: String
+    var symbol: String?
+    @Binding var isOpen: Bool
+
+    var body: some View {
+        Button {
+            withAnimation(.snappy) { isOpen.toggle() }
+        } label: {
+            HStack(spacing: 10) {
+                if let symbol { Image(systemName: symbol) }
+                Ticking(title)
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.down").imageScale(.small).rotationEffect(.degrees(isOpen ? 180 : 0))
+            }
+            .font(.subheadline)
+            .foregroundStyle(Palette.quiet)
+            .multilineTextAlignment(.leading)
+            .frame(minHeight: 44)
+        }
+        .buttonStyle(.pressable)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(title)
+        .accessibilityValue(isOpen ? "Expanded" : "Collapsed")
+        .accessibilityAddTraits(.isButton)
     }
 }
 

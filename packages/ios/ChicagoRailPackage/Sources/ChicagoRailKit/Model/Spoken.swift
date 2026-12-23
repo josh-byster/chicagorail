@@ -28,19 +28,25 @@ extension Wait {
     }
 }
 
+extension Timing {
+    /// "scheduled 5:18 PM" when that's not when it comes. On screen there's only the time to go by.
+    fileprivate var spokenSchedule: String? { replacedTime.map { "scheduled \(ChicagoTime.clock($0))" } }
+}
+
 private func sentence(_ parts: String?...) -> String {
     parts.compactMap(\.self).filter { !$0.isEmpty }.joined(separator: ", ")
 }
 
 extension Departure {
-    /// "Train 1251 to Aurora, BNSF, 5:40 PM, in 31 minutes, 22 minutes late". Without `now` there's no wait.
+    /// "Train 1251 to Aurora, BNSF, 5:40 PM, in 31 minutes, 22 minutes late, scheduled 5:18 PM". Without `now` there's no wait.
     public func spoken(now: Date?) -> String {
         sentence(
             train.number.map { "Train \($0) to \(train.headsign)" } ?? "\(line.name) to \(train.headsign)",
             train.number == nil ? nil : line.badge,
             ChicagoTime.clock(timing.expected),
             timing.isOff ? nil : now.map { timing.wait(now: $0).spoken },
-            timing.status.spoken
+            timing.status.spoken,
+            timing.spokenSchedule
         )
     }
 }
@@ -60,7 +66,7 @@ extension Trip {
             "departs \(ChicagoTime.clock(departure.expected))",
             trouble == nil ? now.map { departure.wait(now: $0).spoken } : nil,
             status.spoken,
-            trouble == nil ? departure.replacedTime.map { "scheduled \(ChicagoTime.clock($0))" } : nil,
+            trouble == nil ? departure.spokenSchedule : nil,
             trouble == nil ? "arrives \(ChicagoTime.clock(arrival.expected))" : nil
         )
     }
@@ -84,13 +90,13 @@ extension Vehicle {
 }
 
 extension TrainRun {
-    /// One stop: "Naperville, 5:40 PM, next stop"
+    /// One stop: "Naperville, 5:40 PM, scheduled 5:18 PM, next stop"
     public func spoken(_ index: Int) -> String {
         let stop = stops[index]
         return sentence(
             stop.station.shortName,
             ChicagoTime.clock(stop.timing.expected),
-            stop.timing.isOff ? stop.timing.status.spoken : nil,
+            stop.timing.isOff ? stop.timing.status.spoken : stop.timing.spokenSchedule,
             phase(of: index) == .next ? "next stop" : phase(of: index) == .passed ? "passed" : nil
         )
     }

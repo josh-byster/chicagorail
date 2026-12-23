@@ -170,7 +170,9 @@ private struct StopRow: View {
                     if stop.timing.status == .skipped { StatusText(status: .skipped).font(.footnote) }
                 }
                 Spacer(minLength: 0)
-                TimeText(timing: stop.timing, isStacked: true)
+                Ticking(ChicagoTime.clock(stop.timing.expected))
+                    .strikethrough(stop.timing.isOff)
+                    .lineLimit(1)
                     .font(.subheadline.weight(isNext ? .bold : isQuiet ? .regular : .medium))
                     .foregroundStyle(isQuiet ? Palette.quiet : Palette.ink)
             }

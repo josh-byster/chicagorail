@@ -82,8 +82,8 @@ private struct StationNextRow: View {
         } trailing: {
             if let next {
                 VStack(alignment: .farSide(typeSize), spacing: 2) {
-                    FigureText(next.timing.figure(now: now), size: 21)
-                    StatusText(status: next.timing.status).font(.footnote)
+                    FigureText(next.timing.figure(now: now), size: 22)
+                    if next.timing.status.isNews || next.timing.status == .live { StatusText(status: next.timing.status).font(.footnote) }
                 }
             } else {
                 Text(board.answer != nil ? "No more today" : board.error != nil ? "Couldn’t check" : "")

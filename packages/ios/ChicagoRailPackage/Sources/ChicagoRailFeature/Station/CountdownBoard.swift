@@ -76,7 +76,7 @@ private struct Sign: View {
             } trailing: {
                 HStack(spacing: 8) {
                     if countdown.isLive { LiveDot() }
-                    FigureText(Figure(countdown.wait), size: 32)
+                    FigureText(Figure(countdown.wait), size: 30)
                 }
             }
             .frame(minHeight: 60)
