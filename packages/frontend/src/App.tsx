@@ -1,10 +1,7 @@
 import { BrowserRouter, Routes, Route, Navigate, useParams, useSearchParams } from 'react-router-dom';
-import { Header } from './components/Header';
-import { Footer } from './components/Footer';
 import { StationPickerProvider } from './components/StationPicker';
 import { homePath, type HomeQuery } from './lib/links';
 import { Home } from './pages/Home';
-import { Saved } from './pages/Saved';
 
 /** Old pages, now all the home page. `names`: what each of their parameters is called now */
 function OldPage({ names }: { names: Record<string, Exclude<keyof HomeQuery, 'view'>> }) {
@@ -20,11 +17,13 @@ function App() {
     <BrowserRouter>
       <StationPickerProvider>
         <div className="flex min-h-screen flex-col bg-background">
-          <Header />
           <main id="main-content" className="flex-1">
             <Routes>
-              <Route path="/" element={<Home />} />
-              <Route path="/saved" element={<Saved />} />
+              {/* One element for both, so the map stays as it is between them */}
+              <Route element={<Home />}>
+                <Route path="/" element={null} />
+                <Route path="/saved" element={null} />
+              </Route>
               <Route path="/train/:tripId" element={<OldPage names={{ from: 'from', to: 'to', date: 'date', route: 'route', service_date: 'service_date' }} />} />
               {/* Redirects from old routes for backwards compatibility */}
               <Route path="/departures" element={<OldPage names={{ stop: 'from', date: 'date', route: 'route' }} />} />
@@ -35,7 +34,6 @@ function App() {
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
           </main>
-          <Footer />
         </div>
       </StationPickerProvider>
     </BrowserRouter>

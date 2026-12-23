@@ -24,7 +24,7 @@ function RailLines() {
 
   return (
     <svg
-      className="ticket-lines max-h-[60px] w-[43%] shrink-0"
+      className="ticket-lines max-h-[52px] w-[43%] shrink-0"
       data-ready={ready}
       viewBox="0 0 200 110"
       preserveAspectRatio="xMaxYMid meet"
@@ -64,8 +64,8 @@ export function TripTicket({ selectedDate, isToday, isTomorrow, onDateChange, on
   const today = calendarDate(chicagoToday());
   return (
     <Card className="overflow-hidden">
-      <CardHeader className="h-[76px] py-0 pr-0 sm:pr-0">
-        <h1 className="text-[22px] font-semibold tracking-tight">Plan a trip</h1>
+      <CardHeader className="h-16 py-0 pr-0 sm:px-4 sm:pr-0">
+        <h2 className="text-lg font-semibold tracking-tight">Plan a trip</h2>
         <RailLines />
       </CardHeader>
       <div className="px-4">
@@ -75,10 +75,10 @@ export function TripTicket({ selectedDate, isToday, isTomorrow, onDateChange, on
           onEdit={(field) => onEnter(field === 'from' ? 'trip' : 'destination')}
         />
       </div>
-      <CardFooter className="border-t-0 py-4 sm:px-4">
+      <CardFooter className="border-t-0 px-4 py-4 sm:px-4">
         <Popover open={open} onOpenChange={setOpen}>
           <PopoverTrigger asChild>
-            <Button variant="secondary" size="lg">
+            <Button variant="secondary" className="h-11">
               <CalendarDays data-icon="inline-start" />
               {isToday ? 'Today' : isTomorrow ? 'Tomorrow' : format(selectedDate, 'MMM d')}
               <ChevronDown data-icon="inline-end" />
@@ -98,7 +98,7 @@ export function TripTicket({ selectedDate, isToday, isTomorrow, onDateChange, on
             />
           </PopoverContent>
         </Popover>
-        <Button size="lg" className="group/find flex-1" onClick={() => onEnter('trip')}>
+        <Button className="group/find h-11 flex-1" onClick={() => onEnter('trip')}>
           Find trains
           <ArrowRight data-icon="inline-end" className="motion-safe:transition-transform motion-safe:group-hover/find:translate-x-1" />
         </Button>

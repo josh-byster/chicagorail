@@ -1,55 +1,29 @@
-/**
- * Footer component
- *
- * Displays data attribution and last update time.
- */
+/** The small print under the start page and Saved: where times come from, and how fresh the schedule is */
 
-import { useLocation } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { queries } from '@/lib/queries';
 import { AGENCY_TIME_ZONE } from '@/lib/time';
 
-function formatLastUpdated(isoString: string): string {
-  return new Date(isoString).toLocaleString('en-US', {
-    timeZone: AGENCY_TIME_ZONE,
-    month: 'short',
-    day: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-    timeZoneName: 'short',
-  });
-}
+const loaded = new Intl.DateTimeFormat('en-US', {
+  timeZone: AGENCY_TIME_ZONE,
+  month: 'short',
+  day: 'numeric',
+  hour: 'numeric',
+  minute: '2-digit',
+});
 
 export function Footer() {
-  const { pathname } = useLocation();
-  const { data: lastUpdated } = useQuery({ ...queries.scheduleLoadedAt(), enabled: pathname !== '/' });
-  if (pathname === '/') return null;
-
+  const { data: loadedAt } = useQuery(queries.scheduleLoadedAt());
   return (
-    <footer className="mt-auto" role="contentinfo">
-      <div className="mx-auto w-full max-w-6xl px-4 pb-8 sm:px-6">
-        <div className="flex flex-col gap-1 border-t pt-5 text-xs text-muted-foreground sm:flex-row sm:justify-between">
-          <p>
-            Data from{' '}
-            <a
-              href="https://metra.com"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="font-medium underline underline-offset-4 hover:text-foreground"
-            >
-              Metra
-            </a>{' '}
-            and CTA
-            {lastUpdated && (
-              <>
-                {' '}
-                &middot; schedule <time dateTime={lastUpdated}>{formatLastUpdated(lastUpdated)}</time>
-              </>
-            )}
-          </p>
-          <p>Not affiliated with Metra, CTA or the RTA.</p>
-        </div>
-      </div>
-    </footer>
+    <p className="mx-auto mt-auto w-full max-w-xl px-5 pt-3 pb-5 text-xs leading-relaxed text-muted-foreground">
+      Times come from Metra’s and CTA’s GTFS feeds and CTA’s Train Tracker, and can change. Not affiliated with Metra or
+      CTA.
+      {loadedAt && (
+        <>
+          {' '}
+          Schedule loaded <time dateTime={loadedAt}>{loaded.format(new Date(loadedAt))}</time>.
+        </>
+      )}
+    </p>
   );
 }

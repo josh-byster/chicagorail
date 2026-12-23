@@ -100,7 +100,7 @@
   --hairline: var(--border);
   --hairline-strong: oklch(0.871 0.006 286.286);
   --ink-subtle: oklch(0.442 0.017 285.786);
-  --success: oklch(0.596 0.145 163.225);
+  --success: oklch(0.5 0.12 160);
   --map-ground: #eceded;
   /* Pills floating on the map */
   --glass: #ffffff;
@@ -108,7 +108,7 @@
   --panel-edge: 0 0 0 1px rgb(0 0 0 / 7%), 0 2px 8px rgb(0 0 0 / 6%);
   --map-station: oklch(1 0 0);
   --map-ink: oklch(0.21 0.006 285.885);
-  --warning: oklch(0.666 0.179 58.318);
+  --warning: oklch(0.54 0.145 48);
   --chart-1: oklch(0.872 0.007 219.6);
   --chart-2: oklch(0.56 0.021 213.5);
   --chart-3: oklch(0.45 0.017 213.2);
@@ -212,16 +212,6 @@
   }
 }
 
-/* Animate a new screen once. Cached results stay opaque during in-place changes. */
-@media (prefers-reduced-motion: no-preference) {
-  .detail-content {
-    animation: detail-enter 180ms cubic-bezier(.2,.8,.25,1);
-  }
-}
-
-@keyframes detail-enter {
-  from { transform: translateY(5px); }
-  to { transform: translateY(0); }
 }
 
 /* Surfaces over the map: solid, with a hairline to set them off. Nothing blurs and nothing shows through. */
@@ -317,46 +307,6 @@
 
 .dark .maplibregl-map .maplibregl-ctrl-attrib-button {
   filter: invert(1);
-}
-
-/* Moving between screens: the pane slides its contents in; the map and page stay put */
-::view-transition-old(root),
-::view-transition-new(root) {
-  animation: none;
-}
-
-::view-transition-group(pane) {
-  animation-duration: 0.32s;
-  animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-::view-transition-old(pane) {
-  animation: pane-out 0.14s ease-in both;
-}
-
-::view-transition-new(pane) {
-  animation: pane-in 0.32s cubic-bezier(0.16, 1, 0.3, 1) both;
-}
-
-@keyframes pane-out {
-  to {
-    opacity: 0;
-  }
-}
-
-@keyframes pane-in {
-  from {
-    opacity: 0;
-    transform: translateY(6px);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  ::view-transition-group(*),
-  ::view-transition-old(*),
-  ::view-transition-new(*) {
-    animation: none !important;
-  }
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -528,4 +478,55 @@
     opacity: 0;
     transform: scale(0.4);
   }
+}
+
+/* ---- Start, shell and Saved ---- */
+
+/* A new screen comes in from the side it's on: deeper from the right, back from the left */
+@media (prefers-reduced-motion: no-preference) {
+  .screen[data-way] {
+    animation: screen-in var(--t-move) var(--ease-out);
+  }
+  .screen[data-way='back'] {
+    --from: -40px;
+  }
+
+  .saved-sketch path[pathLength] {
+    stroke-dasharray: 1;
+    animation: rail-draw 600ms 120ms var(--ease-move) both;
+  }
+  .saved-sketch-mark {
+    transform-box: fill-box;
+    transform-origin: top;
+    animation: rail-stop var(--t-move) 620ms var(--ease-spring) both;
+  }
+  details[open] > .unfold {
+    animation: unfold var(--t-quick) var(--ease-out);
+  }
+}
+@keyframes screen-in {
+  from {
+    opacity: 0;
+    translate: var(--from, 40px) 0;
+  }
+}
+@keyframes unfold {
+  from {
+    opacity: 0;
+    translate: 0 -6px;
+  }
+}
+
+/* A line's color as a thin mark. In the dark the darkest lines (Heritage, Brown) are lightened, as on the map. */
+.line-stroke {
+  stroke: var(--line);
+}
+.line-fill {
+  background: var(--line);
+}
+.dark .line-stroke {
+  stroke: oklch(from var(--line) max(l, 0.52) c h);
+}
+.dark .line-fill {
+  background: oklch(from var(--line) max(l, 0.52) c h);
 }

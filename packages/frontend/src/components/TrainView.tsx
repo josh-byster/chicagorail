@@ -186,7 +186,7 @@ export function TrainView({ tripId, serviceDate, onStationSelect, onBack, action
         )}
       </div>
 
-      <div className="detail-content flex flex-col gap-5 px-5 pt-5 pb-8">
+      <div className="flex flex-col gap-5 px-5 pt-5 pb-8">
         {trip.alerts.length > 0 && <TrainAlerts alerts={trip.alerts} />}
         <LineDiagram
           trip={trip}
