@@ -4,11 +4,11 @@ import { HandlersLayer } from "@chicagorail/api/Handlers"
 import { CtaFeed } from "@chicagorail/api/CtaFeed"
 import { RealtimeFeed } from "@chicagorail/api/RealtimeFeed"
 import { ScheduleFeed } from "@chicagorail/api/ScheduleFeed"
-import { Effect, Layer, Option, Result } from "effect"
+import { Effect, Fiber, Layer, Option, Result } from "effect"
 import { McpProtocol, McpServer, McpTest } from "effect/ai"
 import { TestClock } from "effect/testing"
-import { HttpServer } from "effect/http"
-import { HttpApiMiddleware, HttpApiTest } from "effect/http-api"
+import { HttpClient, HttpServer } from "effect/http"
+import { HttpApiClient, HttpApiMiddleware, HttpApiTest } from "effect/http-api"
 import { at, build, files } from "../../transit/test/support/fixture.ts"
 import { Rail } from "../src/Rail.ts"
 import { INSTRUCTIONS } from "../src/Server.ts"
@@ -27,12 +27,12 @@ const RailTest = Layer.effect(Rail, HttpApiTest.groups(Api, ["schedule", "servic
   Layer.provide(Layer.mergeAll(ScheduleFeed.layerStatic(railFeed), RealtimeFeed.layerStatic(Option.none()), CtaFeed.layerStatic()))
 )
 
-const registrations = McpServer.toolkit(RailToolkit).pipe(Layer.provide(RailToolkitLayer), Layer.provide(RailTest))
-
-const client = McpTest.makeClient(registrations, {
-  protocols: [McpProtocol.v2025_06_18],
-  instructions: INSTRUCTIONS
-})
+const clientFor = (rail: Layer.Layer<Rail>) =>
+  McpTest.makeClient(McpServer.toolkit(RailToolkit).pipe(Layer.provide(RailToolkitLayer), Layer.provide(rail)), {
+    protocols: [McpProtocol.v2025_06_18],
+    instructions: INSTRUCTIONS
+  })
+const client = clientFor(RailTest)
 
 type Structured = Record<string, unknown> & {
   readonly trips?: ReadonlyArray<Record<string, unknown>>
@@ -99,6 +99,19 @@ describe("MCP tools", () => {
       const { body, isError } = yield* call("next_departures", { station: "Hogwarts" })
       assert.isTrue(isError)
       assert.strictEqual(body["error"], "station_not_found")
+    }).pipe(Effect.scoped))
+
+  it.effect("says the API is unavailable when it doesn't answer, instead of leaving the assistant waiting", () =>
+    Effect.gen(function*() {
+      const hanging = HttpApiClient.make(Api, { baseUrl: "http://api.test" }).pipe(
+        Effect.provideService(HttpClient.HttpClient, HttpClient.make(() => Effect.never))
+      )
+      const mcp = yield* clientFor(Layer.effect(Rail, hanging))
+      const asking = yield* Effect.forkChild(mcp.callTool({ name: "list_lines", arguments: {} }))
+      yield* TestClock.adjust("10 seconds")
+      const { content, isError } = yield* Fiber.join(asking)
+      assert.isTrue(isError)
+      assert.include(content.flatMap((c) => (c.type === "text" ? [c.text] : [])).join(""), "unavailable")
     }).pipe(Effect.scoped))
 
   it.effect("rejects an unknown line", () =>

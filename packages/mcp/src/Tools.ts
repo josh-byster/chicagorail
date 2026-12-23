@@ -6,7 +6,7 @@
 import { InstantParam } from "@chicagorail/api/Api"
 import type * as Model from "@chicagorail/api/Model"
 import { RouteId, StationNames, Time, TripId } from "@chicagorail/transit"
-import { Effect, Option, Schema } from "effect"
+import { Duration, Effect, Option, Schema } from "effect"
 import { Tool, Toolkit } from "effect/ai"
 import { Rail } from "./Rail.ts"
 
@@ -270,6 +270,9 @@ const toToolError = (e: { readonly _tag: string; readonly message?: string }): T
   }
 }
 
+/** The API answers in well under a second, or something is wrong with it */
+const API_TIMEOUT = Duration.seconds(10)
+
 const decodeRouteId = Schema.decodeUnknownOption(RouteId)
 const decodeTripId = Schema.decodeUnknownOption(TripId)
 
@@ -277,7 +280,7 @@ export const RailToolkitLayer = RailToolkit.toLayer(Effect.gen(function*() {
   const rail = yield* Rail
 
   const call = <A, E extends { readonly _tag: string; readonly message?: string }>(effect: Effect.Effect<A, E>) =>
-    Effect.mapError(effect, toToolError)
+    Effect.mapError(Effect.timeout(effect, API_TIMEOUT), toToolError)
 
   const lineId = (line: string | undefined) =>
     line === undefined ? Effect.succeed(undefined) : Option.match(decodeRouteId(line.trim().toUpperCase()), {
