@@ -65,6 +65,8 @@ export function TripsResults({
   const { go } = useSteps();
   const { trips, alerts, error, updatedAt, live, retry, isFetching } = useDirectTrips(from, to, date);
   const now = useNow();
+  // When the next train leaves, the one after it comes in as the rows under it glide up
+  const ahead = useFlip<HTMLDivElement>();
   const next = trips
     ? nextTrip(trips.filter((t) => !routeId || t.route.route_id === routeId), isToday ? now : -Infinity)
     : null;
@@ -157,18 +159,22 @@ export function TripsResults({
       <LineAlerts alerts={alerts} />
 
       {(missed.length > 0 || next) && (
-        <div className="flex flex-col gap-1">
+        <div ref={ahead} className="relative flex flex-col gap-1">
           {missed.length > 0 && (
             <ul aria-label="Not running">
               {missed.map((trip) => (
-                <li key={keyOf(trip)}>
+                <li key={keyOf(trip)} data-flip={keyOf(trip)}>
                   <TripRow trip={trip} {...rowProps} onOpen={() => openTrain(trip)} />
                   <TrainAlerts alerts={trip.alerts} />
                 </li>
               ))}
             </ul>
           )}
-          {next && <NextTrain key={keyOf(next)} trip={next} now={isToday ? now : null} onOpen={() => openTrain(next)} />}
+          {next && (
+            <div key={keyOf(next)} data-flip={keyOf(next)}>
+              <NextTrain trip={next} now={isToday ? now : null} onOpen={() => openTrain(next)} />
+            </div>
+          )}
         </div>
       )}
 
