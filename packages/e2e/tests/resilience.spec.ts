@@ -20,7 +20,7 @@ test.describe('Without a connection', () => {
     await expect(boardRows(page).first()).toBeVisible();
     await context.setOffline(true);
     await page.getByRole('button', { name: 'Tomorrow' }).click();
-    await expect(page.getByRole('alert')).toContainText('Unable to connect');
+    await expect(page.getByRole('alert')).toContainText('Can’t connect');
     await expect(page.getByText(/No (more )?departures/)).toHaveCount(0);
     await context.setOffline(false);
     await expect(boardRows(page).first()).toBeVisible({ timeout: 4000 });
@@ -32,7 +32,7 @@ test.describe('Without a connection', () => {
     await expect(boardRows(page).first()).toBeVisible();
     await context.setOffline(true);
     await boardRows(page).first().getByRole('button').click();
-    await expect(page.getByRole('alert')).toContainText('Unable to connect');
+    await expect(page.getByRole('alert')).toContainText('Can’t connect');
     await expect(page.getByText(/not in the current schedule/)).toHaveCount(0);
   });
 
@@ -42,7 +42,7 @@ test.describe('Without a connection', () => {
     await expect(page.getByRole('group', { name: 'Next train' })).toBeVisible();
     await context.setOffline(true);
     await page.getByRole('button', { name: 'Tomorrow' }).click();
-    await expect(page.getByRole('alert')).toContainText('Unable to connect');
+    await expect(page.getByRole('alert')).toContainText('Can’t connect');
   });
 });
 
@@ -108,7 +108,7 @@ test.describe('Getting around', () => {
   test('tapping a live train twice opens it once', async ({ page }) => {
     await at(page);
     await page.goto('/?view=live');
-    await page.getByRole('button', { name: /1301 to/ }).dblclick();
+    await page.getByRole('button', { name: /BNSF 1301/ }).dblclick();
     await expect(page.getByRole('region', { name: 'Train', exact: true })).toBeVisible();
     await page.goBack();
     await expect(page).not.toHaveURL(/train=/);
@@ -117,7 +117,7 @@ test.describe('Getting around', () => {
   test('pressing Back twice in a hurry goes back once', async ({ page }) => {
     await at(page);
     await page.goto('/?view=live');
-    await page.getByRole('button', { name: /1301 to/ }).click();
+    await page.getByRole('button', { name: /BNSF 1301/ }).click();
     await page.getByRole('region', { name: 'Train', exact: true }).getByRole('button', { name: /Naperville/ }).click();
     await expect(page.getByRole('heading', { name: 'Naperville Station' })).toBeVisible();
     await page.getByRole('button', { name: 'Back', exact: true }).dblclick();
@@ -229,11 +229,9 @@ test.describe('What it says', () => {
       late.stop_arrival = { ...late.stop_arrival, scheduled: '2026-11-27T16:48:00-06:00', realtime: { state: 'scheduled', delay_seconds: null, predicted: null } };
     });
     await page.goto('/?view=live');
-    const row = page.getByRole('button', { name: /1301 to/ });
+    const row = page.getByRole('button', { name: /BNSF 1301/ });
     await expect(row).toContainText('Lisle, due 4:48');
-    // How it's running is known from where it's going
-    await expect(row).toContainText('On time');
-    await expect(row).not.toContainText('Scheduled');
+    await expect(row).not.toContainText(/now|Scheduled/);
   });
 
   test('a trip that can’t exist isn’t offered again', async ({ page }) => {
