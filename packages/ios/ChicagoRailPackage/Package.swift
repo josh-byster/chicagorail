@@ -4,7 +4,7 @@ import PackageDescription
 
 let package = Package(
     name: "ChicagoRailFeature",
-    platforms: [.iOS(.v17)],
+    platforms: [.iOS(.v18)],
     products: [
         // The API, the display rules and what riders saved: for the app and its widgets. Foundation only.
         .library(name: "ChicagoRailKit", targets: ["ChicagoRailKit"]),
@@ -24,16 +24,13 @@ let package = Package(
 
 // The screens need SwiftUI, so on Linux this package is the Kit alone and `swift test` works there
 #if !os(Linux)
-package.products += [
-    .library(name: "ChicagoRailFeature", targets: ["ChicagoRailFeature"]),
-    .library(name: "ChicagoRailShared", targets: ["ChicagoRailShared"]),
-]
+package.products.append(.library(name: "ChicagoRailFeature", targets: ["ChicagoRailFeature"]))
 package.targets += [
-    .target(name: "ChicagoRailShared"),
     .target(
         name: "ChicagoRailFeature",
-        dependencies: ["ChicagoRailShared", "ChicagoRailKit", "ChicagoRailFixtures"]
+        dependencies: ["ChicagoRailKit", "ChicagoRailFixtures"],
+        resources: [.process("Resources")]
     ),
-    .testTarget(name: "ChicagoRailFeatureTests", dependencies: ["ChicagoRailFeature"]),
+    .testTarget(name: "ChicagoRailFeatureTests", dependencies: ["ChicagoRailFeature", "ChicagoRailKit"]),
 ]
 #endif
