@@ -412,7 +412,7 @@ function StopRow({
       <span className="col-start-1 row-start-1 flex min-w-0 flex-col">
         <span
           className={cn(
-            'truncate leading-6',
+            'leading-6 text-balance break-words', // a long name takes a second line: which stop it is matters more than even rows
             isNext ? 'text-[17px] font-semibold tracking-tight' : 'text-[15px]',
             quiet && !isNext && 'text-muted-foreground',
             isEnd && !isNext && 'font-semibold'
