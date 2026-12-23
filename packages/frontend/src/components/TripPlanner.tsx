@@ -309,7 +309,7 @@ export function TrainRowContent({ v }: { v: RunningTrain }) {
   const { next } = v;
   const arrives = expected(v.arrives);
   const overdue = next && isOverdue(next, now);
-  const nextIn = next && (overdue ? `due ${formatClock(next.scheduled)}` : relativeDeparture(expected(next), now));
+  const nextIn = next && (overdue ? `due ${formatClock(expected(next))}` : relativeDeparture(expected(next), now));
   // Metra often says nothing more about a stop once its time has gone, but still does about the ones after
   const running = next?.realtime ?? v.arrives.realtime;
   // By time, the same way as the train view's bar

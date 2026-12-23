@@ -29,6 +29,7 @@ import type { RunningTrain, Stop } from '@/types/transit';
 import type { EntryPoint } from '@/lib/links';
 import { bySoonestArrival, defaultInbound, runKey } from '@/lib/vehicles';
 import { TrainView } from '@/components/TrainView';
+import { hasPassed } from '@/lib/trainInfo';
 import { useTripDetails } from '@/hooks/useTripDetails';
 import { useVehicles } from '@/hooks/useVehicles';
 import { TripsResults } from '@/components/TripsResults';
@@ -360,10 +361,9 @@ export function Home() {
   const { data: openTrip } = useTripDetails(trainId, serviceDate ?? undefined);
   const tripStops = useMemo(() => {
     if (!openTrip) return [];
-    const { state, stop_index } = openTrip.progress;
     return openTrip.stops.map((stop, index) => ({
       id: stop.stop.stop_id,
-      passed: state === 'running' && stop_index !== null && index < stop_index,
+      passed: hasPassed(openTrip.progress, index),
     }));
   }, [openTrip]);
 

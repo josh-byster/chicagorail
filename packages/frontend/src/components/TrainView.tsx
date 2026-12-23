@@ -294,7 +294,10 @@ interface LineDiagramProps {
 function LineDiagram({ trip, nextIndex, place, onSelect }: LineDiagramProps) {
   const { stops } = trip;
   const [open, setOpen] = useState(false);
-  const folded = place ? foldedStops(nextIndex) : 0;
+  // A train that gets in while it's watched keeps its stops folded as they were
+  const [watched, setWatched] = useState(false);
+  if (place && !watched) setWatched(true);
+  const folded = place || watched ? foldedStops(Math.min(nextIndex, stops.length - 1)) : 0;
   const from = open ? 0 : folded;
   const list = useFlip<HTMLOListElement>();
 

@@ -2,7 +2,7 @@
  * How far along its run a train is, and what to say about it first.
  */
 
-import type { GetTripDetailsResponse, TripStop } from '@/types/transit';
+import type { GetTripDetailsResponse, TripProgress, TripStop } from '@/types/transit';
 import { expected, expectedMs, isOff, isOverdue } from './liveTime';
 import { formatTime } from './time';
 
@@ -86,6 +86,29 @@ function clockFigure(time: string): { value: string; unit?: string } {
   return { value, unit };
 }
 
+/** The stops before the one it's heading for; all of them once it's in */
+export const hasPassed = ({ state, stop_index }: TripProgress, index: number): boolean =>
+  state === 'finished' || (state === 'running' && stop_index !== null && index < stop_index);
+
+/**
+ * The newest answer about a train, with when it gets to its last stop as last
+ * heard. Metra takes that back as the train comes in, just when it's wanted.
+ */
+export function withLastWord(
+  before: GetTripDetailsResponse | undefined,
+  trip: GetTripDetailsResponse,
+  now: number
+): GetTripDetailsResponse {
+  const end = trip.stops.length - 1;
+  const last = trip.stops[end];
+  const heard = before?.service_date === trip.service_date ? before.stops[end]?.call : undefined;
+  if (!last || !heard || last.call.realtime || last.call.live || !(heard.realtime?.predicted_time || heard.live)) return trip;
+  const { state, stop_index } = trip.progress;
+  // Done by the timetable alone, a train last heard of as further off hasn't been seen to arrive
+  const applies = state === 'finished' ? expectedMs(heard) < now + 60_000 : state === 'running' && stop_index === end;
+  return applies ? { ...trip, stops: [...trip.stops.slice(0, end), { ...last, call: heard }] } : trip;
+}
+
 /** `located` is false when nobody knows where the train is: then only the timetable is quoted */
 export function headline(trip: GetTripDetailsResponse, located: boolean, now: number): Headline {
   const { state, stop_index } = trip.progress;
@@ -102,7 +125,7 @@ export function headline(trip: GetTripDetailsResponse, located: boolean, now: nu
   }
   const next = located && stop_index !== null ? trip.stops[stop_index] : undefined;
   if (!next) return { label: 'Scheduled arrival', stop: last, ...clockFigure(last.call.scheduled) };
-  if (isOverdue(next.call, now)) return { label: 'Was due', stop: next, ...clockFigure(next.call.scheduled) };
+  if (isOverdue(next.call, now)) return { label: 'Was due', stop: next, ...clockFigure(expected(next.call)) };
   const wait = waitFigure(expected(next.call), now);
   return { label: wait.unit ? (next === last ? 'Last stop' : 'Next stop') : 'Arriving', stop: next, ...wait };
 }
