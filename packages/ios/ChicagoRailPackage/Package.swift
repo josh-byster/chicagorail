@@ -24,12 +24,20 @@ let package = Package(
 
 // The screens need SwiftUI, so on Linux this package is the Kit alone and `swift test` works there
 #if !os(Linux)
-package.products.append(.library(name: "ChicagoRailFeature", targets: ["ChicagoRailFeature"]))
+package.products += [
+    .library(name: "ChicagoRailFeature", targets: ["ChicagoRailFeature"]),
+    // What widgets and Live Activities look like: apart from the widget extension, which tests can't import
+    .library(name: "ChicagoRailWidgetViews", targets: ["ChicagoRailWidgetViews"]),
+]
 package.targets += [
     .target(
         name: "ChicagoRailFeature",
         dependencies: ["ChicagoRailKit", "ChicagoRailFixtures"],
         resources: [.process("Resources")]
+    ),
+    .target(name: "ChicagoRailWidgetViews", dependencies: ["ChicagoRailKit"]),
+    .testTarget(
+        name: "ChicagoRailWidgetViewsTests", dependencies: ["ChicagoRailWidgetViews", "ChicagoRailKit", "ChicagoRailFixtures"]
     ),
     .testTarget(name: "ChicagoRailFeatureTests", dependencies: ["ChicagoRailFeature", "ChicagoRailKit"]),
 ]

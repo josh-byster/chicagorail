@@ -38,6 +38,15 @@ final class Navigator {
     /// The ends of the trip that was opened last, which can change without opening another
     var shownTrip: [String] = []
 
+    /// Where the rider gets on and off the train that's open, if they came to it from a station or trip
+    var ride: (from: String?, to: String?) {
+        switch path.dropLast().last {
+        case .station(let id, _): (id, nil)
+        case .trip: (shownTrip.first, shownTrip.last)
+        default: (nil, nil)
+        }
+    }
+
     /// Opens something on top of what's there
     func open(_ screen: Screen) {
         isSearching = false

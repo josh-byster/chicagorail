@@ -47,8 +47,9 @@ public struct RootView: View {
             // Nothing is asked for while the app is out of sight
             guard phase != .background else { return }
             async let place: Void = rail.locator.update()
+            async let followed: Void = rail.follower.refresh()
             await rail.keepCurrent()
-            await place
+            _ = await (place, followed)
         }
     }
 

@@ -10,6 +10,8 @@ final class Rail {
     let api: RailAPI
     let saved: SavedPlaces
     let locator: Locator
+    /// The train on the Lock Screen
+    let follower: TrainFollower
 
     /// Metra's first, then the L's
     private(set) var allStations = Station.bundled
@@ -23,6 +25,7 @@ final class Rail {
         api = launch.api
         saved = launch.saved
         locator = launch.locator
+        follower = TrainFollower(api: launch.api)
     }
 
     var now: Date { api.clock.now }

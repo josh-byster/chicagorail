@@ -32,6 +32,13 @@
     },
     {
       "target" : {
+        "containerPath" : "container:ChicagoRailPackage",
+        "identifier" : "ChicagoRailWidgetViewsTests",
+        "name" : "ChicagoRailWidgetViewsTests"
+      }
+    },
+    {
+      "target" : {
         "containerPath" : "container:ChicagoRail.xcodeproj",
         "identifier" : "8B41F65B2DEDD0D6001A66F9",
         "name" : "ChicagoRailUITests"

@@ -12,7 +12,8 @@ Open `ChicagoRail.xcworkspace` in Xcode 26 or newer. iOS 18 and up; iPhone and i
 | `ChicagoRailPackage/Sources/ChicagoRailKit` | The API, times, waits, statuses, wording and saved places. Foundation only; the app and the widgets share it |
 | `ChicagoRailPackage/Sources/ChicagoRailFeature` | The screens, in SwiftUI, and the map, in MapKit |
 | `ChicagoRailPackage/Sources/ChicagoRailFixtures` | Recorded API answers, for tests and previews |
-| `ChicagoRailWidget/` | The widgets and Live Activity |
+| `ChicagoRailPackage/Sources/ChicagoRailWidgetViews` | What the widgets and Live Activity look like |
+| `ChicagoRailWidget/`, `ChicagoRailIntents/` | The widgets and Live Activity themselves, and their refresh button |
 | `ChicagoRailUITests/` | Walks through every screen with the recorded answers and takes pictures |
 | `Config/` | Build settings and entitlements |
 | `scripts/build-map-shapes.mts` | Rebuilds the map's lines from the website's |

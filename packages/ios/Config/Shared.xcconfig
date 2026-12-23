@@ -30,6 +30,8 @@ INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = UIInterfaceOrientationLand
 INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO
 INFOPLIST_KEY_NSSupportsLiveActivities = YES
 INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = To show the stations around you and their next trains.
+// What the settings above can't say: the chicagorail:// links that widgets open
+INFOPLIST_FILE = Config/Info.plist
 
 // ==========================================
 // Entitlements

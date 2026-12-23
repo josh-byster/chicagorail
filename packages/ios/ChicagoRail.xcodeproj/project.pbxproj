@@ -10,6 +10,8 @@
 		8B41F6832DEDD23B001A66F9 /* ChicagoRailFeature in Frameworks */ = {isa = PBXBuildFile; productRef = 8B41F6822DEDD23B001A66F9 /* ChicagoRailFeature */; };
 		8B41F6852DEDD25C001A66F9 /* ChicagoRailFeature in Frameworks */ = {isa = PBXBuildFile; productRef = 8B41F6842DEDD25C001A66F9 /* ChicagoRailFeature */; };
 		8BWIDGET01000000000001 /* ChicagoRailWidgetExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 8BWIDGET02000000000001 /* ChicagoRailWidgetExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		8BWIDGET10000000000001 /* ChicagoRailKit in Frameworks */ = {isa = PBXBuildFile; productRef = 8BWIDGET11000000000001 /* ChicagoRailKit */; };
+		8BWIDGET12000000000001 /* ChicagoRailWidgetViews in Frameworks */ = {isa = PBXBuildFile; productRef = 8BWIDGET13000000000001 /* ChicagoRailWidgetViews */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -54,6 +56,7 @@
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
 				Debug.xcconfig,
+				Info.plist,
 				Release.xcconfig,
 				Shared.xcconfig,
 				Tests.xcconfig,
@@ -97,6 +100,11 @@
 			path = ChicagoRailWidget;
 			sourceTree = "<group>";
 		};
+		8BWIDGET14000000000001 /* ChicagoRailIntents */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = ChicagoRailIntents;
+			sourceTree = "<group>";
+		};
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -120,6 +128,8 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				8BWIDGET10000000000001 /* ChicagoRailKit in Frameworks */,
+				8BWIDGET12000000000001 /* ChicagoRailWidgetViews in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -133,6 +143,7 @@
 				8B41F6472DEDD0D5001A66F9 /* ChicagoRail */,
 				8B41F65F2DEDD0D6001A66F9 /* ChicagoRailUITests */,
 				8BWIDGET06000000000001 /* ChicagoRailWidget */,
+				8BWIDGET14000000000001 /* ChicagoRailIntents */,
 				8B41F6812DEDD23B001A66F9 /* Frameworks */,
 				8B41F6462DEDD0D5001A66F9 /* Products */,
 			);
@@ -175,6 +186,7 @@
 			fileSystemSynchronizedGroups = (
 				8B41F6472DEDD0D5001A66F9 /* ChicagoRail */,
 				8BD71C052DEE41D800CEDD92 /* Config */,
+				8BWIDGET14000000000001 /* ChicagoRailIntents */,
 			);
 			name = ChicagoRail;
 			packageProductDependencies = (
@@ -222,8 +234,13 @@
 			);
 			fileSystemSynchronizedGroups = (
 				8BWIDGET06000000000001 /* ChicagoRailWidget */,
+				8BWIDGET14000000000001 /* ChicagoRailIntents */,
 			);
 			name = ChicagoRailWidgetExtension;
+			packageProductDependencies = (
+				8BWIDGET11000000000001 /* ChicagoRailKit */,
+				8BWIDGET13000000000001 /* ChicagoRailWidgetViews */,
+			);
 			productName = ChicagoRailWidgetExtension;
 			productReference = 8BWIDGET02000000000001 /* ChicagoRailWidgetExtension.appex */;
 			productType = "com.apple.product-type.app-extension";
@@ -635,6 +652,14 @@
 		8B41F6842DEDD25C001A66F9 /* ChicagoRailFeature */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = ChicagoRailFeature;
+		};
+		8BWIDGET11000000000001 /* ChicagoRailKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = ChicagoRailKit;
+		};
+		8BWIDGET13000000000001 /* ChicagoRailWidgetViews */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = ChicagoRailWidgetViews;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

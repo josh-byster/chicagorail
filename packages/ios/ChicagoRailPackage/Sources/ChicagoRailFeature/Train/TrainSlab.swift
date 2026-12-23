@@ -6,7 +6,6 @@ struct TrainSlab: View {
     let run: TrainRun
     @Environment(Rail.self) private var rail
     @Environment(\.dynamicTypeSize) private var typeSize
-    @Environment(\.trainTracker) private var tracker
 
     private var line: Line { run.line }
     private var ink: LineColor.Ink { line.color.ink }
@@ -19,7 +18,7 @@ struct TrainSlab: View {
             }
             Rectangle().fill(ink.faint).frame(height: 2)
             Clocked { now in answer(now) }
-            if let tracker, tracker.isAvailable, !run.isOver { TrackButton(run: run, tracker: tracker) }
+            if rail.follower.isAvailable, !run.isOver, !run.isCanceled { FollowButton(run: run) }
         }
         .foregroundStyle(ink.color)
         .gutter()
@@ -108,14 +107,15 @@ private struct StatusPill: View {
     }
 }
 
-/// Follows the train on the Lock Screen
-private struct TrackButton: View {
+/// Puts the train on the Lock Screen and in the Dynamic Island
+private struct FollowButton: View {
     let run: TrainRun
-    let tracker: any TrainTracker
+    @Environment(Rail.self) private var rail
+    @Environment(Navigator.self) private var navigator
     @State private var isWorking = false
     @State private var failed = false
 
-    private var isTracked: Bool { tracker.tracked == run.id }
+    private var isFollowing: Bool { rail.follower.isFollowing(run.id) }
     private var ink: LineColor.Ink { run.line.color.ink }
 
     var body: some View {
@@ -123,23 +123,25 @@ private struct TrackButton: View {
             Task {
                 isWorking = true
                 defer { isWorking = false }
+                let from = run.stops.firstIndex { $0.station.id == navigator.ride.from }
+                let to = run.stops.dropFirst((from ?? 0) + 1).first { $0.station.id == navigator.ride.to }
                 do {
-                    if isTracked { await tracker.stop() } else { try await tracker.track(run) }
+                    try await rail.follower.toggle(run, boarding: from.map { run.stops[$0] }, exiting: to)
                 } catch {
                     failed = true
                 }
             }
         } label: {
-            Label(isTracked ? "Stop tracking" : "Track on Lock Screen", systemImage: isTracked ? "stop.fill" : "dot.radiowaves.left.and.right")
+            Label(isFollowing ? "Stop following" : "Follow on Lock Screen", systemImage: isFollowing ? "bell.slash.fill" : "bell.fill")
                 .font(.callout.weight(.semibold))
-                .foregroundStyle(isTracked ? ink.color : ink == .black ? .white : .black)
+                .foregroundStyle(isFollowing ? ink.color : ink == .black ? .white : .black)
                 .frame(maxWidth: .infinity, minHeight: 48)
-                .background(isTracked ? ink.faint : ink.color, in: .capsule)
+                .background(isFollowing ? ink.faint : ink.color, in: .capsule)
         }
         .buttonStyle(.pressable)
         .disabled(isWorking)
-        .sensoryFeedback(.success, trigger: isTracked)
-        .alert("Couldn’t track this train", isPresented: $failed) {} message: {
+        .sensoryFeedback(.success, trigger: isFollowing)
+        .alert("Couldn’t follow this train", isPresented: $failed) {} message: {
             Text("Check that Live Activities are on for Chicago Rail in Settings.")
         }
     }
