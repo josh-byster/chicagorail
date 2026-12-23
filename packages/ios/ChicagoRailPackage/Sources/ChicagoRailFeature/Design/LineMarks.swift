@@ -1,74 +1,44 @@
 import ChicagoRailKit
 import SwiftUI
 
-/// The front of a train on a tile of its line's color: a train that's out there
-struct TrainTile: View {
+/// A thin bar of its line's color, at the leading edge of what's about a train
+struct LineBar: View {
     let line: Line
-    var size = 40.0
-    /// The colors the other way round, on a slab of the line's color
-    var isInverted = false
 
     var body: some View {
-        RoundedRectangle(cornerRadius: size * 0.28)
-            .fill(isInverted ? line.color.ink.color : Color(line.color))
-            .frame(width: size, height: size)
-            .overlay {
-                Image(systemName: "tram.fill")
-                    .font(.system(size: size * 0.5, weight: .medium))
-                    .foregroundStyle(isInverted ? Color(line.color) : line.color.ink.color)
-            }
-            .accessibilityHidden(true)
+        Capsule().fill(Color(line.color)).frame(width: 4).accessibilityHidden(true)
     }
 }
 
-/// A line's short name on its color: a train on a timetable
-struct LineTile: View {
+/// Small dots in the colors of a station's lines
+struct LineDots: View {
+    let lineIDs: [String]
+    var size = 8.0
+
+    var body: some View {
+        HStack(spacing: 3) {
+            ForEach(lineIDs.compactMap(Line.bundled(_:))) { Circle().fill(Color($0.color)).frame(width: size, height: size) }
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+/// The front of a train on a small tile of its line's color: where the train is, on a line
+struct TrainTile: View {
     let line: Line
-    var size = 44.0
+    var size = 28.0
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         RoundedRectangle(cornerRadius: size * 0.28)
             .fill(Color(line.color))
             .frame(width: size, height: size)
             .overlay {
-                Text(line.badge)
-                    .font(.system(size: 13, weight: .bold))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.6)
-                    .padding(.horizontal, 3)
-                    .foregroundStyle(line.color.ink.color)
+                Image(systemName: "tram.fill")
+                    .font(.system(size: size * 0.5, weight: .medium))
+                    .foregroundStyle(line.color.onGround(scheme).ink.color)
             }
             .accessibilityHidden(true)
-    }
-}
-
-/// A station by its lines: a ring in their colors
-struct StationRing: View {
-    let lineIDs: [String]
-    var size = 40.0
-
-    var body: some View {
-        RoundedRectangle(cornerRadius: size * 0.28)
-            .fill(Palette.card)
-            .frame(width: size, height: size)
-            .overlay {
-                ring.rotationEffect(.degrees(-90)).padding(size * 0.28)
-            }
-            .accessibilityHidden(true)
-    }
-
-    private var ring: some View {
-        let colors = lineIDs.compactMap { Line.bundled($0).map { Color($0.color) } }
-        let gap = colors.count > 1 ? 0.015 : 0
-        let share = 1 / Double(max(1, colors.count))
-        return ZStack {
-            ForEach(colors.indices, id: \.self) { index in
-                Circle()
-                    .trim(from: Double(index) * share + gap, to: Double(index + 1) * share - gap)
-                    .stroke(colors[index], lineWidth: size * 0.1)
-            }
-            if colors.isEmpty { Circle().stroke(Palette.quiet, lineWidth: size * 0.1) }
-        }
     }
 }
 

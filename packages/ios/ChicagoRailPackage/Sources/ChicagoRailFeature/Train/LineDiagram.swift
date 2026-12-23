@@ -5,14 +5,13 @@ import SwiftUI
 struct LineDiagram: View {
     let run: TrainRun
     @State private var isUnfolded = false
-    @Environment(\.colorScheme) private var scheme
 
     /// Where the line runs, from the left
     private static let rail = 14.0
     private static let width = 9.0
 
     var body: some View {
-        let color = Color(run.line.color.onGround(scheme))
+        let color = Color(run.line.color)
         let first = isUnfolded ? 0 : run.foldedStops
         VStack(alignment: .leading, spacing: 0) {
             if first > 0 { unfold(first) }
@@ -41,7 +40,7 @@ struct LineDiagram: View {
             GeometryReader { proxy in
                 Clocked { now in
                     if let y = trainY(dots.mapValues { proxy[$0].y }, now) {
-                        TrainMarker(line: run.line, color: run.line.color.onGround(scheme))
+                        TrainMarker(line: run.line)
                             .position(x: Self.rail, y: y)
                             .modifier(Glide(value: y))
                     }
@@ -118,10 +117,9 @@ private struct Glide: ViewModifier {
 
 private struct TrainMarker: View {
     let line: Line
-    let color: LineColor
 
     var body: some View {
-        TrainTile(line: Line(id: line.id, name: line.name, badge: line.badge, color: color), size: 28)
+        TrainTile(line: line)
             .padding(2.5)
             .background(Palette.panel, in: .rect(cornerRadius: 10))
     }

@@ -50,7 +50,7 @@ private struct TripCard: View {
             ends
             if let next = search.answer?.next(now: now) {
                 HStack(spacing: 12) {
-                    TrainTile(line: next.line)
+                    LineBar(line: next.line)
                     FigureText(next.departure.figure(now: now), size: 38)
                     Spacer(minLength: 8)
                     VStack(alignment: .trailing, spacing: 2) {
@@ -58,6 +58,7 @@ private struct TripCard: View {
                         StatusText(status: next.departure.status).font(.footnote)
                     }
                 }
+                .fixedSize(horizontal: false, vertical: true)
                 Text(details(next, now)).font(.footnote).foregroundStyle(Palette.quiet).lineLimit(2)
             } else {
                 Text(instead).font(.subheadline).foregroundStyle(Palette.quiet).frame(minHeight: 40)
@@ -118,10 +119,12 @@ struct StationNextRow: View {
     private func content(_ now: Date) -> some View {
         let next = board.answer?.upcoming(now: now).first { !$0.timing.isOff }
         return HStack(spacing: 12) {
-            StationRing(lineIDs: station.lineIDs)
             VStack(alignment: .leading, spacing: 2) {
                 Text(station.name).font(.callout.weight(.semibold)).lineLimit(2)
-                Text(detail(next)).font(.footnote).foregroundStyle(Palette.quiet).lineLimit(1)
+                HStack(spacing: 6) {
+                    LineDots(lineIDs: next.map { [$0.line.id] } ?? station.lineIDs)
+                    Text(detail(next)).font(.footnote).foregroundStyle(Palette.quiet).lineLimit(1)
+                }
             }
             .multilineTextAlignment(.leading)
             Spacer(minLength: 8)

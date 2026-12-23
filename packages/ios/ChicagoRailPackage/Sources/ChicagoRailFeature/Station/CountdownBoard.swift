@@ -1,8 +1,8 @@
 import ChicagoRailKit
 import SwiftUI
 
-/// An L station's trains, like the signs on its platforms: a sign for each line, with where it goes and how long
-/// until its next few trains. A green dot marks a wait counted from where the train really is.
+/// An L station's trains, a card for each line like the signs on its platforms, with where it goes and how long until
+/// its next few trains. A green dot marks a wait counted from where the train really is.
 struct CountdownBoard: View {
     /// In order, a line's together
     let countdowns: [Countdown]
@@ -42,32 +42,20 @@ struct CountdownBoard: View {
 private struct Sign: View {
     let line: Line
     let countdowns: [Countdown]
-    @ScaledMetric(relativeTo: .footnote) private var side = 66.0
 
     var body: some View {
-        HStack(spacing: 0) {
-            Text(line.badge)
-                .font(.footnote.weight(.bold))
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-                .foregroundStyle(line.color.ink.color)
-                .padding(.horizontal, 6)
-                .frame(width: min(side, 100))
-                .frame(maxHeight: .infinity)
-                .background(Color(line.color))
-                .accessibilityHidden(true)
-            VStack(spacing: 0) {
-                ForEach(countdowns) { countdown in
-                    row(countdown)
-                    if countdown.id != countdowns.last?.id {
-                        Rectangle().fill(Palette.raised).frame(height: 1).padding(.leading, 14)
-                    }
-                }
+        HStack(spacing: 14) {
+            LineBar(line: line)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(line.name).font(.footnote.weight(.medium)).foregroundStyle(Palette.quiet).accessibilityAddTraits(.isHeader)
+                ForEach(countdowns) { row($0) }
             }
         }
         .fixedSize(horizontal: false, vertical: true)
-        .background(Palette.card)
-        .clipShape(.rect(cornerRadius: 20))
+        .padding(.horizontal, 16)
+        .padding(.top, 14)
+        .padding(.bottom, 8)
+        .background(Palette.card, in: .rect(cornerRadius: 20))
     }
 
     private func row(_ countdown: Countdown) -> some View {
@@ -84,8 +72,7 @@ private struct Sign: View {
                 if countdown.isLive { LiveDot() }
                 FigureText(Figure(countdown.wait), size: 32).layoutPriority(1)
             }
-            .padding(.horizontal, 14)
-            .frame(minHeight: 66)
+            .frame(minHeight: 58)
         }
         .buttonStyle(.pressable)
         .accessibilityElement(children: .ignore)
