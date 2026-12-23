@@ -43,12 +43,12 @@ test.describe('Realtime Metra gets wrong or leaves out', () => {
     await expect(stop(page, 'Aurora')).toContainText('5:12 PM');
   });
 
-  test('an early train says early, with the scheduled time crossed out', async ({ page }) => {
+  test('an early train says early, and each stop gives the time it will really be there', async ({ page }) => {
     await at(page, FRIDAY_5PM, 'edge');
     await page.goto('/?train=BNSF_BN1301_V1_A&service_date=2026-11-27');
     await expect(page.getByText('2 min early').first()).toBeVisible();
     await expect(stop(page, 'Naperville')).toContainText('5:16 PM');
-    await expect(stop(page, 'Naperville').locator('.line-through')).toHaveText('5:18 PM');
+    await expect(stop(page, 'Naperville').locator('.line-through')).toHaveCount(0);
   });
 
   test('an early train on a board', async ({ page }) => {

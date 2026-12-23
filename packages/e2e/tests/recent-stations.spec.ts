@@ -74,3 +74,32 @@ test('the search box stays still as it opens @phone', async ({ page }) => {
   const across = await page.evaluate(() => new Set((window as unknown as { places: string[] }).places.map((at) => at.split(',')[0])).size);
   expect(across).toBe(1);
 });
+
+test.describe('Stations near me', () => {
+  const search = async (page: Page) => {
+    await at(page);
+    await page.goto('/');
+    await page.getByRole('navigation', { name: 'Start' }).getByRole('button', { name: 'Station lookup' }).click();
+  };
+
+  test('asked for, they come first with how far each is', async ({ page, context }) => {
+    // A mile west of Lisle's station
+    await context.setGeolocation({ latitude: 41.797, longitude: -88.09 });
+    await context.grantPermissions(['geolocation']);
+    await search(page);
+    // Allowed before, so there's nothing to press
+    const near = page.getByRole('group', { name: 'Near you' }).getByRole('option');
+    await expect(near.first()).toHaveText(/^Lisle.*1\.\d mi$/);
+    await near.first().click();
+    await expect(page).toHaveURL(/from=LISLE/);
+  });
+
+  test('nobody is asked where they are until they press for it, and a no is taken', async ({ page }) => {
+    await search(page);
+    const nearMe = page.getByRole('option', { name: 'Stations near me' });
+    await expect(nearMe).toBeVisible();
+    await nearMe.click();
+    await expect(page.getByRole('option', { name: 'Your browser has location turned off for this site' })).toBeVisible();
+    await expect(page.getByRole('option', { name: /^Aurora/ })).toBeVisible();
+  });
+});

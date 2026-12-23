@@ -30,27 +30,25 @@ export function AlertMark({ alerts }: { alerts: Alert[] }) {
   );
 }
 
-/** About whole lines: out of the way until opened */
+/** About whole lines: one quiet line, like the one for trains on their way, until it's opened */
 export function LineAlerts({ alerts }: { alerts: Alert[] }) {
   if (alerts.length === 0) return null;
   return (
-    <Card className="gap-0 overflow-hidden p-0">
-      <details className="group">
-        <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2.5 rounded-2xl px-4 text-sm font-medium outline-none hover:bg-accent active:bg-accent focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden">
-          <TriangleAlert className="size-4 text-muted-foreground" aria-hidden="true" />
-          {alerts.length} {alerts.length === 1 ? 'alert' : 'alerts'}
-          <ChevronDown className="ml-auto size-4 text-muted-foreground transition-[rotate] duration-(--t-quick) group-open:rotate-180 motion-reduce:transition-none" />
-        </summary>
-        <ul className="unfold divide-y border-t">
-          {alerts.map((alert) => (
-            <li key={alert.id} className="flex flex-col gap-1 px-4 py-3 text-sm">
-              <span className="font-medium">{alert.title}</span>
-              <span className="text-muted-foreground">{alert.text}</span>
-            </li>
-          ))}
-        </ul>
-      </details>
-    </Card>
+    <details className="group -my-1.5">
+      <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-2xl px-4 text-[15px] text-muted-foreground outline-none transition-colors hover:bg-accent/60 active:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+        <TriangleAlert className="size-4" aria-hidden="true" />
+        {alerts.length} {alerts.length === 1 ? 'alert' : 'alerts'}
+        <ChevronDown className="ml-auto size-4 transition-[rotate] duration-(--t-quick) group-open:rotate-180 motion-reduce:transition-none" aria-hidden="true" />
+      </summary>
+      <ul className="unfold mt-1 divide-y rounded-2xl bg-card">
+        {alerts.map((alert) => (
+          <li key={alert.id} className="flex flex-col gap-1 px-4 py-3 text-sm">
+            <span className="font-medium">{alert.title}</span>
+            <span className="text-muted-foreground">{alert.text}</span>
+          </li>
+        ))}
+      </ul>
+    </details>
   );
 }
 

@@ -37,9 +37,9 @@ function atZoom(zoom: number, stops: readonly (readonly [zoom: number, value: nu
   const [[z0, v0], [z1, v1]] = [stops[next - 1], stops[next]];
   return v0 + ((v1 - v0) * (zoom - z0)) / (z1 - z0);
 }
-/** The L's are smaller, and grow to nearly Metra's size up close */
+/** The L's are smaller, and grow to nearly Metra's size up close. With all of Metra on a phone, its trains are small too, or they'd hide their lines. */
 export const scaleAt = (zoom: number, onL: boolean): number =>
-  onL ? atZoom(zoom, [[9.5, 0.45], [11, 0.55], [12, 0.8], [14, 1.1]]) : atZoom(zoom, [[8, 0.9], [13, 1.25]]);
+  onL ? atZoom(zoom, [[9.5, 0.45], [11, 0.55], [12, 0.8], [14, 1.1]]) : atZoom(zoom, [[7.6, 0.52], [8.2, 0.6], [8.7, 0.92], [13, 1.25]]);
 /** Smaller than this, a tile's train can't be made out, so it's left off */
 const FACE_FROM = 0.62;
 

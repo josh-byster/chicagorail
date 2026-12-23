@@ -427,9 +427,7 @@ function StopRow({
       >
         <Ticker>{formatTime(expected(stop.call))}</Ticker>
         {isShifted(stop.call) && (
-          <span className="-mt-0.5 text-xs leading-4 font-normal text-muted-foreground line-through">
-            {formatTime(stop.call.scheduled)}
-          </span>
+          <s className="sr-only">scheduled {formatTime(stop.call.scheduled)}</s>
         )}
       </span>
       <span className="col-start-1 row-start-1 flex min-w-0 flex-col">
