@@ -34,9 +34,20 @@ jobs:
             -destination "id=$SIMULATOR" -resultBundlePath "$RUNNER_TEMP/result.xcresult" \
             -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO \
             | grep -vE '^(    |$)|^(CompileSwift|SwiftCompile|SwiftDriver|Copy|Create|Process|Write|Touch|Ld|CodeSign|Validate|Register)'
+      - name: The same screens on a small iPhone and an iPad
+        run: |
+          for device in "iPhone SE (3rd generation)" "iPad mini (A17 Pro)"; do
+            name=$(tr -dc 'a-zA-Z' <<< "$device")
+            xcodebuild test-without-building -workspace ChicagoRail.xcworkspace -scheme ChicagoRail \
+              -destination "id=$(xcrun simctl create "$name" "$device")" -resultBundlePath "$RUNNER_TEMP/$name.xcresult" \
+              -parallel-testing-enabled NO -only-testing:ChicagoRailUITests/ChicagoRailUITests/testLayouts | grep -E 'error:|Executed|\*\*'
+          done
       - name: Screenshots the tests took
         if: always()
-        run: xcrun xcresulttool export attachments --path "$RUNNER_TEMP/result.xcresult" --output-path "$RUNNER_TEMP/screens"
+        run: |
+          for result in "$RUNNER_TEMP"/*.xcresult; do
+            xcrun xcresulttool export attachments --path "$result" --output-path "$RUNNER_TEMP/screens/$(basename "$result" .xcresult)"
+          done
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:

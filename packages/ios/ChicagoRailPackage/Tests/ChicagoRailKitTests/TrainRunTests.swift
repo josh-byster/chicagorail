@@ -80,7 +80,7 @@ import Testing
         #expect(run.status == .late(minutes: 22))
         #expect(run.isTracked)
         #expect(run.stops.first { $0.station.id == "ROUTE59" }?.timing.status == .skipped)
-        #expect(run.journey.dueFraction != nil)
+        #expect(run.terminus.timing.replacedTime != nil)
         let position = try #require(run.position(now: Fixtures.now))
         #expect((0...1).contains(position.fraction))
         #expect(run.stops[position.nextIndex] == run.nextStop)
@@ -100,7 +100,6 @@ import Testing
         #expect(run.status == .live)
         #expect(run.stops.allSatisfy { [.live, .scheduled].contains($0.timing.status) })
         #expect(run.stops.allSatisfy { $0.timing.replacedTime == nil })
-        #expect(run.journey.due == nil)
         #expect(Set(run.stops.map(\.id)).count == run.stops.count)
     }
 }
@@ -119,7 +118,7 @@ import Testing
         let list = try await api.vehicles(.cta)
         #expect(!list.vehicles.isEmpty)
         #expect(list.vehicles.allSatisfy { $0.line.isL && $0.train.direction == nil })
-        #expect(list.vehicles.allSatisfy { [.live, .scheduled].contains($0.status) && $0.journey.due == nil })
+        #expect(list.vehicles.allSatisfy { [.live, .scheduled].contains($0.status) && $0.arrives.replacedTime == nil })
     }
 
     @Test func areListedInOrder() async throws {

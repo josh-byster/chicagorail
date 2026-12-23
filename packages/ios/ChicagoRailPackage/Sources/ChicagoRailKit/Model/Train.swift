@@ -65,22 +65,16 @@ public enum Direction: String, CaseIterable, Codable, Sendable {
 public struct Journey: Hashable, Sendable {
     /// When it's expected to leave and to get in
     public let start, end: Date
-    /// When it was due in, if it's going to be late
-    public let due: Date?
 
     init(departs: Timing, arrives: Timing) {
         start = departs.expected
         end = arrives.expected
-        due = arrives.replacedTime.flatMap { $0 < arrives.expected ? $0 : nil }
     }
 
     /// How far along it is by time, 0 to 1
     public func fraction(now: Date) -> Double {
         min(1, max(0, now.timeIntervalSince(start) / max(1, end.timeIntervalSince(start))))
     }
-
-    /// Where along the bar it was due in: from there to the end is how late it is
-    public var dueFraction: Double? { due.map { fraction(now: $0) } }
 
     public var minutes: Int { max(0, Int((end.timeIntervalSince(start) / 60).rounded())) }
 }

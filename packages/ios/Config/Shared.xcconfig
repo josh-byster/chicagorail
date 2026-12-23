@@ -15,7 +15,8 @@ CURRENT_PROJECT_VERSION = 3
 // ==========================================
 // Platform Configuration
 // ==========================================
-IPHONEOS_DEPLOYMENT_TARGET = 17.0
+// Every iPhone that runs iOS 17 runs 18 too
+IPHONEOS_DEPLOYMENT_TARGET = 18.0
 
 // (1 == iPhone, 2 == iPad)
 TARGETED_DEVICE_FAMILY = 1,2 
@@ -28,6 +29,9 @@ INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationLandscape
 INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = UIInterfaceOrientationLandscapeRight UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown
 INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO
 INFOPLIST_KEY_NSSupportsLiveActivities = YES
+INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = To show the stations around you and their next trains.
+// What the settings above can't say: the chicagorail:// links that widgets open
+INFOPLIST_FILE = Config/Info.plist
 
 // ==========================================
 // Entitlements

@@ -1,6 +1,6 @@
 import Foundation
 
-/// Anything that names a station: `Station`, `StationRef` and `SavedStation`.
+/// Anything that names a station: `Station` and `StationRef`.
 public protocol StationNamed: Sendable {
     /// `NAPERVILLE`, `40380`
     var id: String { get }

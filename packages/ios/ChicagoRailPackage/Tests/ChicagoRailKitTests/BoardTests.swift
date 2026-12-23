@@ -163,10 +163,9 @@ private func minutes(_ minutes: Double) -> String { now.adding(minutes: minutes)
         #expect(underway.allSatisfy { $0.arrival.expected > Fixtures.now })
     }
 
-    @Test func aLateTrainsBarShowsWhereItWasDue() async throws {
+    @Test func howFarAlongAnUnderwayTrainIs() async throws {
         let trip = try #require(try await api.tripsUnderway(from: "CUS", to: "NAPERVILLE").trips.first { $0.run == Fixtures.lateTrain })
-        let due = try #require(trip.journey.dueFraction)
-        #expect(due > trip.journey.fraction(now: Fixtures.now) && due < 1)
+        #expect((0.01..<1).contains(trip.journey.fraction(now: Fixtures.now)))
         #expect(trip.journey.fraction(now: .distantPast) == 0)
         #expect(trip.journey.fraction(now: .distantFuture) == 1)
     }

@@ -1,0 +1,59 @@
+@testable import ChicagoRailFeature
+import ChicagoRailKit
+import MapKit
+import Testing
+
+@MainActor
+@Suite struct MapTests {
+    @Test func everyLineIsDrawnAtEveryZoom() {
+        for zoom in stride(from: 7.0, through: 17, by: 0.5) {
+            let detail = TrackDetail(zoom: zoom)
+            #expect(TrackShapes.metra(detail).count == 11)
+            #expect(TrackShapes.metra(detail).allSatisfy { Line.bundled($0.lineID) != nil && !$0.paths.isEmpty })
+            #expect(TrackShapes.l(detail).count == (zoom < TrackDetail.lFrom ? 0 : 8))
+        }
+        #expect(Network.bundled.termini.count == 11)
+    }
+
+    @Test func lanesRunBesideEachOther() {
+        let path = [MKMapPoint(x: 0, y: 0), MKMapPoint(x: 100, y: 0), MKMapPoint(x: 100, y: 100)]
+        let moved = TrackShapes.moved(path, by: 10)
+        #expect(moved[0].y == 10 && moved[2].x == 90)
+        // Still 10 away from both legs at the corner
+        #expect(abs(moved[1].x - 90) < 0.01 && abs(moved[1].y - 10) < 0.01)
+        #expect(TrackShapes.moved(path, by: 0)[1].x == 100)
+    }
+
+    @Test func trainsAreDrawnOnTheirLine() {
+        let shapes = TrackShapes(lineID: "BNSF", paths: [[MKMapPoint(x: 0, y: 0), MKMapPoint(x: 100, y: 0)]])
+        #expect(shapes.nearest(to: MKMapPoint(x: 40, y: 8), reach: 10).y == 0)
+        #expect(shapes.nearest(to: MKMapPoint(x: 40, y: 80), reach: 10).y == 80)
+    }
+
+    @Test func zoomIsTheWebsites() {
+        let rect = MKMapRect(origin: MKMapPoint(), size: MKMapSize(width: MKMapSize.world.width / 512, height: 1))
+        #expect(abs(TrackDetail.zoom(of: rect, width: 512) - 9) < 0.001)
+    }
+}
+
+@MainActor
+@Suite struct NavigatorTests {
+    @Test func openingRaisesALoweredSheet() {
+        let navigator = Navigator()
+        navigator.height = .low
+        navigator.open(.station("CUS"))
+        #expect(navigator.height == .half)
+        navigator.open(.station("CUS"))
+        #expect(navigator.path == [.station("CUS")])
+        navigator.start(.train("1", day: nil))
+        #expect(navigator.path == [.train("1", day: nil)])
+    }
+
+    @Test func searchingTakesTheWholeSheet() {
+        let navigator = Navigator()
+        navigator.isSearching = true
+        #expect(navigator.height == .full)
+        navigator.isSearching = false
+        #expect(navigator.height == .half)
+    }
+}

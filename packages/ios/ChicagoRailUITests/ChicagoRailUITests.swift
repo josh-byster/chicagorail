@@ -1,24 +1,226 @@
 import XCTest
 
+/// Walks through every screen with recorded answers from one moment (see `Launch`), and keeps a picture of each
+@MainActor
 final class ChicagoRailUITests: XCTestCase {
-    override func setUpWithError() throws {
-        continueAfterFailure = false
+    private var app = XCUIApplication()
+    /// Before the name of each picture: "dark-"
+    private var prefix = ""
+
+    override func setUp() async throws {
+        continueAfterFailure = true
+        XCUIDevice.shared.orientation = .portrait
     }
 
-    @MainActor
-    func testStartScreen() throws {
-        let app = XCUIApplication()
+    // MARK: Every screen, light and dark
+
+    func testScreensInLight() { walkThrough("light") }
+    func testScreensInDark() { walkThrough("dark") }
+
+    private func walkThrough(_ appearance: String) {
+        prefix = "\(appearance)-"
+        let look = ["-appearance", appearance]
+
+        launch(look)
+        see("Plan a trip")
+        see("Live trains")
+        see("Outbound")
+        seeRow("Train 1251 to Aurora")
+        attach("home")
+        app.swipeUp()
+        attach("home-live")
+
+        open("?from=NAPERVILLE", look)
+        seeRow("Train 1251 to Aurora, BNSF, 5:40 PM, in 31 minutes, 22 minutes late")
+        attach("station-metra")
+
+        open("?from=40380", look)
+        seeRow("Blue Line to")
+        attach("station-l")
+
+        open("?from=CUS&to=NAPERVILLE", look)
+        seeRow("Next: Train 1265, leaves 5:12 PM, in 3 minutes, 2 minutes late")
+        attach("trip")
+
+        open("?train=BNSF_BN1251_V2_B&service_date=2026-12-23", look)
+        see("22 min late")
+        attach("train-late")
+        app.swipeUp()
+        attach("train-late-stops")
+
+        open("?train=93282618180&service_date=2026-12-23", look)
+        see("Loop and back")
+        XCTAssertFalse(app.staticTexts.containing(contains("late")).firstMatch.exists, "The L is never late")
+        attach("train-l")
+
+        open("?train=BNSF_BN1267_V2_B&service_date=2026-12-23", look)
+        see("Canceled")
+        attach("train-canceled")
+    }
+
+    // MARK: Finding things
+
+    func testSearchOpensAStation() {
+        launch()
+        app.textFields["Find a station, train or line"].tap()
+        see("Downtown")
+        attach("search-empty")
+        app.typeText("naper")
+        attach("search")
+        app.buttons.containing(contains("Naperville")).firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Naperville"].waitForExistence(timeout: 5))
+        // Back to the start, and next time it's offered first
+        app.swipeFromLeftEdge()
+        see("Live trains")
+        app.textFields["Find a station, train or line"].tap()
+        see("Recent")
+        attach("search-recent")
+    }
+
+    func testPlanningATrip() {
+        launch()
+        app.buttons["Plan a trip"].tap()
+        let from = app.textFields["From"]
+        XCTAssertTrue(from.waitForExistence(timeout: 5))
+        from.tap()
+        app.typeText("union")
+        app.buttons.containing(contains("Chicago Union Station")).firstMatch.tap()
+        see("Direct trains go to")
+        attach("plan-to")
+        app.textFields["To"].tap()
+        app.typeText("naper")
+        app.buttons.containing(contains("Naperville")).firstMatch.tap()
+        seeRow("Next: Train 1265")
+        app.buttons["Swap stations"].tap()
+        XCTAssertTrue(app.buttons["From: Naperville"].waitForExistence(timeout: 5))
+        attach("trip-swapped")
+    }
+
+    func testStationsNearby() {
+        launch()
+        app.buttons["Stations near me"].tap()
+        see("Near you")
+        XCTAssertTrue(app.buttons.containing(contains("Chicago Union Station")).firstMatch.waitForExistence(timeout: 5))
+        attach("nearby")
+    }
+
+    func testAlertsAndSettings() {
+        launch()
+        app.buttons["Settings"].tap()
+        see("Not affiliated with Metra or CTA.")
+        attach("settings")
+        app.buttons["Done"].tap()
+
+        app.buttons.containing(contains("alerts")).firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Alerts"].waitForExistence(timeout: 5))
+        attach("alerts")
+    }
+
+    // MARK: Harder conditions
+
+    func testOffline() {
+        prefix = "offline-"
+        launch(["-offline", "YES"])
+        see("You’re offline")
+        attach("home")
+        open("?from=NAPERVILLE", ["-offline", "YES"])
+        see("You’re offline")
+        XCTAssertTrue(app.buttons["Try again"].exists)
+        attach("station")
+    }
+
+    func testNotFound() {
+        open("?train=NOPE&service_date=2026-12-23")
+        see("Not in the schedule")
+        attach("train-not-found")
+    }
+
+    func testLargeText() {
+        prefix = "large-"
+        let large = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"]
+        launch(large)
+        see("Plan a trip")
+        attach("home")
+        open("?from=NAPERVILLE", large)
+        seeRow("to Aurora, BNSF")
+        attach("station")
+        open("?from=40380", large)
+        seeRow("Blue Line to")
+        attach("station-l")
+        open("?from=CUS&to=NAPERVILLE", large)
+        seeRow("Next: Train 1265")
+        attach("trip")
+        open("?train=BNSF_BN1251_V2_B&service_date=2026-12-23", large)
+        see("22 min late")
+        attach("train")
+    }
+
+    // MARK: Every shape of screen. The workflow runs this one on a small iPhone and an iPad too.
+
+    func testLayouts() {
+        for (name, orientation) in [("portrait", UIDeviceOrientation.portrait), ("landscape", .landscapeLeft)] {
+            XCUIDevice.shared.orientation = orientation
+            prefix = "\(name)-"
+            launch()
+            see("Plan a trip")
+            attach("home")
+            open("?from=NAPERVILLE")
+            seeRow("to Aurora, BNSF")
+            attach("station")
+            open("?from=40380")
+            seeRow("Blue Line to")
+            attach("station-l")
+            open("?from=CUS&to=NAPERVILLE")
+            seeRow("Next: Train 1265")
+            attach("trip")
+            open("?train=BNSF_BN1251_V2_B&service_date=2026-12-23")
+            see("22 min late")
+            attach("train")
+        }
+    }
+
+    // MARK: -
+
+    private func launch(_ arguments: [String] = []) {
+        app.terminate()
+        app = XCUIApplication()
+        app.launchArguments = ["-fixtures", "YES"] + arguments
         app.launch()
-        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10))
-        attach("start", of: app)
+    }
+
+    private func open(_ query: String, _ arguments: [String] = []) {
+        launch(["-open", "https://chicagorail.app/\(query)"] + arguments)
+    }
+
+    private func contains(_ text: String) -> NSPredicate { NSPredicate(format: "label CONTAINS %@", text) }
+
+    /// A text or anything else that reads exactly so
+    private func see(_ text: String, file: StaticString = #filePath, line: UInt = #line) {
+        let element = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", text)).firstMatch
+        XCTAssertTrue(element.waitForExistence(timeout: 10), "No “\(text)”", file: file, line: line)
+    }
+
+    /// A row whose sentence has this in it
+    private func seeRow(_ text: String, file: StaticString = #filePath, line: UInt = #line) {
+        let element = app.descendants(matching: .any).matching(contains(text)).firstMatch
+        XCTAssertTrue(element.waitForExistence(timeout: 10), "No “\(text)”", file: file, line: line)
     }
 
     /// Kept even when the test passes, so the workflow can save it
-    @MainActor
-    private func attach(_ name: String, of app: XCUIApplication) {
-        let shot = XCTAttachment(screenshot: app.screenshot())
-        shot.name = name
+    private func attach(_ name: String) {
+        // The sheet and the map settle first
+        Thread.sleep(forTimeInterval: 1.5)
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.name = prefix + name
         shot.lifetime = .keepAlways
         add(shot)
+    }
+}
+
+extension XCUIApplication {
+    /// The system's own way back
+    fileprivate func swipeFromLeftEdge() {
+        let start = coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.8))
+        start.press(forDuration: 0.05, thenDragTo: coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.8)))
     }
 }
