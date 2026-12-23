@@ -61,7 +61,7 @@ final class PictureTests: XCTestCase {
 
     func testLargeText() async {
         for size in [DynamicTypeSize.xxxLarge, .accessibility3] {
-            picture("large-text-\(size)", .dark, size, [
+            picture("large-text-\(size)", .dark, textSize: size, [
                 [await widget(naperville, .systemSmall), await widget(home, .systemSmall)],
                 [await widget(naperville, .systemMedium)],
                 [await widget(home, .systemMedium)],
@@ -219,7 +219,7 @@ final class PictureTests: XCTestCase {
         }
     }
 
-    private func picture(_ name: String, _ scene: Scene, _ textSize: DynamicTypeSize = .large, _ rows: [[AnyView]]) {
+    private func picture(_ name: String, _ scene: Scene, textSize: DynamicTypeSize = .large, _ rows: [[AnyView]]) {
         let wallpaper = switch scene {
         case .light: Color(hex: 0xC9D3DB)
         case .dark: Color.black

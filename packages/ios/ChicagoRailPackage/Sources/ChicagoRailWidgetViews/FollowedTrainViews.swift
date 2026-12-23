@@ -53,7 +53,7 @@ struct FollowedTrainRide: View {
                     Text(moment.asOf).font(.caption.weight(.medium)).lineLimit(1)
                 }
                 Spacer(minLength: 4)
-                Headline(headline: moment.headline, size: size).layoutPriority(1)
+                HeadlineText(headline: moment.headline, size: size).layoutPriority(1)
             }
             bar
             HStack(spacing: 4) {
@@ -94,7 +94,7 @@ struct FollowedTrainRide: View {
 }
 
 /// A countdown the system runs, or a word when there's nothing to count.
-struct Headline: View {
+struct HeadlineText: View {
     let headline: FollowedTrainMoment.Headline
     let size: CGFloat
 
@@ -274,7 +274,7 @@ public struct FollowedTrainIslandWait: View {
         case .words where isAlone:
             Image(systemName: "tram.fill").font(.system(size: size + 2, weight: .semibold))
         default:
-            Headline(headline: moment.headline, size: size)
+            HeadlineText(headline: moment.headline, size: size)
         }
     }
 
