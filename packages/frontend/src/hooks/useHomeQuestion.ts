@@ -10,6 +10,7 @@ import { useSearchParams } from 'react-router-dom';
 import * as serviceDay from '@/lib/serviceDay';
 import { asking, pathAfter, read, replacesHistory, screen, type HomeEvent, type StationField } from '@/lib/homeQuestion';
 import { chicagoToday } from '@/lib/time';
+import { useToday } from '@/hooks/useNow';
 import { useRecentStops } from '@/hooks/useRecent';
 import { useSteps } from '@/hooks/useSteps';
 import type { Stop } from '@/types/transit';
@@ -18,7 +19,7 @@ export function useHomeQuestion() {
   const [searchParams] = useSearchParams();
   const { go, goBack } = useSteps();
   const { addRecentStop } = useRecentStops();
-  const today = chicagoToday();
+  const today = useToday();
   const question = useMemo(() => read(searchParams, today), [searchParams, today]);
 
   // A path rather than just its query, so it's the home page's answer from anywhere

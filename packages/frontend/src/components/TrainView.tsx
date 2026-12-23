@@ -85,7 +85,7 @@ export function TrainView({ tripId, serviceDate, onStationSelect, onBack, action
           </span>
         }>
         <p role="alert" className="px-5 pt-6 text-[15px] leading-relaxed text-ink-subtle">
-          {notFound || !error ? 'That train is not in the current schedule. Timetables change, so an old link can stop working.' : error}
+          {notFound ? 'That train is not in the current schedule. Timetables change, so an old link can stop working.' : error}
         </p>
       </Screen>
     );

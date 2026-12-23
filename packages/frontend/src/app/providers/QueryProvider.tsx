@@ -4,12 +4,17 @@
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
+import { isRefusal } from '@/shared/lib';
 
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
-      retry: 1,
-      refetchOnWindowFocus: false,
+      retry: (failures, error) => failures < 1 && !isRefusal(error),
+      // Ask even when the browser says it's offline: waiting quietly for a connection reads as "no trains"
+      networkMode: 'always',
+      refetchOnReconnect: true,
+      // A tab left for hours is out of date the moment it's looked at again
+      refetchOnWindowFocus: true,
     },
   },
 });

@@ -42,6 +42,12 @@ function isApiError(error: unknown): error is ApiError {
 }
 
 /**
+ * The question itself was wrong (no such station, no such train), so asking it again gets the same answer
+ */
+export const isRefusal = (error: unknown): boolean =>
+  error instanceof ApiError && error.status >= 400 && error.status < 500 && error.status !== 408 && error.status !== 429;
+
+/**
  * Type guard to check if an error is a NetworkError
  */
 function isNetworkError(error: unknown): error is NetworkError {

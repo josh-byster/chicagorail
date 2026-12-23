@@ -1,0 +1,77 @@
+/** Things riders do that aren't a tidy walk through the site: tunnels, tabs left open, double taps */
+import type { Page } from '@playwright/test';
+import { FRIDAY_5PM } from '../src/scenarios.ts';
+import { at, chicago, expect, switchTo, test } from './support.ts';
+
+const boardRows = (page: Page) => page.getByRole('list', { name: 'Destination' }).getByRole('listitem');
+const liveTrains = (page: Page) => page.getByRole('button', { name: /^Live trains/ });
+
+/** What the browser says to a page as its tab is left and come back to */
+const setVisible = (page: Page, visible: boolean) =>
+  page.evaluate((state) => {
+    Object.defineProperty(document, 'visibilityState', { value: state, configurable: true });
+    document.dispatchEvent(new Event('visibilitychange', { bubbles: true }));
+  }, visible ? 'visible' : 'hidden');
+
+test.describe('Without a connection', () => {
+  test('a board says it can’t connect, not that there are no trains, and comes back by itself', async ({ page, context }) => {
+    await at(page);
+    await page.goto('/?from=NBROOK');
+    await expect(boardRows(page).first()).toBeVisible();
+    await context.setOffline(true);
+    await page.getByRole('button', { name: 'Tomorrow' }).click();
+    await expect(page.getByRole('alert')).toContainText('Unable to connect');
+    await expect(page.getByText(/No (more )?departures/)).toHaveCount(0);
+    await context.setOffline(false);
+    await expect(boardRows(page).first()).toBeVisible({ timeout: 4000 });
+  });
+
+  test('a train says it can’t connect, not that it isn’t in the schedule', async ({ page, context }) => {
+    await at(page);
+    await page.goto('/?from=NBROOK');
+    await expect(boardRows(page).first()).toBeVisible();
+    await context.setOffline(true);
+    await boardRows(page).first().getByRole('button').click();
+    await expect(page.getByRole('alert')).toContainText('Unable to connect');
+    await expect(page.getByText(/not in the current schedule/)).toHaveCount(0);
+  });
+
+  test('a trip says it can’t connect', async ({ page, context }) => {
+    await at(page);
+    await page.goto('/?from=NBROOK&to=DEERFIELD');
+    await expect(page.getByRole('group', { name: 'Next train' })).toBeVisible();
+    await context.setOffline(true);
+    await page.getByRole('button', { name: 'Tomorrow' }).click();
+    await expect(page.getByRole('alert')).toContainText('Unable to connect');
+  });
+});
+
+test.describe('A tab left open', () => {
+  test('is up to date as soon as it’s looked at again', async ({ page }) => {
+    await at(page);
+    await page.goto('/?from=NBROOK');
+    await expect(boardRows(page).first()).toContainText('5:29 PM');
+    await setVisible(page, false);
+    await switchTo('live', FRIDAY_5PM + 60 * 60_000);
+    await page.clock.pauseAt(FRIDAY_5PM + 60 * 60_000);
+    await page.waitForTimeout(500);
+    // The clock is stopped, so only being looked at can have asked
+    const asked = page.waitForRequest(/NBROOK\/departures/, { timeout: 2000 });
+    await setVisible(page, true);
+    await asked;
+    await expect(boardRows(page).first()).toContainText('6:26 PM');
+    await expect(boardRows(page).first()).toContainText('26 min');
+  });
+
+  test('overnight moves on to the new day', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('map', 'hidden'));
+    await at(page, FRIDAY_5PM - 24 * 3600_000, 'schedule');
+    await page.goto('/?from=NBROOK');
+    await expect(boardRows(page).first()).toBeVisible();
+    await switchTo('schedule', chicago('2026-11-27', '07:00'));
+    await page.clock.fastForward(14 * 3600_000);
+    await page.clock.runFor(31_000);
+    await expect(boardRows(page).first()).toContainText(/PM/, { timeout: 4000 });
+    await expect(page.getByText(/No more departures/)).toHaveCount(0);
+  });
+});
