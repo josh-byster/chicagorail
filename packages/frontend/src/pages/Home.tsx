@@ -486,7 +486,7 @@ export function Home() {
       </ErrorBoundary>
       <div
         className={cn(
-          'pointer-events-none absolute top-2.5 right-0 flex justify-start px-2.5 transition-[left,opacity] duration-(--t-move) motion-reduce:transition-none beside:justify-center',
+          'pointer-events-none absolute top-2.5 right-0 flex justify-start px-2.5 transition-[left,opacity] duration-(--t-move) ease-(--ease-move) motion-reduce:transition-none beside:justify-center',
           // No room for it over the sheet on a short screen
           !large && window.innerHeight - sheetHeight < 60 && 'opacity-0'
         )}
@@ -520,7 +520,7 @@ export function Home() {
             </div>
           </div>
           <div
-            className="absolute top-2.5 z-10 transition-[left] duration-300 motion-reduce:transition-none"
+            className="absolute top-2.5 z-10 transition-[left] duration-(--t-move) ease-(--ease-move) motion-reduce:transition-none"
             style={{ left: inset.left + PANEL.gap }}
           >
             <PanelToggle open={panelOpen} onToggle={() => setPanelOpen(!panelOpen)} />
