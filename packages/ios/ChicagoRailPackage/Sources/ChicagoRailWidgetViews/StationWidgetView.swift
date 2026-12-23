@@ -38,36 +38,32 @@ struct StationWidgetView: View {
         }
     }
 
-    // MARK: Small: a slab for each of the next two trains
+    // MARK: Small: the next two trains, their waits as large as they go
 
     private func small(_ moment: GlanceMoment, _ isOffline: Bool) -> some View {
-        VStack(spacing: 2) {
+        VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 6) {
                 Text(entry.place?.name ?? "").font(.footnote.weight(.bold)).lineLimit(1)
                 Spacer(minLength: 0)
                 FreshnessText(freshness: moment.freshness, isOffline: isOffline, isShort: true).layoutPriority(1)
             }
-            .padding(.horizontal, 14)
-            .frame(height: 32, alignment: .bottom)
-            .padding(.bottom, 5)
+            .padding(.bottom, 8)
             ForEach(moment.rows) { row in
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(row.train.destination).font(.caption.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.85)
-                    HStack(alignment: .firstTextBaseline, spacing: 4) {
-                        WaitText(wait: row.wait, size: 28)
-                            .minimumScaleFactor(0.7)
-                            .widgetAccentable()
-                        Spacer(minLength: 0)
-                        Text(row.isLate ? "Late" : row.train.line.text)
-                            .font(.caption2.weight(.bold)).lineLimit(1).minimumScaleFactor(0.7)
+                HStack(spacing: 10) {
+                    LineBar(line: row.train.line)
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(row.train.destination).font(.caption.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
+                        WaitText(wait: row.wait, size: 28).minimumScaleFactor(0.7).widgetAccentable()
                     }
                 }
-                .padding(.horizontal, 14)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-                .lineField(row.train.line.color)
-                .accessibilityElement(children: .combine)
+                .frame(maxWidth: .infinity, maxHeight: 54, alignment: .leading)
+                .padding(.bottom, row.id == moment.rows.last?.id ? 0 : 6)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("\(row.train.line.text), \(row.train.destination), \(row.wait.phrase)")
             }
+            Spacer(minLength: 0)
         }
+        .padding(14)
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
     }
 
@@ -108,13 +104,13 @@ struct StationWidgetView: View {
     }
 }
 
-/// One train on a board: its line, where it goes, how it's running, and how long until it's here.
+/// One train on a board: where it goes, its line, how it's running, and how long until it's here.
 struct BoardRow: View {
     let row: GlanceRow
 
     var body: some View {
-        HStack(spacing: 10) {
-            LineTile(line: row.train.line)
+        HStack(spacing: 11) {
+            LineBar(line: row.train.line).frame(maxHeight: 32)
             VStack(alignment: .leading, spacing: 0) {
                 Text(row.train.destination).font(.subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
                 detail
@@ -132,18 +128,18 @@ struct BoardRow: View {
     @ViewBuilder private var detail: some View {
         if row.train.isL, !row.train.timing.isOff {
             HStack(spacing: 5) {
-                if row.isLiveNow { Circle().fill(Color.live).frame(width: 6, height: 6).accessibilityLabel("Live") }
-                Text(row.then ?? row.clock)
+                if row.isLiveNow { Circle().fill(Color.good).frame(width: 6, height: 6).accessibilityLabel("Live") }
+                Text("\(row.train.line.text)  \(row.then ?? row.clock)")
             }
             .font(.caption.weight(.medium)).monospacedDigit().lineLimit(1).quiet()
         } else if case .clock(_, _, let day) = row.wait {
             // The time is already the largest thing
             HStack(spacing: 5) {
                 if let day { Text(day).font(.caption.weight(.medium)).quiet() }
-                TimesText(timing: row.train.timing, showsTime: false)
+                TimesText(line: row.train.line, timing: row.train.timing, showsTime: false)
             }
         } else {
-            TimesText(timing: row.train.timing)
+            TimesText(line: row.train.line, timing: row.train.timing)
         }
     }
 }
@@ -158,7 +154,6 @@ private struct QuietIf: ViewModifier {
 
 extension GlanceRow {
     var link: URL { RailLink.train(train.run).appURL }
-    var isLate: Bool { if case .late = train.timing.status { true } else { false } }
 }
 
 extension GlancePlace {

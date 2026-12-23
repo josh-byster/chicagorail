@@ -114,11 +114,11 @@ final class PictureTests: XCTestCase {
                 FollowedTrainIslandWait(train, fresh)
             }
             picture("live-activity-\(name)", .light, [
-                [card(train, fresh)],
-                [card(train, stale)],
+                [card(train, fresh), AnyView(card(train, fresh).environment(\.colorScheme, .dark))],
+                [card(train, stale), AnyView(card(train, stale).environment(\.colorScheme, .dark))],
                 [island(train, fresh)],
-                [AnyView(compact.padding(.horizontal, 6).foregroundStyle(.white).background(.black, in: .capsule)),
-                 AnyView(FollowedTrainIslandWait(train, fresh, isAlone: true))],
+                [onIsland(compact.padding(.horizontal, 6)),
+                 onIsland(FollowedTrainIslandWait(train, fresh, isAlone: true).frame(width: 37, height: 37))],
             ])
         }
     }
@@ -128,9 +128,13 @@ final class PictureTests: XCTestCase {
             FollowedTrainCard(train, moment) { RefreshGlyph() }
                 .frame(width: 370)
                 .fixedSize(horizontal: false, vertical: true)
-                .background(Color(train.line.color), in: .rect(cornerRadius: 26))
+                .background(Color.surface, in: .rect(cornerRadius: 26))
                 .overlay(alignment: .topTrailing) { tallest }
         )
+    }
+
+    private func onIsland(_ content: some View) -> AnyView {
+        AnyView(content.foregroundStyle(.white).background(.black, in: .capsule).environment(\.colorScheme, .dark))
     }
 
     /// Laid out much as the system does
@@ -138,12 +142,12 @@ final class PictureTests: XCTestCase {
         AnyView(
             VStack(spacing: 8) {
                 HStack {
-                    FollowedTrainIslandTitle(train)
+                    FollowedTrainTitle(train)
                     Spacer()
-                    FollowedTrainIslandStatus(moment)
+                    FollowedTrainStatus(moment)
                     RefreshGlyph()
                 }
-                FollowedTrainIslandRide(train, moment)
+                FollowedTrainRide(train, moment, size: 38)
             }
             .foregroundStyle(.white)
             .padding(18)
@@ -151,6 +155,7 @@ final class PictureTests: XCTestCase {
             .fixedSize(horizontal: false, vertical: true)
             .background(.black, in: .rect(cornerRadius: 42))
             .overlay(alignment: .topTrailing) { tallest }
+            .environment(\.colorScheme, .dark)
         )
     }
 

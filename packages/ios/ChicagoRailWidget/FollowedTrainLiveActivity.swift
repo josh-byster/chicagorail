@@ -9,21 +9,21 @@ struct FollowedTrainLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: FollowedTrain.self) { context in
             FollowedTrainCard(context.attributes, moment(context)) { RefreshButton() }
-                .activityBackgroundTint(Color(context.attributes.line.color))
-                .activitySystemActionForegroundColor(Color(context.attributes.line.color.ink))
+                .activityBackgroundTint(.surface)
+                .activitySystemActionForegroundColor(.primary)
                 .widgetURL(link(context))
         } dynamicIsland: { context in
             let train = context.attributes
             let moment = moment(context)
             return DynamicIsland {
-                DynamicIslandExpandedRegion(.leading, priority: 1) { FollowedTrainIslandTitle(train) }
+                DynamicIslandExpandedRegion(.leading, priority: 1) { FollowedTrainTitle(train) }
                 DynamicIslandExpandedRegion(.trailing) {
                     HStack(spacing: 8) {
-                        FollowedTrainIslandStatus(moment)
+                        FollowedTrainStatus(moment)
                         RefreshButton()
                     }
                 }
-                DynamicIslandExpandedRegion(.bottom) { FollowedTrainIslandRide(train, moment) }
+                DynamicIslandExpandedRegion(.bottom) { FollowedTrainRide(train, moment, size: 38) }
             } compactLeading: {
                 FollowedTrainIslandLine(train)
             } compactTrailing: {

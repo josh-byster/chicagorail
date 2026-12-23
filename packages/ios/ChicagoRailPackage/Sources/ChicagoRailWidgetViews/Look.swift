@@ -10,12 +10,14 @@ extension EnvironmentValues {
 }
 
 extension Color {
-    public init(_ color: LineColor) {
-        self.init(.sRGB, red: color.red, green: color.green, blue: color.blue)
-    }
-
-    public init(_ ink: LineColor.Ink) {
-        self = ink == .black ? .black : .white
+    /// A line's color, as an accent on the surface. In the dark it's softened toward a light gray so that it doesn't
+    /// look lit up, the darkest ones the most so that they show at all: as in the app and on the website.
+    public init(_ line: LineColor) {
+        self.init(uiColor: UIColor { traits in
+            guard traits.userInterfaceStyle == .dark else { return UIColor(line, mixing: 0) }
+            let brightness = 0.299 * line.red + 0.587 * line.green + 0.114 * line.blue
+            return UIColor(line, mixing: brightness < 0.27 ? 0.42 : 0.22)
+        })
     }
 
     init(hex: UInt32) {
@@ -28,30 +30,27 @@ extension Color {
         self.init(uiColor: UIColor { UIColor(Color(hex: $0.userInterfaceStyle == .dark ? dark : light)) })
     }
 
-    /// Behind everything: the website's panel, a little lighter in the dark so it's seen on a black Home Screen
-    static let surface = Color(light: 0xFFFFFF, dark: 0x151517)
-    static let quiet = Color(light: 0x5F5F67, dark: 0xA6A6AF)
-    static let live = Color(light: 0x009966, dark: 0x00D492)
+    /// Behind everything: a little lighter than the app's own in the dark, so it's seen on a black Home Screen
+    public static let surface = Color(light: 0xFFFFFF, dark: 0x151517)
+    static let quiet = Color(light: 0x5F5F66, dark: 0xA2A2AA)
+    static let hairline = Color(light: 0xE4E4E8, dark: 0x2F2F33)
+    static let good = Color(light: 0x04784F, dark: 0x34D399)
 
-    /// Readable as small text on the surface
+    /// How a train is running
     init(_ tone: RunningStatus.Tone) {
         self = switch tone {
         case .neutral: .quiet
-        case .good: Color(light: 0x007A55, dark: 0x00D492)
-        case .warning: Color(light: 0xB45309, dark: 0xFFB900)
-        case .bad: Color(light: 0xC10007, dark: 0xFF6467)
+        case .good: .good
+        case .warning: Color(light: 0xB04A02, dark: 0xFBBF24)
+        case .bad: Color(light: 0xC81E1E, dark: 0xF87171)
         }
     }
+}
 
-    /// On a pill of a line color's ink
-    init(_ tone: RunningStatus.Tone, on ink: LineColor.Ink) {
-        let onBlack = ink == .black
-        self = switch tone {
-        case .neutral: onBlack ? .white : .black
-        case .good: Color(hex: onBlack ? 0x00D492 : 0x007A55)
-        case .warning: Color(hex: onBlack ? 0xFFB900 : 0xB45309)
-        case .bad: Color(hex: onBlack ? 0xFF6467 : 0xC10007)
-        }
+extension UIColor {
+    fileprivate convenience init(_ line: LineColor, mixing amount: Double) {
+        func mixed(_ channel: Double) -> Double { channel + (205 / 255 - channel) * amount }
+        self.init(red: mixed(line.red), green: mixed(line.green), blue: mixed(line.blue), alpha: 1)
     }
 }
 
@@ -64,23 +63,35 @@ private struct Quiet: ViewModifier {
     }
 }
 
-/// A solid field of a line's color, with what's on it in black or white
-private struct LineField: ViewModifier {
-    let color: LineColor
+extension View {
+    func quiet() -> some View { modifier(Quiet()) }
+}
+
+/// Which line: a thin rounded bar of its color beside what's about it. Its name is always written there too.
+struct LineBar: View {
+    let line: LineBadge
     @Environment(\.look) private var look
 
-    func body(content: Content) -> some View {
-        if look == .color {
-            content.foregroundStyle(Color(color.ink)).background(Color(color))
-        } else {
-            content.foregroundStyle(.primary).background(Color.primary.opacity(0.16))
-        }
+    var body: some View {
+        Capsule()
+            .fill(look == .color ? Color(line.color) : .primary.opacity(0.5))
+            .frame(width: 4)
+            .accessibilityHidden(true)
     }
 }
 
-extension View {
-    func quiet() -> some View { modifier(Quiet()) }
-    func lineField(_ color: LineColor) -> some View { modifier(LineField(color: color)) }
+/// The same where there's only room for a dot.
+struct LineDot: View {
+    let line: LineBadge
+    var size: CGFloat = 8
+    @Environment(\.look) private var look
+
+    var body: some View {
+        Circle()
+            .fill(look == .color ? Color(line.color) : .primary.opacity(0.5))
+            .frame(width: size, height: size)
+            .accessibilityHidden(true)
+    }
 }
 
 /// Chicago Rail's C, in whatever color it's given.

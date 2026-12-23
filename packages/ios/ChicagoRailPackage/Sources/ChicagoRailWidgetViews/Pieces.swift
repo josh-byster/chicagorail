@@ -1,23 +1,6 @@
 import ChicagoRailKit
 import SwiftUI
 
-/// A line's name on its color.
-struct LineTile: View {
-    let line: LineBadge
-
-    var body: some View {
-        Text(line.text)
-            .font(.caption2.weight(.bold))
-            .lineLimit(1)
-            .minimumScaleFactor(0.7)
-            .padding(.horizontal, 4)
-            .frame(width: 48)
-            .frame(minHeight: 26)
-            .lineField(line.color)
-            .clipShape(.rect(cornerRadius: 7))
-    }
-}
-
 /// How long until a train: the number large, its unit small.
 struct WaitText: View {
     let wait: GlanceWait
@@ -64,7 +47,7 @@ struct FreshnessText: View {
             if isOffline {
                 Image(systemName: "wifi.slash").accessibilityLabel("Offline")
             } else if freshness == .live {
-                Circle().fill(Color.live).frame(width: 6, height: 6).accessibilityLabel("Live")
+                Circle().fill(Color.good).frame(width: 6, height: 6).accessibilityLabel("Live")
             }
             if let text { Text(text) }
         }
@@ -81,24 +64,27 @@ struct FreshnessText: View {
 
 /// The time by the timetable, crossed out, then the time to go by, then how it's running.
 struct TimesText: View {
+    /// First, when it needs saying
+    var line: LineBadge?
     let timing: Timing
     /// The time isn't said again when it's already the largest thing
     var showsTime = true
 
     var body: some View {
-        text.font(.caption.weight(.medium)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.8).quiet()
+        text.font(.caption.weight(.medium)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.75).quiet()
             .accessibilityLabel(
-                [showsTime ? ChicagoTime.clock(timing.expected) : nil, timing.status.label].compactMap(\.self)
-                    .joined(separator: ", ")
+                [line?.text, showsTime ? ChicagoTime.clock(timing.expected) : nil, timing.status.label]
+                    .compactMap(\.self).joined(separator: ", ")
             )
     }
 
     private var text: Text {
         let status = Text(timing.status.label).foregroundStyle(Color(timing.status.tone))
-        guard showsTime else { return status }
+        let start = Text(line.map { "\($0.text)  " } ?? "")
+        guard showsTime, !timing.isOff else { return Text("\(start)\(status)") }
         let time = Text(ChicagoTime.clock(timing.expected))
-        guard let replaced = timing.replacedTime else { return Text("\(time)  \(status)") }
-        return Text("\(Text(ChicagoTime.clockDigits(replaced)).strikethrough()) \(time)  \(status)")
+        guard let replaced = timing.replacedTime else { return Text("\(start)\(time)  \(status)") }
+        return Text("\(start)\(Text(ChicagoTime.clockDigits(replaced)).strikethrough()) \(time)  \(status)")
     }
 }
 

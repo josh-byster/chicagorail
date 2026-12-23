@@ -2,7 +2,7 @@ import ChicagoRailKit
 import SwiftUI
 import WidgetKit
 
-/// The next trains from one station to another. One trip is one line nearly always, so its color is the widget.
+/// The next trains from one station to another.
 struct TripWidgetView: View {
     let entry: GlanceEntry
     let family: WidgetFamily
@@ -48,6 +48,7 @@ struct TripWidgetView: View {
                 NextTrain(row: next, moment: moment, trip: trip, isOffline: isOffline, showsLater: false)
             }
             .frame(width: 164)
+            Rectangle().fill(Color.hairline).frame(width: 1).padding(.vertical, 14)
             VStack(alignment: .leading, spacing: 0) {
                 HStack {
                     Text("Other trains").font(.caption2.weight(.medium)).quiet()
@@ -85,7 +86,7 @@ struct TripWidgetView: View {
     }
 }
 
-/// The train to catch: when it leaves, on a slab of its line's color.
+/// The train to catch: when it leaves, as large as it goes.
 private struct NextTrain: View {
     let row: GlanceRow
     let moment: GlanceMoment
@@ -96,19 +97,25 @@ private struct NextTrain: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(trip?.destination.shortName ?? row.train.destination).font(.subheadline.weight(.bold)).lineLimit(1)
-            if let trip {
-                Text("from \(trip.origin.shortName)").font(.caption2.weight(.medium)).lineLimit(1).minimumScaleFactor(0.8)
+            HStack(spacing: 10) {
+                LineBar(line: row.train.line)
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(trip?.destination.shortName ?? row.train.destination)
+                        .font(.subheadline.weight(.bold)).lineLimit(1).minimumScaleFactor(0.8)
+                    Text(trip.map { "from \($0.origin.shortName)" } ?? row.train.line.text)
+                        .font(.caption2.weight(.medium)).lineLimit(1).minimumScaleFactor(0.8).quiet()
+                }
             }
+            .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
             WaitText(wait: row.wait, size: 44).minimumScaleFactor(0.6).widgetAccentable()
             Text(times).font(.caption.weight(.semibold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.8)
             Spacer(minLength: 0)
-            footnote.font(.caption2.weight(.medium)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.8)
+            footnote.font(.caption2.weight(.semibold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.8).quiet()
         }
         .padding(14)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-        .lineField(row.train.line.color)
+        .foregroundStyle(.primary)
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
         .accessibilityElement(children: .combine)
     }
@@ -125,17 +132,18 @@ private struct NextTrain: View {
     /// What most changes what a rider would do: a canceled train, then a late one, then how old this is
     private var footnote: Text {
         if let missed = moment.missedTrain {
-            return Text("\(ChicagoTime.clock(missed.train.timing.scheduled)) \(missed.train.timing.status == .canceled ? "canceled" : "not stopping")")
+            let word = missed.train.timing.status == .canceled ? "canceled" : "not stopping"
+            return Text("\(ChicagoTime.clock(missed.train.timing.scheduled)) \(word)").foregroundStyle(Color(.bad))
         }
+        let status = row.train.timing.status
+        let running = Text(status.label).foregroundStyle(Color(status.tone))
         if case .asOf(let date) = moment.freshness {
-            let age = Text("as of \(ChicagoTime.clock(date))")
+            let age = "as of \(ChicagoTime.clock(date))"
             if isOffline { return Text("Offline, \(age)") }
-            return row.train.timing.status.isNews ? Text("\(row.train.timing.status.label), \(age)") : Text(moment.freshness.label)
+            return status.isNews ? Text("\(running) \(age)") : Text(moment.freshness.label)
         }
         let later = moment.rows.drop { $0.id != row.id }.dropFirst().filter { !$0.train.timing.isOff }.prefix(2)
-        if row.train.timing.status.isNews || !showsLater || later.isEmpty {
-            return Text(row.train.isL && row.train.timing.status == .live ? "Live" : row.train.timing.status.label)
-        }
+        guard showsLater, !status.isNews, !later.isEmpty else { return running }
         return Text("then \(later.map { ChicagoTime.clockDigits($0.train.timing.expected) }.joined(separator: ", "))")
     }
 }
