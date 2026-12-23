@@ -1,28 +1,31 @@
 /**
  * One train, shown in place on the home page under the map.
  *
- * Every stop for one train. When Metra's realtime feed reports the train's
- * position, the panel shows where it actually is and how late it is running;
- * without the feed it falls back to the schedule and says so.
+ * A slab of its line's colour says which train, where it's going and what
+ * happens next; under it, its stops as a line diagram with the train where it
+ * is between them. When the railroad reports the train, that is where it
+ * really is and how late it is running; without that it falls back to the
+ * schedule and says so.
  */
 
-import { useMemo } from 'react';
-import { ArrowRight } from 'lucide-react';
-import * as utils from '@/lib/time';
-import type { TripStop } from '@/types/transit';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { ArrowLeft, ChevronDown } from 'lucide-react';
+import type { GetTripDetailsResponse, RealtimePrediction, TripStop } from '@/types/transit';
 import { LineAlerts, TrainAlerts } from '@/components/Alerts';
+import { JourneyBar } from '@/components/JourneyBar';
 import { RouteTile } from '@/components/RouteBadge';
-import { useTripDetails } from '@/hooks/useTripDetails';
+import { Ticker } from '@/components/Ticker';
+import { useFlip } from '@/hooks/useFlip';
 import { useNow } from '@/hooks/useNow';
 import { useSEO } from '@/hooks/useSEO';
-import { Card } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
-import { StatusBadge, StatusText } from '@/components/Realtime';
-import { expected, isOff, isShifted } from '@/lib/liveTime';
+import { useTripDetails } from '@/hooks/useTripDetails';
+import { inkOn } from '@/lib/color';
+import { delayLabel, expected, isOff, isShifted } from '@/lib/liveTime';
 import * as serviceDay from '@/lib/serviceDay';
-import { JourneyBar } from '@/components/JourneyBar';
+import { formatTime, relativeDeparture } from '@/lib/time';
+import { foldedStops, headline, placeBetween, type Headline, type Place } from '@/lib/trainInfo';
+import { cn } from '@/lib/utils';
 import { cta, withoutLines } from '@/map/cta';
-import { relativeDeparture } from '@/lib/time';
 
 interface TrainViewProps {
   tripId: string;
@@ -30,12 +33,18 @@ interface TrainViewProps {
   serviceDate?: string;
   /** Tapping a stop opens that station's board */
   onStationSelect?: (stopId: string) => void;
+  onBack: () => void;
+  /** Whatever else belongs beside the back button */
+  actions?: ReactNode;
 }
 
-export function TrainView({ tripId, serviceDate, onStationSelect }: TrainViewProps) {
+/** Drawing the whole line in takes this long, however many stops it has */
+const DRAW_MS = 420;
+
+export function TrainView({ tripId, serviceDate, onStationSelect, onBack, actions }: TrainViewProps) {
   const now = useNow();
 
-  const { data: trip, isLoading, error } = useTripDetails(tripId, serviceDate);
+  const { data: trip, isLoading, error, notFound } = useTripDetails(tripId, serviceDate);
 
   const number = trip?.train_number;
 
@@ -52,24 +61,43 @@ export function TrainView({ tripId, serviceDate, onStationSelect }: TrainViewPro
     )
   );
 
+  /** The slab's big answer; once it has scrolled away the bar above gives it instead */
+  const answer = useRef<HTMLDListElement>(null);
+  const scrolled = useScrolledPast(answer, !!trip);
+
+  const color = trip ? `#${trip.route.route_color}` : 'var(--card)';
+  const ink = trip ? inkOn(trip.route.route_color) : 'var(--foreground)';
+  // The sheet's handle is above this in the page, and takes the colour from the root
+  useLayoutEffect(() => {
+    const root = document.documentElement.style;
+    root.setProperty('--train-line', color);
+    root.setProperty('--train-ink', ink);
+    return () => {
+      root.removeProperty('--train-line');
+      root.removeProperty('--train-ink');
+    };
+  }, [color, ink]);
+
+  const frame = { style: { '--line': color, '--ink': ink } as CSSProperties, onBack, actions };
+
   if (isLoading) {
     return (
-      <Screen>
-        <div className="flex flex-col gap-3" role="status" aria-label="Loading train">
-          <div className="h-6 w-40 animate-pulse rounded bg-muted" />
-          <div className="h-8 w-72 animate-pulse rounded bg-muted" />
-          <div className="mt-3 h-80 animate-pulse rounded-xl border bg-muted/50" />
-        </div>
+      <Screen {...frame}>
+        <LoadingTrain />
       </Screen>
     );
   }
 
   if (!trip) {
     return (
-      <Screen>
-        <Card className="border border-destructive/40 p-4 text-sm text-destructive" role="alert">
-          {error || 'That train is not in the current schedule.'}
-        </Card>
+      <Screen {...frame} title={
+          <span className="truncate text-[17px] font-semibold tracking-tight">
+            {notFound ? 'Train not found' : 'Can’t show this train'}
+          </span>
+        }>
+        <p role="alert" className="px-5 pt-6 text-[15px] leading-relaxed text-ink-subtle">
+          {notFound || !error ? 'That train is not in the current schedule. Timetables change, so an old link can stop working.' : error}
+        </p>
       </Screen>
     );
   }
@@ -82,197 +110,463 @@ export function TrainView({ tripId, serviceDate, onStationSelect }: TrainViewPro
   // The L keeps to its timetable less closely, so without a report of its own a train's place is anyone's guess
   const onL = cta.lineById.has(trip.route.route_id);
   const isRunning = trip.progress.state === 'running' && (!onL || trip.progress.source === 'reported');
-  const roundTrip = stops.length > 2 && origin?.stop.stop_id === terminus?.stop.stop_id;
+  const roundTrip = stops.length > 2 && origin.stop.stop_id === terminus.stop.stop_id;
   const goingTo = roundTrip ? `${trip.trip_headsign} and back` : trip.trip_headsign;
-  const nextIndex = trip.progress.stop_index ?? -1;
-  const nextStop = nextIndex >= 0 ? stops[nextIndex] : undefined;
+  const nextIndex = isRunning ? (trip.progress.stop_index ?? -1) : trip.progress.state === 'finished' ? stops.length : -1;
   // Metra sometimes says nothing about the next stop but does about later ones
-  const report = isRunning ? stops.slice(nextIndex).find(({ call }) => call.realtime && !isOff(call))?.call.realtime : undefined;
+  const report = trip.canceled
+    ? undefined
+    : stops.slice(Math.min(Math.max(nextIndex, 0), stops.length - 1)).find(({ call }) => call.realtime && !isOff(call))?.call
+        .realtime;
+  const line = onL ? `CTA L · ${isRunning ? 'live' : 'scheduled'} times` : trip.route.route_long_name;
+  const main = headline(trip, isRunning, now);
 
   return (
-    <Screen>
-
-      <div className="flex flex-col gap-5">
-        <div className="flex items-center gap-3">
-          <RouteTile route={trip.route} className="size-11 rounded-full" />
+    <Screen
+      {...frame}
+      title={
+        <>
+          <RouteTile
+            route={{ ...trip.route, route_color: ink.slice(1) }}
+            className="size-9 rounded-[11px]"
+          />
           <span className="flex min-w-0 flex-1 flex-col leading-tight">
-            <span className="text-lg font-semibold tracking-tight tabular-nums">
+            <span className="truncate text-[17px] font-semibold tracking-tight tabular-nums">
               {number ? `Train ${number}` : onL ? trip.route.route_long_name : trip.route.route_short_name}
             </span>
-            <span className="truncate text-sm text-foreground/70">{onL ? `CTA L · ${isRunning ? 'live' : 'scheduled'} times` : trip.route.route_long_name}</span>
+            <span className="grid text-[13px]">
+              <Swap shown={!scrolled}>{line}</Swap>
+              <Swap shown={scrolled}>to {goingTo}</Swap>
+            </span>
           </span>
-          {trip.canceled ? (
-            <Badge variant="destructive">Canceled</Badge>
-          ) : (
-            !report && <Badge variant="outline">{serviceDay.dayLabel(trip.service_date)}</Badge>
-          )}
+          <SlimAnswer main={main} shown={scrolled} />
+        </>
+      }
+    >
+      <div className="train-slab -mt-px flex flex-col gap-5 px-5 pt-2 pb-5" data-ink={ink === '#000000' ? 'black' : 'white'}>
+        <div className="flex flex-col gap-1">
+          <h1
+            aria-label={`${withoutLines(origin.stop.stop_name)} → ${goingTo}`}
+            className="text-[28px] leading-8 font-semibold tracking-[-0.025em] text-balance break-words"
+          >
+            {goingTo}
+          </h1>
+          <p className="text-sm">
+            from {withoutLines(origin.stop.stop_name)}
+            {!report && !trip.canceled && !serviceDay.isToday(trip.service_date) && ` · ${serviceDay.dayLabel(trip.service_date)}`}
+          </p>
         </div>
-        <h1
-          aria-label={`${origin && withoutLines(origin.stop.stop_name)} → ${goingTo}`}
-          className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 text-[22px] leading-[1.15] font-semibold tracking-tight"
-        >
-          <span className="break-words">{origin && withoutLines(origin.stop.stop_name)}</span>
-          <ArrowRight className="size-5 text-foreground/60" />
-          <span className="text-right break-words">{goingTo}</span>
-        </h1>
-        {origin && terminus && !trip.canceled && (
-          <JourneyBar
-            departs={origin.call}
-            arrives={terminus.call}
-            color={`#${trip.route.route_color}`}
-            now={now}
-            running={isRunning}
-          />
-        )}
-        {isRunning && nextStop && (
-          <dl className="grid grid-cols-2 gap-3">
-            <Fact label="Next stop" detail={relativeDeparture(expected(nextStop.call), now)}>
-              {withoutLines(nextStop.stop.stop_name)}
-            </Fact>
-            {onL && terminus ? (
-              <Fact label="Last stop" detail={relativeDeparture(expected(terminus.call), now)}>
-                {withoutLines(terminus.stop.stop_name)}
-              </Fact>
-            ) : (
-              <Fact label="Running" detail={report ? 'By Metra’s live feed' : 'No live report'}>
-                {report ? (
-                  <StatusText realtime={report} className="text-lg font-semibold" />
-                ) : (
-                  'As scheduled'
-                )}
-              </Fact>
-            )}
-          </dl>
+
+        <dl ref={answer} className="flex flex-col gap-3 border-t-2 border-(--muted) pt-4">
+          {trip.canceled ? (
+            <div role="alert" className="flex flex-col gap-1.5">
+              <dt className="text-[44px] leading-none font-semibold tracking-[-0.045em]">Canceled</dt>
+              <dd className="text-[15px]">{onL ? 'CTA' : 'Metra'} has canceled this train.</dd>
+            </div>
+          ) : (
+            <>
+              <Answer main={main}>
+                {!onL && <RunningPill report={report} />}
+              </Answer>
+              {roundTrip && isRunning && (
+                <div className="flex items-baseline gap-1.5 text-sm">
+                  <dt>Last stop</dt>
+                  <dd className="min-w-0 truncate font-semibold">{withoutLines(terminus.stop.stop_name)}</dd>
+                  <dd className="ml-auto shrink-0 tabular-nums">
+                    <Ticker>{relativeDeparture(expected(terminus.call), now)}</Ticker>
+                  </dd>
+                </div>
+              )}
+            </>
+          )}
+        </dl>
+
+        {!trip.canceled && (
+          <JourneyBar departs={origin.call} arrives={terminus.call} color="var(--ink)" now={now} running={isRunning} onSlab />
         )}
       </div>
 
-      <TrainAlerts alerts={trip.alerts} />
-
-      {trip.canceled && (
-        <Card
-          role="alert"
-          className="border border-destructive/40 bg-destructive/5 px-4 py-3 text-sm font-medium text-destructive sm:px-5"
-        >
-          Metra has canceled this train.
-        </Card>
-      )}
-
-      <Card className="px-4 py-2 sm:px-5">
-        <ol className="flex flex-col">
-          {stops.map((stop, index) => (
-            <StopRow
-              key={`${stop.stop.stop_id}-${stop.stop_sequence}`}
-              stop={stop}
-              routeColor={trip.route.route_color}
-              isFirst={index === 0}
-              isLast={index === stops.length - 1}
-              isPast={isRunning && index < nextIndex}
-              isNext={isRunning && index === nextIndex}
-              onSelect={onStationSelect}
-            />
-          ))}
-        </ol>
-      </Card>
-
-      <LineAlerts alerts={trip.lineAlerts} />
+      <div className="detail-content flex flex-col gap-5 px-5 pt-5 pb-8">
+        {trip.alerts.length > 0 && <TrainAlerts alerts={trip.alerts} />}
+        <LineDiagram
+          trip={trip}
+          nextIndex={nextIndex}
+          place={isRunning && nextIndex >= 0 ? placeBetween(stops, nextIndex, now) : null}
+          onSelect={onStationSelect}
+        />
+        <LineAlerts alerts={trip.lineAlerts} />
+      </div>
     </Screen>
   );
 }
 
-interface StopRowProps {
-  stop: TripStop;
-  routeColor: string;
-  isFirst: boolean;
-  isLast: boolean;
-  isPast: boolean;
-  isNext: boolean;
+/** The bar that stays at the top, on the line's colour, over whatever the state is */
+function Screen({
+  title,
+  style,
+  onBack,
+  actions,
+  children,
+}: {
+  title?: ReactNode;
+  style: CSSProperties;
+  onBack: () => void;
+  actions?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <section className="flex flex-col" aria-label="Train" style={style}>
+      <div className="train-slab sticky top-0 z-20 flex h-16 shrink-0 items-center gap-3 px-4">
+        <button
+          type="button"
+          onClick={onBack}
+          aria-label="Back"
+          title="Back (Esc)"
+          className="pressable flex size-11 shrink-0 items-center justify-center rounded-full bg-(--muted) outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
+        >
+          <ArrowLeft className="size-5" />
+        </button>
+        {title}
+        {actions && <div className="-mr-2 ml-auto shrink-0">{actions}</div>}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+/** One of two lines sharing a place */
+function Swap({ shown, children }: { shown: boolean; children: ReactNode }) {
+  return (
+    <span
+      aria-hidden={!shown}
+      className={cn('slab-swap col-start-1 row-start-1 truncate', !shown && 'translate-y-1 opacity-0')}
+    >
+      {children}
+    </span>
+  );
+}
+
+/** The big answer again, small, for when it has scrolled away */
+function SlimAnswer({ main, shown }: { main: Headline; shown: boolean }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={cn(
+        'slab-swap flex max-w-[45%] shrink-0 flex-col items-end leading-tight',
+        !shown && 'pointer-events-none translate-y-2 opacity-0'
+      )}
+    >
+      <Ticker className="text-[17px] font-semibold tracking-tight whitespace-nowrap tabular-nums">
+        {main.unit ? `${main.value} ${main.unit}` : main.value}
+      </Ticker>
+      {main.stop && <span className="max-w-full truncate text-[13px]">{withoutLines(main.stop.stop.stop_name)}</span>}
+    </span>
+  );
+}
+
+/** What happens next: the station, and how long until then as the biggest thing on the screen */
+function Answer({ main, children }: { main: Headline; children?: ReactNode }) {
+  const name = main.stop ? withoutLines(main.stop.stop.stop_name) : '';
+  return (
+    <div className="flex items-end gap-4">
+      <div className="flex min-w-0 flex-1 flex-col items-start gap-1">
+        <dt className="text-sm">{main.label}</dt>
+        <dd className={cn('max-w-full font-semibold tracking-tight break-words', name.length > 22 ? 'text-lg leading-5.5' : 'text-[22px] leading-6.5')}>
+          {name}
+        </dd>
+        {children}
+      </div>
+      <dd className="flex shrink-0 items-baseline gap-1.5 leading-none font-semibold tabular-nums">
+        <Ticker className={cn('tracking-[-0.05em]', main.unit === 'min' ? 'text-[72px]' : 'text-[52px]')}>{main.value}</Ticker>
+        {main.unit && <span className="text-xl tracking-tight">{main.unit}</span>}
+      </dd>
+    </div>
+  );
+}
+
+const PILL_INK: Record<RealtimePrediction['status'], string> = {
+  on_time: 'text-(--pill-success)',
+  early: 'text-(--pill-success)',
+  late: 'text-(--pill-warning)',
+  canceled: 'text-(--pill-ink)',
+  skipped: 'text-(--pill-ink)',
+};
+
+/** How it's running, the one place that says so; coloured on the ink, which shows on every line */
+function RunningPill({ report }: { report?: RealtimePrediction }) {
+  return (
+    <dd
+      className={cn(
+        'mt-1 flex h-6 items-center rounded-full bg-(--ink) px-2.5 text-[13px] font-semibold whitespace-nowrap',
+        report ? PILL_INK[report.status] : 'text-(--pill-ink)'
+      )}
+    >
+      {report ? delayLabel(report) : 'Scheduled'}
+    </dd>
+  );
+}
+
+interface LineDiagramProps {
+  trip: GetTripDetailsResponse;
+  /** The stop it's heading for; past the last when it's done, -1 when there's no saying */
+  nextIndex: number;
+  /** Where to draw the train, when anyone knows */
+  place: Place | null;
   onSelect?: (stopId: string) => void;
 }
 
-function StopRow({ stop, routeColor, isFirst, isLast, isPast, isNext, onSelect }: StopRowProps) {
+/** Every stop on one line, with the train where it is between them */
+function LineDiagram({ trip, nextIndex, place, onSelect }: LineDiagramProps) {
+  const { stops } = trip;
+  const [open, setOpen] = useState(false);
+  const folded = place ? foldedStops(nextIndex) : 0;
+  const from = open ? 0 : folded;
+  const list = useFlip<HTMLOListElement>();
+
+  // Only a line just opened draws itself: not stops unfolded later, nor the train moving on
+  const [drawing, setDrawing] = useState(true);
+  useEffect(() => {
+    const id = setTimeout(() => setDrawing(false), DRAW_MS + 400);
+    return () => clearTimeout(id);
+  }, []);
+
+  return (
+    <div
+      className="line-diagram relative"
+      data-drawing={drawing}
+      data-canceled={trip.canceled}
+      style={{ '--leg': `${DRAW_MS / Math.max(1, stops.length - from)}ms` } as CSSProperties}
+    >
+      {folded > 0 && (
+        <button
+          type="button"
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
+          className="pressable -ml-2 flex h-11 items-center gap-1.5 rounded-full pr-3 pl-14 text-sm font-medium text-ink-subtle outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring"
+        >
+          {!open && (
+            <span aria-hidden="true" className="absolute left-[11px] flex flex-col gap-1">
+              {[0, 1, 2].map((dot) => (
+                <span key={dot} className="size-1.5 rounded-full bg-muted-foreground/60" />
+              ))}
+            </span>
+          )}
+          {open ? 'Hide' : 'Show'} {folded} earlier stops
+          <ChevronDown className={cn('size-4 transition-transform duration-200 motion-reduce:transition-none', open && 'rotate-180')} />
+        </button>
+      )}
+      <ol ref={list} className="flex flex-col">
+        {stops.map((stop, index) => (
+          <StopRow
+            key={`${stop.stop.stop_id}-${stop.stop_sequence}`}
+            trip={trip}
+            stop={stop}
+            hidden={index < from}
+            nth={index - from}
+            isEnd={index === 0 || index === stops.length - 1}
+            isLast={index === stops.length - 1}
+            isPast={index < nextIndex}
+            isNext={index === nextIndex}
+            isBehind={place ? index < place.index : index < nextIndex}
+            trainAt={place?.index === index ? place.fraction : null}
+            onSelect={onSelect}
+          />
+        ))}
+      </ol>
+    </div>
+  );
+}
+
+interface StopRowProps {
+  trip: GetTripDetailsResponse;
+  stop: TripStop;
+  hidden: boolean;
+  /** Its place among the rows in view, for drawing them in turn */
+  nth: number;
+  isEnd: boolean;
+  isLast: boolean;
+  isPast: boolean;
+  isNext: boolean;
+  /** The track from here to the next stop is behind the train */
+  isBehind: boolean;
+  /** The train is on the track from here to the next stop, this much of the way */
+  trainAt: number | null;
+  onSelect?: (stopId: string) => void;
+}
+
+function StopRow({
+  trip,
+  stop,
+  hidden,
+  nth,
+  isEnd,
+  isLast,
+  isPast,
+  isNext,
+  isBehind,
+  trainAt,
+  onSelect,
+}: StopRowProps) {
+  const skipped = stop.call.realtime?.status === 'skipped';
+  const quiet = isPast || skipped || trip.canceled;
+  const name = withoutLines(stop.stop.stop_name);
+  // Read out as "5:20 PM, Naperville"; seen with the time on the right
   const row = (
     <>
       <span
-        className={`flex flex-col py-2.5 text-sm font-medium tabular-nums ${isPast ? 'text-muted-foreground' : ''}`}
+        className={cn(
+          'col-start-2 row-start-1 flex flex-col items-end text-[15px] leading-6 tabular-nums',
+          quiet ? 'text-muted-foreground' : isNext ? 'font-bold' : 'font-medium'
+        )}
       >
-        {utils.formatTime(expected(stop.call))}
+        <Ticker>{formatTime(expected(stop.call))}</Ticker>
         {isShifted(stop.call) && (
-          <span className="text-xs font-normal text-muted-foreground line-through">
-            {utils.formatTime(stop.call.scheduled)}
+          <span className="-mt-0.5 text-xs leading-4 font-normal text-muted-foreground line-through">
+            {formatTime(stop.call.scheduled)}
           </span>
         )}
       </span>
-      <div className="relative flex justify-center">
+      <span className="col-start-1 row-start-1 flex min-w-0 flex-col">
         <span
-          className={`absolute w-0.5 ${isFirst ? 'top-1/2' : 'top-0'} ${isLast ? 'bottom-1/2' : 'bottom-0'}`}
-          style={{ backgroundColor: isPast ? `#${routeColor}` : 'var(--border)' }}
-        />
-        <span className="relative mt-[15px] flex size-3 items-center justify-center">
-          {isNext ? (
+          className={cn(
+            'truncate leading-6',
+            isNext ? 'text-[17px] font-semibold tracking-tight' : 'text-[15px]',
+            quiet && !isNext && 'text-muted-foreground',
+            isEnd && !isNext && 'font-semibold'
+          )}
+        >
+          {name}
+        </span>
+        {skipped && <span className="text-[13px] font-medium text-destructive">Not stopping</span>}
+      </span>
+    </>
+  );
+  const box = cn(
+    'grid w-full grid-cols-[minmax(0,1fr)_auto] items-start gap-3 rounded-2xl px-3 py-3 text-left',
+    isNext && 'bg-card'
+  );
+  return (
+    <li
+      hidden={hidden}
+      data-flip={hidden ? undefined : `${stop.stop.stop_id}-${stop.stop_sequence}`}
+      className={cn('relative pl-9', trainAt !== null && !isLast && 'min-h-22')}
+      style={{ '--nth': nth } as CSSProperties}
+    >
+      {/* The track from this stop's dot to the next one's, a row's height away */}
+      {!isLast && (
+        <span aria-hidden="true" className="line-leg absolute top-6 left-[9px] z-[1] h-full w-2.5 origin-top overflow-hidden bg-(--track)">
+          {(isBehind || trainAt !== null) && (
             <span
-              className="size-3 rounded-full"
-              style={{ backgroundColor: `#${routeColor}`, boxShadow: `0 0 0 4px #${routeColor}33` }}
-            />
-          ) : (
-            <span
-              className={`size-2.5 rounded-full border-2 bg-card ${isFirst || isLast ? 'size-3' : ''}`}
-              style={{ borderColor: isPast ? `#${routeColor}` : 'var(--hairline-strong)' }}
+              className="line-behind absolute inset-0 origin-top bg-(--track-quiet)"
+              style={{ transform: `scaleY(${trainAt ?? 1})` }}
             />
           )}
         </span>
-      </div>
-      <div className="flex min-w-0 flex-col justify-center gap-1 py-2.5">
+      )}
+      {!skipped && <StopDot isMain={isEnd || isNext} quiet={quiet} color={trip.route.route_color} />}
+      {trainAt !== null && (
         <span
-          className={`truncate text-sm ${isNext || isFirst || isLast ? 'font-semibold' : ''} ${isPast ? 'text-muted-foreground' : ''}`}
+          aria-hidden="true"
+          data-train-at={trainAt.toFixed(2)}
+          className={cn('line-train pointer-events-none absolute top-6 left-0 z-[3] w-7', !isLast && 'h-full')}
+          style={{ transform: `translateY(${trainAt * 100}%)` }}
         >
-          {withoutLines(stop.stop.stop_name)}
-        </span>
-        {(isNext || stop.call.realtime?.status === 'skipped') && (
-          <span className="flex">
-            {stop.call.realtime ? (
-              <StatusBadge realtime={stop.call.realtime} />
-            ) : (
-              <span className="text-xs text-muted-foreground">Next stop</span>
-            )}
+          <span className="-mt-4 -ml-0.5 flex size-8 items-center justify-center rounded-[11px] bg-(--panel)">
+            <RouteTile route={trip.route} className="size-7 rounded-[9px] bg-(--track)!" />
           </span>
-        )}
-      </div>
-    </>
-  );
-  const grid = 'grid w-full grid-cols-[4.75rem_1rem_minmax(0,1fr)] gap-3';
-  return (
-    <li>
+        </span>
+      )}
       {onSelect ? (
         <button
           type="button"
           onClick={() => onSelect(stop.stop.stop_id)}
           title={`${stop.stop.stop_name} departures`}
-          className={`${grid} -mx-2 rounded-xl px-2 text-left transition-colors hover:bg-accent`}
+          className={cn(box, 'pressable outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring')}
         >
           {row}
         </button>
       ) : (
-        <div className={grid}>{row}</div>
+        <div className={box}>{row}</div>
       )}
     </li>
   );
 }
 
-/** One figure in a tile, e.g. the next stop and how soon */
-function Fact({ label, detail, children }: { label: string; detail: string; children: React.ReactNode }) {
+/** A stop on the track: a ring for the ends and the next stop, a small dot for the rest */
+function StopDot({ isMain, quiet, color }: { isMain: boolean; quiet: boolean; color: string }) {
   return (
-    <div className="flex min-w-0 flex-col gap-1 rounded-2xl bg-card p-4">
-      <dt className="text-[13px] text-muted-foreground">{label}</dt>
-      <dd className="truncate text-lg leading-tight font-semibold tracking-tight">{children}</dd>
-      <dd className="truncate text-[13px] text-muted-foreground tabular-nums">{detail}</dd>
+    <span
+      aria-hidden="true"
+      className={cn(
+        'line-dot absolute z-[2] rounded-full',
+        isMain ? 'top-[15px] left-[5px] size-[18px] border-[4px] bg-panel' : 'top-[21px] left-[11px] size-1.5',
+        isMain && (quiet ? 'border-muted-foreground' : 'border-foreground'),
+        !isMain && quiet && 'bg-muted-foreground'
+      )}
+      style={!isMain && !quiet ? { backgroundColor: inkOn(color) } : undefined}
+    />
+  );
+}
+
+/** The same shape as a train, still, until there is one */
+function LoadingTrain() {
+  return (
+    <div role="status" aria-label="Loading train" className="trip-loading flex flex-col [--muted:color-mix(in_oklab,var(--card),var(--foreground)_9%)]">
+      <div className="train-slab -mt-px flex flex-col gap-5 px-5 pt-2 pb-5 [--ink:color-mix(in_oklab,var(--card),#808080_55%)]">
+        <div className="flex flex-col gap-2.5">
+          <Bar className="h-7 w-40" />
+          <Bar className="h-3.5 w-52" />
+        </div>
+        <div className="flex items-end justify-between border-t-2 border-(--muted) pt-4">
+          <div className="flex flex-col gap-2.5 pb-1">
+            <Bar className="h-3.5 w-16" />
+            <Bar className="h-6 w-32" />
+            <Bar className="h-6 w-20 rounded-full" />
+          </div>
+          <Bar className="h-16 w-28 rounded-2xl" />
+        </div>
+        <div className="flex flex-col gap-3 pb-0.5">
+          <Bar className="h-2 rounded-full" />
+          <div className="flex justify-between">
+            <Bar className="h-3.5 w-16" />
+            <Bar className="h-3.5 w-16" />
+          </div>
+        </div>
+      </div>
+      <div className="relative flex flex-col px-5 pt-5">
+        <span className="absolute top-11 bottom-6 left-[29px] w-2.5 bg-muted" />
+        {[36, 24, 32, 20, 28].map((width, i) => (
+          <div key={i} className="flex h-12 items-center justify-between pr-3 pl-12">
+            <span className="h-3.5 rounded bg-muted" style={{ width: `${width * 4}px` }} />
+            <span className="h-3.5 w-14 rounded bg-muted" />
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
 
-function Screen({ children }: { children: React.ReactNode }) {
-  return (
-    <section className="flex flex-col gap-5" aria-label="Train">
-      {children}
-    </section>
-  );
+const Bar = ({ className }: { className: string }) => <span className={cn('block rounded-md bg-(--muted)', className)} />;
+
+/** Whether an element has gone up under the bar at the top of whatever scrolls it */
+function useScrolledPast(ref: React.RefObject<HTMLElement | null>, ready: boolean): boolean {
+  const [past, setPast] = useState(false);
+  useEffect(() => {
+    const element = ref.current;
+    if (!ready || !element || !('IntersectionObserver' in window)) return;
+    let root = element.parentElement;
+    while (root && !/auto|scroll/.test(getComputedStyle(root).overflowY)) root = root.parentElement;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        const top = entry.rootBounds?.top ?? 0;
+        // Out of view below, in a sheet pulled low, isn't scrolled away
+        setPast(!entry.isIntersecting && entry.boundingClientRect.top < top);
+      },
+      // The bar's own height, and the bottom of the answer, where little of it is left
+      { root, rootMargin: '-104px 0px 0px 0px' }
+    );
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [ref, ready]);
+  return past;
 }

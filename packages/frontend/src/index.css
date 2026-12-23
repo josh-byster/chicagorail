@@ -106,9 +106,6 @@
   --glass: #ffffff;
   --glass-edge: 0 0 0 1px rgb(0 0 0 / 7%), 0 1px 2px rgb(0 0 0 / 6%);
   --panel-edge: 0 0 0 1px rgb(0 0 0 / 7%), 0 2px 8px rgb(0 0 0 / 6%);
-  /* What a line's colour is mixed with behind a train's heading, and how much of it shows */
-  --hero-base: #ffffff;
-  --hero-amount: 16%;
   --map-station: oklch(1 0 0);
   --map-ink: oklch(0.21 0.006 285.885);
   --warning: oklch(0.666 0.179 58.318);
@@ -155,8 +152,6 @@
   --glass: #2c2c2f;
   --glass-edge: 0 0 0 1px rgb(255 255 255 / 9%);
   --panel-edge: 0 0 0 1px rgb(255 255 255 / 9%);
-  --hero-base: #0c0c0c;
-  --hero-amount: 26%;
   --map-station: oklch(0.16 0.004 286);
   --map-ink: oklch(0.92 0.004 286);
   --warning: oklch(0.828 0.189 84.429);
@@ -274,17 +269,6 @@
 
 @utility no-scrollbar {
   scrollbar-width: none;
-}
-
-/* A quiet wash of the open train's line colour behind its heading */
-.train-hero {
-  background: color-mix(in oklab, var(--line) var(--hero-amount), var(--hero-base));
-  mask-image: linear-gradient(#000, transparent);
-}
-
-/* In the phone sheet it also fades in, below the handle */
-.sheet .train-hero {
-  mask-image: linear-gradient(transparent, #000 18%, transparent);
 }
 
 /* The map's own controls, as pills like ours, above the part of the map the sheet hides */
@@ -441,4 +425,107 @@
 
 @media (prefers-reduced-motion: reduce) {
   .trip-loading { animation-duration: 0s; }
+}
+
+/* ---- An open train ---- */
+
+/* Set by TrainView: --line, the line's colour, and --ink, what's written on it */
+.train-slab {
+  --foreground: var(--ink);
+  --muted-foreground: var(--ink);
+  --muted: color-mix(in oklab, var(--line), var(--ink) 16%);
+  --accent: var(--muted);
+  --ring: var(--ink);
+  background: var(--line);
+  color: var(--ink);
+  /* On to the edges of a page wider than the column, and above it when it's pulled down past the top */
+  box-shadow: 0 0 0 100vmax var(--line);
+  clip-path: inset(0 -100vmax);
+}
+
+.train-slab.sticky {
+  clip-path: inset(-100vmax -100vmax 0);
+}
+
+/* The phone sheet's handle sits outside what it scrolls, so the colour reaches it from here */
+.sheet:has(.train-slab) > [role='slider'] {
+  background: var(--train-line);
+}
+
+.sheet:has(.train-slab) > [role='slider'] > span {
+  background: var(--train-ink);
+  opacity: 0.45;
+}
+
+.sheet:has(.train-slab) > [role='slider']:focus-visible > span {
+  opacity: 1;
+}
+
+/* How running late or on time reads in the ink's own pill, black or white */
+.train-slab[data-ink='black'] {
+  --pill-warning: #fbbf24;
+  --pill-success: #4ade80;
+  --pill-ink: #ffffff;
+}
+
+.train-slab[data-ink='white'] {
+  --pill-warning: #a84300;
+  --pill-success: #14733a;
+  --pill-ink: #18181b;
+}
+
+/* The run as a line: full colour where the train has yet to go, quiet behind it */
+.line-diagram {
+  --track: var(--line);
+  --track-quiet: color-mix(in oklab, var(--track) 32%, var(--panel));
+}
+
+/* Navy, maroon and brown would sink into the dark, as on the map */
+.dark .line-diagram {
+  --track: color-mix(in srgb, var(--line) 78%, #cdcdcd);
+  --track-quiet: color-mix(in oklab, var(--track) 42%, var(--panel));
+}
+
+.line-diagram[data-canceled='true'] {
+  --track: var(--hairline-strong);
+  --track-quiet: var(--hairline-strong);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .line-diagram[data-drawing='true'] .line-leg {
+    animation: line-draw var(--leg) calc(var(--leg) * var(--nth)) linear backwards;
+  }
+
+  .line-diagram[data-drawing='true'] .line-dot {
+    animation: line-dot var(--t-quick) calc(var(--leg) * var(--nth)) var(--ease-out) backwards;
+  }
+
+  .line-diagram[data-drawing='true'] .line-train > * {
+    animation: line-dot var(--t-move) calc(var(--leg) * var(--nth)) var(--ease-spring) backwards;
+  }
+
+  .line-train,
+  .line-behind {
+    transition: transform 1.2s var(--ease-move);
+  }
+
+  /* What the slim bar says swaps as the big heading goes under it */
+  .slab-swap {
+    transition:
+      opacity var(--t-quick) ease-out,
+      translate var(--t-move) var(--ease-out);
+  }
+}
+
+@keyframes line-draw {
+  from {
+    transform: scaleY(0);
+  }
+}
+
+@keyframes line-dot {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
+  }
 }

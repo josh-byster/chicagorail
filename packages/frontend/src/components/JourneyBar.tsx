@@ -3,7 +3,8 @@
  *
  * The travelled part is filled in the line's colour with a dot where the train
  * is now. When it's running late, the stretch past the scheduled arrival is
- * amber, so the length of that gap is the delay.
+ * amber (outlined on a slab of the line's colour, where amber may not show),
+ * so the length of that gap is the delay.
  */
 
 import { expected, expectedMs, isShifted } from '@/lib/liveTime';
@@ -19,6 +20,8 @@ interface JourneyBarProps {
   now: number;
   /** Only a train on its way gets a dot */
   running: boolean;
+  /** On a slab of the line's colour: everything in one ink */
+  onSlab?: boolean;
 }
 
 export function JourneyBar({
@@ -27,6 +30,7 @@ export function JourneyBar({
   color,
   now,
   running,
+  onSlab = false,
 }: JourneyBarProps) {
   // The bar runs from the expected departure to the expected arrival, early or late
   const start = expectedMs(departs);
@@ -44,13 +48,19 @@ export function JourneyBar({
         <span className="absolute inset-y-0 left-0 rounded-full" style={{ width: `${progress}%`, background: color }} />
         {late && (
           <span
-            className="absolute inset-y-0 rounded-r-full bg-amber-400/70 dark:bg-amber-500/60"
+            className={
+              onSlab
+                ? 'absolute inset-y-0 rounded-r-full border-2 border-foreground bg-(--line)'
+                : 'absolute inset-y-0 rounded-r-full bg-amber-400/70 dark:bg-amber-500/60'
+            }
             style={{ left: `${at(due)}%`, right: 0 }}
           />
         )}
         {running && (
           <span
-            className="absolute top-1/2 size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-foreground"
+            className={`absolute top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-foreground ${
+              onSlab ? 'size-5 border-4 border-(--line)' : 'size-3.5'
+            }`}
             style={{ left: `${progress}%` }}
           />
         )}
