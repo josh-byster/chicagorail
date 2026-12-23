@@ -155,10 +155,10 @@ export function StationSearch({
   return (
     <Command className={cn('rounded-none bg-transparent focus-within:ring-0', inline && 'overflow-visible')} shouldFilter={false}>
       {inline ? (
-        <div className={cn('sticky z-[5] flex items-center gap-2 bg-panel pb-2', leading ? 'top-0 -ml-1 beside:pt-4' : 'top-14 -mt-1 pt-1')}>
+        <div className={cn('sticky z-[5] flex items-center gap-2 bg-panel pb-2', leading ? 'top-0 beside:pt-4' : 'top-14 -mt-1 pt-1')}>
           {leading}
           <div className="flex h-13 min-w-0 flex-1 items-center gap-3 rounded-full bg-card pr-1 pl-4.5">
-            {lookup ? <Search className="size-5 shrink-0 text-muted-foreground" /> : icon}
+            {lookup ? <Search className="size-5 shrink-0" /> : icon}
             <span className="flex min-w-0 flex-1 flex-col gap-0.5 leading-tight">
               {label && !lookup && <span className="truncate text-xs font-medium text-muted-foreground">{label}</span>}
               <CommandPrimitive.Input
@@ -177,21 +177,23 @@ export function StationSearch({
                 autoCorrect="off"
                 spellCheck={false}
                 enterKeyHint="go"
-                className="min-w-0 bg-transparent text-base font-medium outline-none placeholder:text-muted-foreground"
+                className="min-w-0 bg-transparent text-base font-medium outline-none placeholder:font-normal placeholder:text-muted-foreground"
               />
             </span>
-            <button
-              type="button"
-              onClick={() => {
-                if (!query) return onClose();
-                onQueryChange('');
-                input.current?.focus();
-              }}
-              aria-label={query ? 'Clear search' : 'Cancel'}
-              className="flex size-11 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-accent hover:text-accent-foreground"
-            >
-              <X className="size-4" />
-            </button>
+            {/* Back is right beside it, for leaving */}
+            {query && (
+              <button
+                type="button"
+                onClick={() => {
+                  onQueryChange('');
+                  input.current?.focus();
+                }}
+                aria-label="Clear search"
+                className="pressable flex size-11 shrink-0 items-center justify-center rounded-full text-muted-foreground outline-none hover:bg-accent hover:text-accent-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50"
+              >
+                <X className="size-4" />
+              </button>
+            )}
           </div>
         </div>
       ) : (
@@ -223,7 +225,16 @@ export function StationSearch({
           {' · '}{dateString}. Availability covers the whole day.
         </p>
       )}
-      <CommandList ref={list} className={cn('max-h-none flex-1 py-2', inline ? 'search-results -mx-2 mt-1 overflow-visible' : 'overflow-y-auto')}>
+      <CommandList
+        ref={list}
+        data-browsing={!query}
+        className={cn(
+          'max-h-none flex-1 py-2',
+          inline ? '-mx-4 mt-1 overflow-visible' : 'overflow-y-auto',
+          // Direct connections are a moment behind, and come in when they're here
+          inline && !fixedId && 'search-results'
+        )}
+      >
         {isChecking && <ConnectionStatus />}
         {isUnchecked && (
           <div role="status" className="flex flex-col gap-2 px-4 py-3 text-sm text-muted-foreground">
@@ -234,7 +245,7 @@ export function StationSearch({
         {connectsWith ? (
           <>
             {stops.length > 0 && (
-              <CommandGroup heading="Direct connections" className={groupClass}>
+              <CommandGroup heading="Direct connections" className={cn(groupClass, 'search-results')}>
                 <StationRows stops={stops} query={query} onSelect={onSelect} />
               </CommandGroup>
             )}
@@ -266,7 +277,7 @@ export function StationSearch({
                     key={`${v.trip_id}-${v.service_date}`}
                     value={`train-${v.trip_id}-${v.service_date}`}
                     onSelect={() => lookup.openTrain(v.trip_id, v.service_date)}
-                    className="cursor-pointer scroll-mt-36 items-start gap-3 rounded-2xl px-2 py-3 data-[selected=true]:bg-accent [&>svg:last-child]:hidden"
+                    className="cursor-pointer scroll-mt-36 items-start gap-3 rounded-2xl px-2 py-3 active:bg-accent data-[selected=true]:bg-accent [&>svg:last-child]:hidden"
                   >
                     <TrainRowContent v={v} />
                   </CommandItem>
@@ -274,7 +285,7 @@ export function StationSearch({
               </CommandGroup>
             )}
             {hasQuery && stops.length === 0 && trains.length === 0 && (
-              <CommandEmpty>{lookup ? `Nothing matches “${query.trim()}”.` : 'No stations found.'}</CommandEmpty>
+              <CommandEmpty className={cn(inline && 'px-4 py-3 text-left text-muted-foreground')}>{lookup ? `Nothing matches “${query.trim()}”.` : 'No stations found.'}</CommandEmpty>
             )}
             {!hasQuery && recentStops.length > 0 && (
               <CommandGroup heading="Recent" className={groupClass}>
@@ -349,7 +360,7 @@ function StationRow({ stop, query, onSelect, unavailableReason, unavailable }: {
       disabled={off}
       onSelect={() => { if (!off) onSelect(stop); }}
       // Hundreds of rows, few on screen: the rest aren't laid out. The margin clears the search box stuck above them.
-      className="min-h-15 cursor-pointer scroll-mt-28 scroll-mb-2 gap-3 rounded-2xl px-2 py-2.5 [contain-intrinsic-size:auto_60px] [content-visibility:auto] data-[disabled=true]:opacity-100 data-[selected=true]:bg-accent data-[selected=true]:text-accent-foreground [&>svg:last-child]:hidden"
+      className="min-h-15 cursor-pointer scroll-mt-28 scroll-mb-2 gap-3 rounded-2xl px-2 py-2.5 active:bg-accent [contain-intrinsic-size:auto_60px] [content-visibility:auto] data-[disabled=true]:opacity-100 data-[selected=true]:bg-accent data-[selected=true]:text-accent-foreground [&>svg:last-child]:hidden"
     >
       <div className="flex min-w-0 flex-col gap-1.5">
         <span className={cn('truncate text-[15px] leading-tight font-medium', off && 'text-muted-foreground line-through')}>

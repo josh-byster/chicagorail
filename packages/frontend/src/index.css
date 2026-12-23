@@ -497,6 +497,13 @@
     translate: var(--from, 40px) 0;
   }
 }
+/* Nothing is picked out for a finger until something is typed, when the first match is what Go opens */
+@media (pointer: coarse) {
+  [cmdk-list][data-browsing='true'] [cmdk-item][data-selected='true']:not(:active) {
+    background: none;
+  }
+}
+
 @keyframes unfold {
   from {
     opacity: 0;
