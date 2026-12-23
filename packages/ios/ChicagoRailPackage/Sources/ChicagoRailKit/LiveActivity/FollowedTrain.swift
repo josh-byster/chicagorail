@@ -3,7 +3,8 @@ import Foundation
 /// A train a rider follows on the Lock Screen and in the Dynamic Island: what doesn't change about it.
 ///
 /// Nothing can reach a Live Activity but the app, and the app is rarely running. So what's shown has to stay true by
-/// itself: a countdown the system runs to the last known time, and when that was known.
+/// itself: a countdown the system runs to the last known time, and when that was known. It also has to make sense
+/// hours later, for a rider who hasn't opened the app since: when it was due, not that it's due now.
 public struct FollowedTrain: Codable, Hashable, Sendable {
     public let run: RunID
     public let line: LineBadge
@@ -118,7 +119,7 @@ public struct FollowedTrainMoment: Hashable, Sendable {
 
     public enum Headline: Hashable, Sendable {
         case countdown(to: Date)
-        /// "Canceled", "Not stopping", "Arrived", or "Due" once the last known time has passed
+        /// "Canceled", "Not stopping", "Arrived", or the last known time itself once it has passed
         case words(String)
     }
 
@@ -148,8 +149,11 @@ extension FollowedTrain {
             headline = .words(RunningStatus.skipped.label)
             label = "at \(skipped)"
         } else {
-            headline = state.isOver ? .words("Arrived") : now < target.expected ? .countdown(to: target.expected) : .words("Due")
-            label = !isWaiting ? "Gets to \(exits.name)" : state.startsThere ? "Leaves \(from)" : "Gets to \(from)"
+            let isDue = !state.isOver && now >= target.expected
+            headline = state.isOver ? .words("Arrived")
+                : isDue ? .words(ChicagoTime.clock(target.expected)) : .countdown(to: target.expected)
+            label = isDue ? "Due at \(exits.name)" : state.isOver ? "At \(exits.name)"
+                : !isWaiting ? "Gets to \(exits.name)" : state.startsThere ? "Leaves \(from)" : "Gets to \(from)"
         }
         let isOff = isCanceled || skipped != nil
         let isMoving = !isOff && !state.isOver && now < target.expected
@@ -176,5 +180,19 @@ extension FollowedTrain {
     public func staleDate(_ state: State, now: Date) -> Date? {
         guard case .countdown(let date) = moment(state, now: now).headline else { return nil }
         return date.addingTimeInterval(1)
+    }
+
+    /// When it goes from the Lock Screen once nothing more will happen: when it has been read. That it got there is old
+    /// news five minutes later, and that it's canceled is worth an hour to someone who hasn't looked yet.
+    public func dismissal(_ state: State, now: Date) -> Date {
+        state.isOver
+            ? min(now, state.exiting.expected).addingTimeInterval(5 * 60)
+            : min(now.addingTimeInterval(60 * 60), max(state.leaving.expected, now.addingTimeInterval(5 * 60)))
+    }
+
+    /// Long past when it was due where the rider gets off, by the last word there was. Without a new answer there's
+    /// nothing left to follow.
+    public func isPast(_ state: State, now: Date) -> Bool {
+        now > state.exiting.expected.addingTimeInterval(30 * 60)
     }
 }

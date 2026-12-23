@@ -30,8 +30,31 @@ import Testing
         #expect(riding.ride.progress == waiting.ride.progress)
         // And when that has passed too, no claim that it's there
         let due = train.moment(state, now: try #require(train.staleDate(state, now: stale)))
-        #expect(due.headline == .words("Due"))
+        #expect(due.headline == .words("6:20 PM"))
+        #expect(due.label == "Due at Naperville")
         #expect(due.nextStop == nil)
+    }
+
+    @Test func itGoesFromTheLockScreenOnceItHasBeenRead() async throws {
+        let (train, state) = try await followed(Fixtures.nextTrain, from: "CUS", to: "NAPERVILLE")
+        let arrives = train.moment(state, now: Fixtures.now).ride.arrives.expected
+        // Without another word, not before it has had time to be late
+        #expect(!train.isPast(state, now: arrives.adding(minutes: 20)))
+        #expect(train.isPast(state, now: arrives.adding(minutes: 31)))
+
+        let over = FollowedTrain.State(
+            asOf: arrives, leaving: Timing(scheduled: Fixtures.now), isWaiting: false, startsThere: true,
+            exiting: Timing(scheduled: arrives), nextStop: nil, isCanceled: false, isOver: true
+        )
+        #expect(train.moment(over, now: arrives).headline == .words("Arrived"))
+        #expect(train.dismissal(over, now: arrives.adding(minutes: 1)) == arrives.adding(minutes: 5))
+        // Heard of only when the app is opened again: gone at once
+        #expect(train.dismissal(over, now: arrives.adding(minutes: 200)) < arrives.adding(minutes: 200))
+
+        let canceled = try await followed(Fixtures.canceledTrain, from: "CUS", to: "NAPERVILLE")
+        // Until it would have left, but at least five minutes and at most an hour
+        #expect(canceled.train.dismissal(canceled.state, now: Fixtures.now) == at("2026-12-23T17:20:00-06:00"))
+        #expect(canceled.train.dismissal(canceled.state, now: at("2026-12-23T18:00:00-06:00")) == at("2026-12-23T18:05:00-06:00"))
     }
 
     @Test func aTrainUnderwayCountsToItsLastStop() async throws {

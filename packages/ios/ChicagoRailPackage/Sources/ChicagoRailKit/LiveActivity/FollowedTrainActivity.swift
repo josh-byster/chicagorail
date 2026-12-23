@@ -28,9 +28,14 @@ public enum FollowedTrainActivity {
     /// - Returns: whether there's still a train to follow
     @discardableResult
     public static func refresh(_ api: RailAPI = RailAPI()) async -> Bool {
-        guard let train = current else { return false }
-        guard let run = try? await api.train(train.run) else { return true }
-        return await show(run, now: api.clock.now)
+        guard let activity = running.first else { return false }
+        let train = activity.attributes
+        if let run = try? await api.train(train.run), train.state(run, now: api.clock.now) != nil {
+            return await show(run, now: api.clock.now)
+        }
+        guard !Task.isCancelled, train.isPast(activity.content.state, now: api.clock.now) else { return true }
+        await activity.end(nil, dismissalPolicy: .immediate)
+        return false
     }
 
     /// Shows an answer the app already has, if it's about the train being followed
@@ -47,9 +52,8 @@ public enum FollowedTrainActivity {
             await activity.update(content)
             return true
         }
-        // Long enough to be read: that a train is canceled, by someone who hasn't looked yet
-        let readable: TimeInterval = state.isOver ? 5 * 60 : 60 * 60
-        await activity.end(content, dismissalPolicy: .after(now.addingTimeInterval(readable)))
+        let dismissal = train.dismissal(state, now: now)
+        await activity.end(content, dismissalPolicy: dismissal > now ? .after(dismissal) : .immediate)
         return false
     }
 
