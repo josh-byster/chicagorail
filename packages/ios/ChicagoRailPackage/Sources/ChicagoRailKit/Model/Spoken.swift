@@ -1,0 +1,95 @@
+import Foundation
+
+// What VoiceOver reads for a row, as one sentence. On screen the same facts are a badge, a time and a color.
+
+extension RunningStatus {
+    /// "4 minutes late". Nil for the timetable's word, which needs no comment.
+    var spoken: String? {
+        switch self {
+        case .scheduled: nil
+        case .live: "live"
+        case .late(let minutes): "\(Self.minutes(minutes)) late"
+        case .early(let minutes): "\(Self.minutes(minutes)) early"
+        case .onTime, .canceled, .skipped: label.lowercased()
+        }
+    }
+
+    private static func minutes(_ count: Int) -> String { count == 1 ? "1 minute" : "\(count) minutes" }
+}
+
+extension Wait {
+    /// "now", "in 4 minutes" or "in 1 hour 5 minutes"
+    public var spoken: String {
+        guard !isNow else { return "now" }
+        return "in " + parts.map { part in
+            let unit = part.unit == "hr" ? "hour" : "minute"
+            return "\(part.number) \(unit)\(part.number == "1" ? "" : "s")"
+        }.joined(separator: " ")
+    }
+}
+
+private func sentence(_ parts: String?...) -> String {
+    parts.compactMap(\.self).filter { !$0.isEmpty }.joined(separator: ", ")
+}
+
+extension Departure {
+    /// "Train 1251 to Aurora, BNSF, 5:40 PM, in 31 minutes, 22 minutes late". Without `now` there's no wait.
+    public func spoken(now: Date?) -> String {
+        sentence(
+            train.number.map { "Train \($0) to \(train.headsign)" } ?? "\(line.name) to \(train.headsign)",
+            train.number == nil ? nil : line.badge,
+            ChicagoTime.clock(timing.expected),
+            timing.isOff ? nil : now.map { timing.wait(now: $0).spoken },
+            timing.status.spoken
+        )
+    }
+}
+
+extension Countdown {
+    /// "Blue Line to O'Hare, live, 4 min, then 11, 19 min"
+    public var spoken: String {
+        sentence("\(line.name) to \(destination)", isLive ? "live" : "scheduled", wait, thenText)
+    }
+}
+
+extension Trip {
+    /// "Train 1265, leaves 5:12 PM, in 3 minutes, 2 minutes late, arrives 5:53 PM"
+    public func spoken(now: Date?) -> String {
+        sentence(
+            train.title(on: line),
+            "leaves \(ChicagoTime.clock(departure.expected))",
+            trouble == nil ? now.map { departure.wait(now: $0).spoken } : nil,
+            status.spoken,
+            trouble == nil ? "arrives \(ChicagoTime.clock(arrival.expected))" : nil
+        )
+    }
+
+    /// "Train 1251", or "Blue Line" on the L
+    public var title: String { train.title(on: line) }
+}
+
+extension Vehicle {
+    /// "Train 1251 to Aurora, next stop Western Springs in 2 minutes, 22 minutes late"
+    public func spoken(now: Date) -> String {
+        sentence(
+            "\(title) to \(train.headsign)",
+            nextStop.map { stop in
+                "next stop \(stop.shortName)" + (nextTiming.map { " \($0.wait(now: now).spoken)" } ?? "")
+            },
+            status.spoken
+        )
+    }
+}
+
+extension TrainRun {
+    /// One stop: "Naperville, 5:40 PM, next stop"
+    public func spoken(_ index: Int) -> String {
+        let stop = stops[index]
+        return sentence(
+            stop.station.shortName,
+            ChicagoTime.clock(stop.timing.expected),
+            stop.timing.isOff ? stop.timing.status.spoken : nil,
+            phase(of: index) == .next ? "next stop" : phase(of: index) == .passed ? "passed" : nil
+        )
+    }
+}

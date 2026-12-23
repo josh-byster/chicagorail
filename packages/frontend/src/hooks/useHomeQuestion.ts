@@ -6,26 +6,29 @@
  */
 
 import { useCallback, useMemo } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import * as serviceDay from '@/lib/serviceDay';
-import { asking, next, read, replacesHistory, screen, type HomeEvent, type StationField } from '@/lib/homeQuestion';
+import { asking, pathAfter, read, replacesHistory, screen, type HomeEvent, type StationField } from '@/lib/homeQuestion';
 import { chicagoToday } from '@/lib/time';
 import { useRecentStops } from '@/hooks/useRecent';
+import type { NavigationState } from '@/hooks/useScreenMotion';
 import type { Stop } from '@/types/transit';
 
 export function useHomeQuestion() {
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
   const { addRecentStop } = useRecentStops();
   const today = chicagoToday();
   const question = useMemo(() => read(searchParams, today), [searchParams, today]);
 
+  // A path rather than just its query, so it's the home page's answer from Saved too
   const dispatch = useCallback(
     (event: HomeEvent) =>
-      setSearchParams((prev) => next(prev, event, chicagoToday()), {
+      navigate(pathAfter(searchParams, event, chicagoToday()), {
         replace: replacesHistory(event),
-        viewTransition: true,
+        state: { back: event.type === 'back' || event.type === 'clear' } satisfies NavigationState,
       }),
-    [setSearchParams]
+    [navigate, searchParams]
   );
 
   /** A station picked from a search: remembered as recent too */

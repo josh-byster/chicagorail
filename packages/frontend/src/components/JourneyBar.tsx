@@ -2,8 +2,8 @@
  * A train's run as one bar, from first departure to last arrival.
  *
  * The travelled part is filled in the line's colour with a dot where the train
- * is now. When it's running late, the stretch past the scheduled arrival is
- * amber, so the length of that gap is the delay.
+ * is now. Being late isn't drawn on it: a marked stretch at the end read as
+ * something else, and the crossed-out time below already says it.
  */
 
 import { expected, expectedMs, isShifted } from '@/lib/liveTime';
@@ -19,6 +19,8 @@ interface JourneyBarProps {
   now: number;
   /** Only a train on its way gets a dot */
   running: boolean;
+  /** On a slab of the line's colour: everything in one ink */
+  onSlab?: boolean;
 }
 
 export function JourneyBar({
@@ -27,14 +29,13 @@ export function JourneyBar({
   color,
   now,
   running,
+  onSlab = false,
 }: JourneyBarProps) {
   // The bar runs from the expected departure to the expected arrival, early or late
   const start = expectedMs(departs);
   const end = expectedMs(arrives);
   const at = (t: number) => journeyFraction(start, end, t) * 100;
 
-  const due = Date.parse(arrives.scheduled);
-  const late = isShifted(arrives) && end > due;
   const progress = running ? at(now) : end <= now ? 100 : 0;
 
   return (
@@ -42,15 +43,11 @@ export function JourneyBar({
       <div className="relative h-2 rounded-full bg-foreground/15" aria-hidden="true" data-progress={Math.round(progress)}>
         {/* Where it should be by now, then the run still ahead */}
         <span className="absolute inset-y-0 left-0 rounded-full" style={{ width: `${progress}%`, background: color }} />
-        {late && (
-          <span
-            className="absolute inset-y-0 rounded-r-full bg-amber-400/70 dark:bg-amber-500/60"
-            style={{ left: `${at(due)}%`, right: 0 }}
-          />
-        )}
         {running && (
           <span
-            className="absolute top-1/2 size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-foreground"
+            className={`absolute top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-foreground ${
+              onSlab ? 'size-5 border-4 border-(--line)' : 'size-3.5'
+            }`}
             style={{ left: `${progress}%` }}
           />
         )}

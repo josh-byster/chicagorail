@@ -34,14 +34,14 @@ export function AlertMark({ alerts }: { alerts: Alert[] }) {
 export function LineAlerts({ alerts }: { alerts: Alert[] }) {
   if (alerts.length === 0) return null;
   return (
-    <Card className="gap-0 p-0">
+    <Card className="gap-0 overflow-hidden p-0">
       <details className="group">
-        <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-3 text-sm font-medium">
+        <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2.5 rounded-2xl px-4 text-sm font-medium outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden">
           <TriangleAlert className="size-4 text-muted-foreground" aria-hidden="true" />
           {alerts.length} {alerts.length === 1 ? 'alert' : 'alerts'}
-          <ChevronDown className="ml-auto size-4 text-muted-foreground transition-transform group-open:rotate-180" />
+          <ChevronDown className="ml-auto size-4 text-muted-foreground transition-[rotate] duration-(--t-quick) group-open:rotate-180 motion-reduce:transition-none" />
         </summary>
-        <ul className="divide-y border-t">
+        <ul className="unfold divide-y border-t">
           {alerts.map((alert) => (
             <li key={alert.id} className="flex flex-col gap-1 px-4 py-3 text-sm">
               <span className="font-medium">{alert.title}</span>
@@ -66,23 +66,23 @@ export function ServiceAlerts({ agency }: { agency: 'metra' | 'cta' }) {
   if (alerts.length === 0) return null;
   const trains = alerts.filter((alert) => alert.aboutTrain).length;
   return (
-    <Card className="gap-0 p-0">
+    <Card className="gap-0 overflow-hidden p-0">
       <details className="group">
-        <summary className="flex cursor-pointer list-none items-center gap-2.5 rounded-2xl px-4 py-3.5 text-[15px] font-semibold outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 sm:px-5 [&::-webkit-details-marker]:hidden">
+        <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2.5 rounded-2xl px-4 text-sm font-medium outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden">
           <TriangleAlert
             className={cn('size-4 shrink-0', trains > 0 ? 'text-warning' : 'text-muted-foreground')}
             aria-hidden="true"
           />
           {agency === 'cta' ? 'L alerts' : 'Metra alerts'}
-          <span className="text-sm font-medium text-muted-foreground tabular-nums">{alerts.length}</span>
-          <span className="ml-auto text-sm font-semibold text-warning">
+          <span className="text-muted-foreground tabular-nums">{alerts.length}</span>
+          <span className="ml-auto text-warning">
             {trains > 0 && `${trains} train ${trains === 1 ? 'change' : 'changes'}`}
           </span>
-          <ChevronDown className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" />
+          <ChevronDown className="size-4 shrink-0 text-muted-foreground transition-[rotate] duration-(--t-quick) group-open:rotate-180 motion-reduce:transition-none" />
         </summary>
-        <ul className="divide-y border-t">
+        <ul className="unfold divide-y border-t">
           {alerts.map((alert) => (
-            <li key={alert.id} className="flex flex-col gap-1.5 px-4 py-3.5 text-sm sm:px-5">
+            <li key={alert.id} className="flex flex-col gap-1.5 px-4 py-3.5 text-sm">
               {(alert.aboutTrain || (alert.routes.length > 0 && alert.routes.length <= FEW_LINES)) && (
                 <span className="flex flex-wrap items-center gap-1.5">
                   {alert.routes.length <= FEW_LINES &&

@@ -83,6 +83,16 @@ test.describe('Live trains', () => {
     await expect(liveTrains(page)).toBeVisible();
   });
 
+  test('can be narrowed to one line', async ({ page }) => {
+    await at(page);
+    await page.goto('/');
+    await liveTrains(page).click();
+    await page.getByRole('button', { name: 'MD-N', exact: true }).click();
+    await expect(rows(page)).toHaveText([/2101 to Fox Lake/]);
+    await page.getByRole('button', { name: 'All lines' }).click();
+    await expect(rows(page)).toHaveCount(3);
+  });
+
   test('a train row opens that train', async ({ page }) => {
     await at(page);
     await page.goto('/');

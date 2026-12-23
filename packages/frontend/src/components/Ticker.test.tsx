@@ -1,4 +1,4 @@
-import { render } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { expect, it } from 'vitest';
 import { Ticker } from './Ticker';
 
@@ -18,4 +18,13 @@ it('keeps the unit still when a figure loses a digit', () => {
   rerender(<Ticker>9 min</Ticker>);
   expect(container.textContent).toBe('9 min');
   expect(changed(container)).toBe('9');
+});
+
+it('is read out whole, not letter by letter', () => {
+  render(
+    <button type="button">
+      Lisle in <Ticker>11 min</Ticker>
+    </button>
+  );
+  expect(screen.getByRole('button', { name: 'Lisle in 11 min' })).toBeTruthy();
 });

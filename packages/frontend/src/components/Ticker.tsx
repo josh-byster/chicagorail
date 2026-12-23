@@ -1,7 +1,7 @@
 /**
  * Text whose changed characters roll into place, for countdowns and times:
- * "12 min" to "11 min" moves only the 2. Still on first sight, and the text
- * is always the plain text, for screen readers and copying.
+ * "12 min" to "11 min" moves only the 2. Still on first sight. Screen
+ * readers get it whole: each character is its own box, so they'd spell it out.
  */
 
 import { useState } from 'react';
@@ -20,7 +20,7 @@ export function Ticker({ children, className }: { children: string; className?: 
     });
   }
   return (
-    <span className={className}>
+    <span role="img" aria-label={children} className={className}>
       {[...children].map((char, i) => {
         const place = children.length - 1 - i;
         const turn = turns[place] ?? 0;

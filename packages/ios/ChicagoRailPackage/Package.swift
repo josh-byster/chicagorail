@@ -4,7 +4,7 @@ import PackageDescription
 
 let package = Package(
     name: "ChicagoRailFeature",
-    platforms: [.iOS(.v17)],
+    platforms: [.iOS(.v18)],
     products: [
         // The API, the display rules and what riders saved: for the app and its widgets. Foundation only.
         .library(name: "ChicagoRailKit", targets: ["ChicagoRailKit"]),
@@ -26,20 +26,19 @@ let package = Package(
 #if !os(Linux)
 package.products += [
     .library(name: "ChicagoRailFeature", targets: ["ChicagoRailFeature"]),
-    .library(name: "ChicagoRailShared", targets: ["ChicagoRailShared"]),
     // What widgets and Live Activities look like: apart from the widget extension, which tests can't import
     .library(name: "ChicagoRailWidgetViews", targets: ["ChicagoRailWidgetViews"]),
 ]
 package.targets += [
-    .target(name: "ChicagoRailShared"),
     .target(
         name: "ChicagoRailFeature",
-        dependencies: ["ChicagoRailShared", "ChicagoRailKit", "ChicagoRailFixtures"]
+        dependencies: ["ChicagoRailKit", "ChicagoRailFixtures"],
+        resources: [.process("Resources")]
     ),
     .target(name: "ChicagoRailWidgetViews", dependencies: ["ChicagoRailKit"]),
     .testTarget(
         name: "ChicagoRailWidgetViewsTests", dependencies: ["ChicagoRailWidgetViews", "ChicagoRailKit", "ChicagoRailFixtures"]
     ),
-    .testTarget(name: "ChicagoRailFeatureTests", dependencies: ["ChicagoRailFeature"]),
+    .testTarget(name: "ChicagoRailFeatureTests", dependencies: ["ChicagoRailFeature", "ChicagoRailKit"]),
 ]
 #endif
