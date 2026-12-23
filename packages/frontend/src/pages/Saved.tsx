@@ -1,62 +1,95 @@
 /**
- * Saved page - trips and stations you use most
+ * Saved: trips kept from results, and stations looked up lately, each with its
+ * next train. A screen of the same panel as everything else (see `Home`).
  */
 
-import { Link } from 'react-router-dom';
-import { BackLink } from '@/components/BackLink';
+import { ArrowRight, Search } from 'lucide-react';
 import { SavedTripCard } from '@/components/SavedTripCard';
-import { useSavedTrips } from '@/hooks/useSavedTrips';
+import { StationNext } from '@/components/UpNext';
+import { Button } from '@/components/ui/button';
+import { useFlip } from '@/hooks/useFlip';
 import { useRecentStops } from '@/hooks/useRecent';
-import { homePath } from '@/lib/links';
-import { useSEO } from '@/hooks/useSEO';
+import { useSavedTrips } from '@/hooks/useSavedTrips';
+import type { EntryPoint } from '@/lib/links';
 
-export function Saved() {
+export function Saved({ onEnter }: { onEnter: (entry: EntryPoint) => void }) {
   const { data: savedTrips } = useSavedTrips();
   const { data: recentStops } = useRecentStops();
-
-  useSEO({ title: 'Saved trips' });
+  const list = useFlip<HTMLUListElement>();
 
   return (
-    <div className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-4 pt-6 pb-16 sm:px-6 sm:pt-8">
-      <BackLink />
+    <div className="flex flex-col gap-7">
+      <h1 className="text-[28px] leading-tight font-semibold tracking-tight">Saved</h1>
 
-      <div className="flex flex-col gap-1">
-        <h1 className="text-[28px] leading-tight font-semibold tracking-tight">Saved</h1>
-        <p className="text-sm text-muted-foreground">Trips and stations you use most.</p>
-      </div>
-
-      <section className="flex flex-col gap-3">
-        <h2 className="text-xl font-semibold tracking-tight">Trips</h2>
-        {savedTrips.length === 0 ? (
-          <div className="rounded-2xl border border-dashed px-6 py-10 text-center text-sm text-muted-foreground">
-            Save a trip from any set of results and it shows up here, with its next train.
+      {savedTrips.length === 0 ? (
+        <div className="flex flex-col gap-5 rounded-2xl bg-card p-5">
+          <TripSketch />
+          <div className="flex flex-col gap-1">
+            <h2 className="text-lg font-semibold tracking-tight">Your usual trip, one tap away</h2>
+            <p className="text-sm leading-relaxed text-muted-foreground">
+              Save a trip from any set of results and it shows up here, with its next train.
+            </p>
           </div>
-        ) : (
-          savedTrips.map((trip) => (
-            <SavedTripCard
-              key={`${trip.origin.stop_id}-${trip.destination.stop_id}`}
-              trip={trip}
-            />
-          ))
-        )}
-      </section>
+          <div className="flex flex-wrap gap-2">
+            <Button className="h-11 flex-1" onClick={() => onEnter('trip')}>
+              Plan a trip
+              <ArrowRight data-icon="inline-end" />
+            </Button>
+            <Button variant="secondary" className="h-11 flex-1" onClick={() => onEnter('station')}>
+              <Search data-icon="inline-start" />
+              Find a station
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <section className="flex flex-col gap-3">
+          <h2 className="text-lg font-semibold tracking-tight">Trips</h2>
+          <ul ref={list} className="relative flex flex-col gap-2.5">
+            {savedTrips.map((trip) => {
+              const key = `${trip.origin.stop_id}-${trip.destination.stop_id}`;
+              return (
+                <li key={key} data-flip={key}>
+                  <SavedTripCard trip={trip} />
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
 
       {recentStops.length > 0 && (
-        <section className="flex flex-col gap-3">
-          <h2 className="text-xl font-semibold tracking-tight">Stations</h2>
-          <div className="flex flex-wrap gap-1.5">
+        <section className="flex flex-col gap-1">
+          <h2 className="text-lg font-semibold tracking-tight">Recent stations</h2>
+          <ul className="-mx-2 flex flex-col">
             {recentStops.map((stop) => (
-              <Link
-                key={stop.stop_id}
-                to={homePath({ from: stop.stop_id })}
-                className="inline-flex h-8 items-center rounded-full bg-card px-3.5 text-sm font-medium transition-colors hover:bg-accent"
-              >
-                {stop.stop_name}
-              </Link>
+              <li key={stop.stop_id}>
+                <StationNext stop={stop} />
+              </li>
             ))}
-          </div>
+          </ul>
         </section>
       )}
     </div>
+  );
+}
+
+/** From here to there, kept: draws once, like the planner's lines */
+function TripSketch() {
+  return (
+    <svg
+      viewBox="0 0 160 44"
+      fill="none"
+      aria-hidden="true"
+      className="saved-sketch h-11 w-40 stroke-foreground"
+      strokeWidth="4"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M16 32 H58 Q66 32 71 26 L78 18 Q83 12 91 12 H132" pathLength="1" />
+      <circle cx="10" cy="32" r="6" />
+      <g className="saved-sketch-mark">
+        <path d="M134 3 h16 v20 l-8 -6 l-8 6 z" className="fill-foreground" />
+      </g>
+    </svg>
   );
 }

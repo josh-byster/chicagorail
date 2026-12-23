@@ -16,6 +16,9 @@ const seed = (page: Page, key: string, value: string) =>
 
 const saveButton = (page: Page) => page.getByRole('button', { name: /^(Save trip|Saved)$/ });
 const savedCard = (page: Page, from: string, to: string) => page.getByRole('link', { name: new RegExp(`${from} → ${to}`) });
+/** The Saved page's stations, each a link starting with its name */
+const recentStations = (page: Page) =>
+  page.locator('section').filter({ has: page.getByRole('heading', { name: 'Recent stations' }) }).getByRole('link');
 const pick = async (page: Page, typed: string, name: string) => {
   await page.getByRole('combobox', { name: /search stations/i }).fill(typed);
   await page.getByRole('option', { name: new RegExp(`^${name}`) }).click();
@@ -118,25 +121,75 @@ test.describe('Saved trips', () => {
     await page.goto('/saved');
     await expect(page.getByText(/Save a trip from any set of results/)).toBeVisible();
     // The one good recent station survives
-    await expect(page.getByRole('link', { name: 'Northbrook', exact: true })).toBeVisible();
+    await expect(page.getByRole('link', { name: /^Northbrook/ })).toBeVisible();
+    await expect(recentStations(page)).toHaveCount(1);
     await page.goto('/');
     await expect(page.getByRole('heading', { name: 'Plan a trip' })).toBeVisible();
   });
 
-  test('the Saved page links home, and the header search opens the station picker', async ({ page }) => {
+  test('the Saved page is marked as open, goes back home, and ⌘K searches stations from it', async ({ page }) => {
     await at(page);
     await page.goto('/saved');
-    await expect(page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Saved' })).toHaveClass(
-      /bg-accent/
-    );
-    await page.getByRole('link', { name: 'Back' }).click();
+    await expect(page.getByRole('link', { name: 'Saved trips' })).toHaveAttribute('aria-current', 'page');
+    await page.getByRole('button', { name: 'Back', exact: true }).click();
     await expect(page).toHaveURL(/\/$/);
     await page.goto('/saved');
-    await page.getByRole('button', { name: /Search stations/ }).click();
+    await expect(page.getByRole('heading', { name: 'Saved', exact: true })).toBeVisible();
+    await page.keyboard.press('Control+k');
     await page.getByRole('combobox', { name: /search/i }).fill('deerf');
     await page.getByRole('option', { name: /Deerfield/ }).click();
-    await expect(page).toHaveURL(/from=DEERFIELD/);
+    await expect(page).toHaveURL(/\/\?from=DEERFIELD/);
     await expect(page.getByRole('heading', { name: 'Deerfield Station' })).toBeVisible();
+  });
+
+  test('with nothing saved, the Saved page leads to planning a trip @phone', async ({ page }) => {
+    await at(page);
+    await page.goto('/saved');
+    await page.getByRole('button', { name: 'Plan a trip' }).click();
+    await expect(page).toHaveURL(/\/\?view=trip$/);
+    await expect(page.getByRole('combobox', { name: 'From: search stations' })).toBeFocused();
+  });
+
+  test('Saved opens over the same map, which stays as it was', async ({ page }) => {
+    await at(page);
+    await page.goto('/');
+    const map = page.getByRole('region', { name: /Map of Metra/ });
+    await map.evaluate((el) => el.setAttribute('data-original', 'yes'));
+    await page.getByRole('link', { name: 'Saved trips' }).click();
+    await expect(page.getByRole('heading', { name: 'Saved', exact: true })).toBeVisible();
+    await expect(map).toHaveAttribute('data-original', 'yes');
+  });
+});
+
+test.describe('Your trains on the start page', () => {
+  const yours = (page: Page) => page.locator('section').filter({ has: page.getByRole('heading', { name: 'Your trains' }) });
+
+  test('nothing about them on a first visit', async ({ page }) => {
+    await at(page);
+    await page.goto('/');
+    await expect(page.getByRole('heading', { name: 'Plan a trip' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Your trains' })).toHaveCount(0);
+  });
+
+  test('saved trips and recent stations, each with its next train and how it’s running @phone', async ({ page }) => {
+    await seed(page, SAVED, JSON.stringify([{ origin: stop('NBROOK', 'Northbrook'), destination: stop('DEERFIELD', 'Deerfield') }]));
+    await seed(page, RECENT, JSON.stringify([stop('NBROOK', 'Northbrook')]));
+    await at(page);
+    await page.goto('/');
+    const rows = yours(page).getByRole('listitem').getByRole('link');
+    // 2101: due 5:26, 3 minutes late
+    await expect(rows).toHaveText([/Deerfield.*from Northbrook.*in 28 min.*3 min late/, /Northbrook.*MD-N to Fox Lake.*in 28 min.*3 min late/]);
+    await rows.first().click();
+    await expect(page).toHaveURL(/from=NBROOK&to=DEERFIELD/);
+  });
+
+  test('a train called off before the next one is said @phone', async ({ page }) => {
+    await seed(page, SAVED, JSON.stringify([{ origin: stop('CUS', 'Chicago Union Station'), destination: stop('NAPERVILLE', 'Naperville') }]));
+    await at(page);
+    await page.goto('/');
+    await expect(yours(page).getByRole('listitem')).toContainText('5:30 canceled');
+    await page.goto('/saved');
+    await expect(savedCard(page, 'Chicago Union Station', 'Naperville')).toContainText('5:30 canceled');
   });
 });
 
@@ -156,6 +209,7 @@ test.describe('Recent stations', () => {
   });
 
   test('keeps the five most recent, newest first', async ({ page }) => {
+    test.slow(); // Six visits, each loading the map
     await at(page);
     const picks: ReadonlyArray<readonly [string, string]> = [
       ['aur', 'Aurora'],
@@ -172,8 +226,8 @@ test.describe('Recent stations', () => {
       await expect(page.getByRole('region', { name: 'Departures' })).toBeVisible();
     }
     await page.goto('/saved');
-    const stations = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Stations' }) }).getByRole('link');
-    await expect(stations).toHaveText(['Fox Lake', 'Deerfield', 'Glenview', 'Naperville', 'Lisle']);
+    const stations = recentStations(page);
+    await expect(stations).toHaveText([/^Fox Lake/, /^Deerfield/, /^Glenview/, /^Naperville/, /^Lisle/]);
     await stations.first().click();
     await expect(page).toHaveURL(/from=FOXLAKE/);
   });

@@ -1,8 +1,7 @@
 /**
  * Station search modal
  *
- * A command palette that can be opened from anywhere (header, trip planner,
- * departures board). Selecting a station writes it to the `from` or `to` URL
+ * A command palette that can be opened from anywhere (⌘K, the trip planner). Selecting a station writes it to the `from` or `to` URL
  * param and returns to the results view.
  */
 
@@ -11,11 +10,14 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import * as Dialog from '@radix-ui/react-dialog';
 import { Command as CommandPrimitive } from 'cmdk';
 import { pathAfter } from '@/lib/homeQuestion';
+import { matchIn } from '@/lib/highlight';
 import { aliasFor } from '@/lib/stations';
 import { chicagoToday } from '@/lib/time';
 import { useHomeQuestion } from '@/hooks/useHomeQuestion';
 import { cn } from '@/lib/utils';
-import { MapPin, Search, X } from 'lucide-react';
+import { stationById } from '@/map/stations';
+import { network } from '@/map/network';
+import { Search, X } from 'lucide-react';
 import { Command, CommandEmpty, CommandGroup, CommandItem, CommandList } from '@/components/ui/command';
 import { useStationSearch, useStations } from '@/hooks/useStations';
 import {
@@ -26,6 +28,7 @@ import {
 import { useRecentStops } from '@/hooks/useRecent';
 import { APP_CONFIG } from '@/config';
 import { trainMatches } from '@/lib/vehicles';
+import { StationRing } from './StationRing';
 import { TrainRowContent } from './TripPlanner';
 import type { RunningTrain, Stop } from '@/types/transit';
 
@@ -43,6 +46,17 @@ export function StationPickerProvider({ children }: { children: React.ReactNode 
 
   const close = useCallback(() => setField(null), []);
 
+  // ⌘K / Ctrl+K opens station search from anywhere
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key.toLowerCase() !== 'k' || !(event.metaKey || event.ctrlKey)) return;
+      event.preventDefault();
+      open('from');
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open]);
+
   const handleSelect = useCallback(
     (stop: Stop) => {
       if (!field) return;
@@ -50,9 +64,7 @@ export function StationPickerProvider({ children }: { children: React.ReactNode 
 
       close();
       // From any page, the home page's question with this station in it
-      navigate(pathAfter(searchParams, { type: 'choose', field, stopId: stop.stop_id }, chicagoToday()), {
-        viewTransition: true,
-      });
+      navigate(pathAfter(searchParams, { type: 'choose', field, stopId: stop.stop_id }, chicagoToday()));
     },
     [field, addRecentStop, searchParams, navigate, close]
   );
@@ -64,11 +76,11 @@ export function StationPickerProvider({ children }: { children: React.ReactNode 
       {children}
       <Dialog.Root open={field !== null} onOpenChange={(next) => !next && close()}>
         <Dialog.Portal>
-          <Dialog.Overlay className="fixed inset-0 z-50 bg-black/40 backdrop-blur-[2px] data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=closed]:animate-out data-[state=closed]:fade-out-0" />
+          <Dialog.Overlay className="fixed inset-0 z-50 bg-black/40 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=closed]:animate-out data-[state=closed]:fade-out-0" />
           <Dialog.Content
             aria-label={label}
             aria-describedby={undefined}
-            className="fixed inset-x-0 top-[12vh] z-50 mx-auto flex max-h-[72vh] w-[calc(100%-2rem)] max-w-lg flex-col overflow-hidden rounded-3xl border bg-popover text-popover-foreground shadow-2xl data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95"
+            className="fixed inset-x-0 top-[12vh] z-50 mx-auto flex max-h-[72vh] w-[calc(100%-2rem)] max-w-lg flex-col overflow-hidden rounded-3xl border bg-popover text-popover-foreground outline-none data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95"
           >
             <Dialog.Title className="sr-only">{label}</Dialog.Title>
             <StationSearch
@@ -117,6 +129,14 @@ export function StationSearch({
   useLayoutEffect(() => {
     if (inline) input.current?.focus({ preventScroll: true });
   }, [field, inline]);
+  // What's typed has its best match first, wherever the list was scrolled to
+  const list = useRef<HTMLDivElement>(null);
+  const typed = useRef(query);
+  useLayoutEffect(() => {
+    if (typed.current === query) return;
+    typed.current = query;
+    (inline ? list.current?.closest('[data-pane]') : list.current)?.scrollTo?.({ top: 0 });
+  }, [query, inline]);
   const { from: fromId, to: toId, date: dateString } = useHomeQuestion().question;
   const fixedId = field === 'to' ? fromId : toId;
   const { stops, unreachable, connectsWith, isChecking, isUnchecked, retry } = useStationSearch(
@@ -128,13 +148,13 @@ export function StationSearch({
   const hasQuery = query.trim().length >= APP_CONFIG.search.minQueryLength;
   const term = query.trim().toLowerCase();
   const trains = lookup && term ? lookup.trains.filter(v => trainMatches(v, term)) : [];
-  const groupClass = 'px-2 [&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-muted-foreground';
+  const groupClass = 'px-2 pb-2 [&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-[13px] [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-muted-foreground';
 
   return (
     <Command className={cn('rounded-none bg-transparent focus-within:ring-0', inline && 'overflow-visible')} shouldFilter={false}>
       {inline ? (
         <div className="sticky top-14 z-[5] -mx-1 -mt-1 rounded-b-2xl bg-panel px-1 pt-1 pb-2">
-          <div className="flex h-16 items-center gap-3 rounded-2xl border border-transparent bg-card pr-2 pl-4 transition-[border-color,box-shadow] focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/20 motion-reduce:transition-none">
+          <div className="flex h-16 items-center gap-3 rounded-2xl bg-card pr-2 pl-4 ring-inset transition-[box-shadow] focus-within:ring-2 focus-within:ring-foreground motion-reduce:transition-none">
             {lookup ? <Search className="size-5 shrink-0 text-muted-foreground" /> : icon}
             <span className="flex min-w-0 flex-1 flex-col gap-0.5 leading-tight">
               {label && <span className="truncate text-xs font-medium text-muted-foreground">{label}</span>}
@@ -165,28 +185,28 @@ export function StationSearch({
                 input.current?.focus();
               }}
               aria-label={query ? 'Clear search' : 'Cancel'}
-              className="flex size-10 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+              className="flex size-11 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-accent hover:text-accent-foreground"
             >
               <X className="size-4" />
             </button>
           </div>
         </div>
       ) : (
-        <div className="flex h-12 items-center gap-2 border-b px-3">
-        <Search className="size-4 shrink-0 text-muted-foreground" />
+        <div className="flex h-14 items-center gap-3 border-b pr-1.5 pl-4">
+        <Search className="size-5 shrink-0 text-muted-foreground" />
         <CommandPrimitive.Input
           autoFocus
           value={query}
           onValueChange={onQueryChange}
           placeholder="Search stations"
           aria-label="Search stations"
-          className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
+          className="min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground"
         />
         <button
           type="button"
           onClick={onClose}
           aria-label="Close search"
-          className="ml-auto flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
+          className="ml-auto flex size-11 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
         >
           <X className="size-4" />
         </button>
@@ -200,7 +220,7 @@ export function StationSearch({
           {' · '}{dateString}. Availability covers the whole day.
         </p>
       )}
-      <CommandList className={cn('max-h-none flex-1 py-2', inline ? '-mx-2 mt-1 overflow-visible' : 'overflow-y-auto')}>
+      <CommandList ref={list} className={cn('max-h-none flex-1 py-2', inline ? '-mx-2 mt-1 overflow-visible' : 'overflow-y-auto')}>
         {isChecking && <ConnectionStatus />}
         {isUnchecked && (
           <div role="status" className="flex flex-col gap-2 px-4 py-3 text-sm text-muted-foreground">
@@ -243,7 +263,7 @@ export function StationSearch({
                     key={`${v.trip_id}-${v.service_date}`}
                     value={`train-${v.trip_id}-${v.service_date}`}
                     onSelect={() => lookup.openTrain(v.trip_id, v.service_date)}
-                    className="cursor-pointer items-start gap-3 py-2.5"
+                    className="cursor-pointer scroll-mt-36 items-start gap-3 rounded-2xl px-2 py-3 data-[selected=true]:bg-accent [&>svg:last-child]:hidden"
                   >
                     <TrainRowContent v={v} />
                   </CommandItem>
@@ -305,22 +325,47 @@ function StationRow({ stop, query, onSelect, unavailableReason, unavailable }: {
   unavailable?: boolean;
 }) {
   const off = unavailable || !!unavailableReason;
-  const detail = unavailableReason || aliasFor(stop, query) || stop.stop_desc;
+  const detail = unavailableReason || aliasFor(stop, query) || stop.stop_desc || metraLines(stop.stop_id);
   return (
     <CommandItem
       value={stop.stop_id}
       disabled={off}
       onSelect={() => { if (!off) onSelect(stop); }}
-      className="min-h-11 cursor-pointer gap-3 rounded-xl px-2 py-2 motion-safe:transition-colors motion-safe:duration-100 data-[selected=true]:bg-accent data-[selected=true]:text-accent-foreground data-[disabled=true]:opacity-100"
+      // Hundreds of rows, few on screen: the rest aren't laid out. The margin clears the search box stuck above them.
+      className="min-h-13 cursor-pointer scroll-mt-36 scroll-mb-2 gap-3 rounded-2xl px-2 py-1.5 [contain-intrinsic-size:auto_52px] [content-visibility:auto] data-[disabled=true]:opacity-100 data-[selected=true]:bg-accent data-[selected=true]:text-accent-foreground [&>svg:last-child]:hidden"
     >
-      <MapPin className="size-4 shrink-0 text-muted-foreground" />
+      <StationRing stopId={stop.stop_id} className={cn(off && 'opacity-35')} />
       <div className="flex min-w-0 flex-col gap-0.5">
-        <span className={cn('truncate text-sm font-medium', off && 'text-muted-foreground line-through')}>{stop.stop_name}</span>
+        <span className={cn('truncate text-[15px] leading-tight font-medium', off && 'text-muted-foreground line-through')}>
+          <Matched name={stop.stop_name} query={off ? '' : query} />
+        </span>
         {detail && (
-          <span className="truncate text-xs text-muted-foreground">{detail}</span>
+          <span className="truncate text-[13px] leading-tight text-muted-foreground">
+            <Matched name={detail} query={aliasFor(stop, query) ? query : ''} />
+          </span>
         )}
       </div>
     </CommandItem>
+  );
+}
+
+/** "Metra · BNSF, MD-N", as the L's stations have theirs; nothing for a station the map doesn't know */
+function metraLines(stopId: string): string | null {
+  const lines = network.stationById.has(stopId) ? (stationById(stopId)?.lines ?? []) : [];
+  return lines.length > 0 ? `Metra · ${lines.join(', ')}` : null;
+}
+
+/** A name with the part that matches what's typed in bold */
+function Matched({ name, query }: { name: string; query: string }) {
+  const match = matchIn(name, query);
+  if (!match) return name;
+  const [start, end] = match;
+  return (
+    <>
+      <span className="font-normal">{name.slice(0, start)}</span>
+      <mark className="bg-transparent font-bold text-foreground">{name.slice(start, end)}</mark>
+      <span className="font-normal">{name.slice(end)}</span>
+    </>
   );
 }
 

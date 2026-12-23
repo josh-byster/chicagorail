@@ -1,40 +1,61 @@
 # The map is the page
 
-Chicago Rail's website is a live map of Metra and the L with everything else floating over it. The look takes after FlightDeck's flight map: a near-black ground, one rounded panel, pill controls, and color only where it means something.
+Chicago Rail's website is a live map of Metra and the L with everything else floating over it. It is a tracker first: what's coming, and where it is, before any form. The look is flat: solid surfaces, one rounded panel, pill controls, and color only where it means something.
+
+## Principles
+
+- **The answer is the biggest thing on the screen.** Usually that's a wait ("4 min") or a time. Forms shrink to a line once they've been answered.
+- **Flat.** No blur, translucency, gradients, glows or drop shadows to show depth. Surfaces are told apart by their fill and a hairline; the hierarchy comes from size, weight and space.
+- **Line color is an accent, never a fill.** It says which train: a thin bar down the side of a row, a dot beside a line's name, a progress bar, the stop diagram. No tiles, badges or headings in it; big blocks of it shout, above all in the dark. Only a train marker is filled, on the map and on the stop diagram.
+- **Motion explains a change.** Something moved, arrived, or was touched. Nothing loops except the live dot.
 
 ## Layout
 
-- The map fills the window. On large screens a 400 px panel floats 10 px from the left edge; the button beside it tucks it away, and asking for something new brings it back. On phones the panel is a sheet with three heights: the start page opens at the middle, an answer opens nearly full.
-- The wordmark sits over the map. Saved, the theme and Hide map share one vertical pill at the top right; zoom is another at the bottom right.
+- The map fills the window. From 700 px wide, and on a phone on its side (`beside:`), a panel (400 px, 340 below 900) floats 10 px from the left edge; the button beside it tucks it away, and asking for something new brings it back. On an upright phone the panel is a sheet with three heights: the start page opens at the middle, an answer opens nearly full.
+- The wordmark sits over the map on a solid pill, so lines never run through it. It goes when a short screen's sheet would cover it. Saved, the theme and Hide map share one vertical pill at the top right; zoom is another at the bottom right.
 - Hide map gives the same panel as a plain page, and the browser remembers it. The planner must work without the map: it loads separately, and a browser that can't draw it still gets everything else.
 - Camera framing leaves out what the panel or sheet covers.
 
+## Logo
+
+A plain, heavy C with round ends, like a line on the map: the color of the text on the page, white on black as an icon. Nothing goes in it or on it.
+
 ## Panel
 
-- Start: Find a station (also trains and lines) and Plan a trip as cards of equal weight, each with a title and a bright button, Metra's alerts folded into one row (how many trains they change is said outside, in amber), then Live trains as a row of cards. Hide Live trains when nothing is running.
+- Start: a search bar (stations, trains and lines), then Your trains (saved trips and recent stations, each with its next train; nothing at all on a first visit), Live trains, Plan a trip, and alerts, quietly. On a phone live trains show at the sheet's middle height. Hide Live trains when nothing is running.
+- Saved and the live list are screens in the same panel, over the same map. Deeper screens come in from the right, and Back from the left.
 - Plan a trip: From and To, the service day, Find trains. Default to today in Chicago. Show results as soon as both ends are set. The branching lines are decorative and draw once.
-- Station: its name large, line filters, then one row per train: line tile, destination, time, and how it's running under the time.
-- L station: where each line goes and how long until its next trains. A green dot marks a wait counted from where the train really is; without one it's the timetable's.
-- Train: a quiet wash of the line's color sits behind the train's number and its two ends. Then the journey bar, the next stop and how it's running, and every stop.
+- Once answered, the question is one line beside Back ("Clark/Lake → Anywhere"), each part a button that changes it, with a slim day control under it.
+- Station: its name, line filters, then the trains. The big figure is the wait within an hour and the clock time after that; how it's running sits under the destination. The next train gets a larger gray tile.
+- L station: one gray card per line, its color in a bar down the side, with each destination and its wait, "then 11, 19 min" below. A green dot marks a wait counted from where the train really is; without one it's the timetable's.
+- Trips: the next train a rider can actually catch is the one filled card. Canceled trains are quiet rows above it, trains already on the way slim progress rows, later ones compact rows. Any row opens its train.
+- A run's progress bar never shows how late it is: the status and the crossed-out time do.
+- Train: the train, where it's going, the next stop and, biggest of all, the wait, with its progress in the line's color. A slim version stays while scrolling. Below it the stops are a line diagram, with the train between the stops it's between.
 
 ## Surfaces, type and color
 
-- `floating-panel` is nearly solid, so text never competes with the map. `glass` blurs, and is only for small pills on the map. Cards inside the panel are plain tiles with no border.
+- `floating-panel` and `glass` (small pills on the map) are solid, with a hairline edge. Cards inside the panel are plain tiles with no border.
 - Inter throughout, semibold and tight for headings, tabular figures for times.
-- Neutrals for everything except line colors, the red star, and how a train is running (green, amber, red). Text on a line color is black or white, whichever contrasts more (`inkOn`).
+- Neutrals for everything except line colors and how a train is running (green, amber, red). Text on a line color is black or white, whichever contrasts more (`inkOn`).
 - Light and dark are equals, following the system until someone chooses.
 
 ## Map
 
 - Flat land, lakes and faint roads. Town names wait until the map is closer than the whole network.
 - Metra publishes its track as straight hops, so lines are smoothed: sweeping curves for the whole network, true to the track up close (`smooth`).
-- Trains are the front of a train on a tile of their line's color, the same as in the lists, always upright, with a small gap around them. Arrows were tried and read as part of the line; pointing at a train says where it's going. The L's are smaller, under Metra's, and come in with its lines.
+- A train rides its track to each new report over 14 seconds, never past the last one, ignoring small wobbles. Far from its line it's drawn where it was reported. It jumps when how it got there isn't clear.
+- Camera moves take under a second, on a gentler curve than `--ease-move`, which is abrupt for a whole screen, and give way to the rider's hand. An open train gets a solid ring that closes in once.
+- Trains are the front of a train on a tile of their line's color, always upright, with a small gap around them. Arrows were tried and read as part of the line; pointing at a train says where it's going. The L's are smaller, under Metra's, and come in with its lines.
 - Lines are flat: no glow, and in the dark slightly muted (`mapColor`). The outer ends of lines are named in plain text; only a station being asked about, or under the pointer, gets a pill, and it replaces the plain name. Dots are small but caught from 16px away (24px by touch), and names are clickable too (`nearest`). Names sit beside the track, never on it (`labels`). Everything on the map is set in Inter, like the page. Trains carry no label: pointing at one says its number, where it's going and how it's running.
 - The lines being asked about keep their color; the others, with their stations and trains, fall back.
 
 ## Motion
 
-Keep transitions under a third of a second, and never fade results that are already on screen. Respect reduced motion and show the final state immediately.
+- Use the tokens in `index.css` (`--ease-out`, `--ease-move`, `--ease-spring`, `--t-press`, `--t-quick`, `--t-move`), not new curves.
+- Anything tapped is `pressable`. Countdowns and times that change are a `Ticker`. Lists use `useFlip`: rows arrive one after another, and glide when they come, go or reorder. Progress bars run out to the train once, when first shown.
+- Animate only `transform`, `translate`, `scale` and `opacity`.
+
+Keep transitions to about a third of a second (a train gliding on the map takes longer), and never fade results that are already on screen. Respect reduced motion and show the final state immediately.
 
 ## Acceptance checks
 
@@ -45,4 +66,4 @@ Exercise both station orders, a future date, keyboard selection, browser history
 - Drawn under Metra and thinner, in CTA's colors. It fades in as the map nears the city; with all of Metra on screen it would only be scraps around downtown.
 - Lines that share track run side by side, never stacked: five of them on the Wabash side of the Loop.
 - A station's board is one row per line and destination, counting down ("4 min, then 11, 19 min"). Rows keep their order as trains go by.
-- Everything about it says "Scheduled". No trains are drawn on the map and none are said to be at a stop, because nothing tells us where they are.
+- With a Train Tracker key its trains are live: drawn on the map, and followed when open. Say when one is coming, never how late it is, because which trip it's making is worked out. Without live data it says "Scheduled" and no train is drawn.

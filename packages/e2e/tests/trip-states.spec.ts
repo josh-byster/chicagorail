@@ -1,44 +1,47 @@
 /**
- * The trip card when the next train is not a plain on-time train: canceled,
+ * Trip results when the next train is not a plain on-time train: canceled,
  * skipping your station, early; the rest of the day's list; another day.
  */
 import type { Page } from '@playwright/test';
 import { at, chicago, expect, test } from './support.ts';
 
-/** The card under the next train: the innermost box holding both its heading and its list */
+/** The trains after the next one */
 const later = (page: Page) =>
-  page
-    .locator('div')
-    .filter({ has: page.getByRole('heading', { name: /^(Later today|More trains)$/ }) })
-    .filter({ has: page.getByRole('list') })
-    .last()
-    .getByRole('listitem');
+  page.getByRole('region', { name: /^(Later today|More trains)$/ }).getByRole('listitem');
 
-/** The cards for trains that have left and not yet arrived */
-const onItsWay = (page: Page) => page.getByRole('group', { name: /on its way$/ });
+/** The rows for trains that have left and not yet arrived */
+const onItsWay = (page: Page) => page.getByRole('button', { name: /on its way/ });
 
-/** The card for the next train to catch */
-const nextCard = (page: Page) =>
-  page.locator('div').filter({ has: page.getByRole('button', { name: 'View all stops' }) }).last();
+/** The next train a rider can catch */
+const nextCard = (page: Page) => page.getByRole('group', { name: 'Next train' });
+
+/** Trains before it that aren't running, or not for this trip */
+const missed = (page: Page) => page.getByRole('list', { name: 'Not running' }).getByRole('listitem');
 
 test.describe('The next train, when something is wrong', () => {
-  test('canceled: says so, crosses out its times and points to the next train', async ({ page }) => {
+  test('canceled: says so, crosses out its times, and the next train is the one after', async ({ page }) => {
     await at(page);
     // From Union Station the next BNSF train, 1303 at 5:30, is canceled
     await page.goto('/?from=CUS&to=AURORA');
-    await expect(page.getByText('Train 1303')).toBeVisible();
-    await expect(page.getByText(/Canceled\s*: check the next train/)).toBeVisible();
-    // No countdown to catch a canceled train (a train already on its way still counts down to arrival)
-    await expect(nextCard(page)).not.toContainText(/in \d+ min/);
-    await expect(later(page).first()).toContainText('6:00 PM');
+    await expect(missed(page)).toHaveCount(1);
+    await expect(missed(page)).toContainText('#1303');
+    await expect(missed(page)).toContainText('Canceled');
+    await expect(missed(page).locator('s')).toHaveText(['5:30 PM', /PM/]);
+    // No countdown to catch a canceled train; the one to catch is the next
+    await expect(missed(page)).not.toContainText(/in \d+ min/);
+    await expect(nextCard(page)).toContainText('Train 1305');
+    await expect(nextCard(page)).toContainText('6:00 PM');
+    await expect(nextCard(page)).toContainText(/in (59|60) min/);
+    await expect(later(page).first()).toContainText('6:30 PM');
   });
 
-  test('not stopping at your station: says which, and points to the next train', async ({ page }) => {
+  test('not stopping at your station: says which, and the next train is one that does', async ({ page }) => {
     await at(page, undefined, 'edge');
     // 2101 is skipping Glenview
     await page.goto('/?from=GLENVIEW&to=NBROOK');
-    await expect(page.getByText('Train 2101')).toBeVisible();
-    await expect(page.getByText(/Not stopping at Glenview\s*: check the next train/)).toBeVisible();
+    await expect(missed(page)).toContainText('#2101');
+    await expect(missed(page)).toContainText('Not stopping at Glenview');
+    await expect(nextCard(page)).toContainText('Train 2103');
   });
 
   test('early: the earlier time, how early, and the scheduled time', async ({ page }) => {
@@ -61,12 +64,12 @@ test.describe('The next train, when something is wrong', () => {
 test.describe('The rest of the day', () => {
   test('shows five later trains, then all of them on request', async ({ page }) => {
     await at(page);
-    // After 1303: twelve more BNSF trains, every half hour from 6:00 to 11:30
+    // 1303 is canceled and 1305 is next: eleven more BNSF trains, every half hour from 6:30 to 11:30
     await page.goto('/?from=CUS&to=AURORA');
     await expect(page.getByText('Last train 11:30 PM')).toBeVisible();
     await expect(later(page)).toHaveCount(5);
-    await page.getByRole('button', { name: 'Show all 12' }).click();
-    await expect(later(page)).toHaveCount(12);
+    await page.getByRole('button', { name: 'Show all 11' }).click();
+    await expect(later(page)).toHaveCount(11);
     await expect(later(page).last()).toContainText('11:30 PM');
     await expect(page.getByRole('button', { name: /^Show all/ })).toHaveCount(0);
   });
@@ -107,7 +110,7 @@ test.describe('A train already on its way', () => {
     await expect(cards.first()).toContainText('Arrives in 31 min');
     await expect(cards.nth(1)).toContainText('Train 1299');
     await expect(cards.nth(1)).toContainText('5:34 PM');
-    await cards.first().getByRole('button', { name: 'Follow this train' }).click();
+    await cards.first().click();
     await expect(page).toHaveURL(/train=BNSF_BN1301/);
   });
 
@@ -154,5 +157,5 @@ test.describe('Another day', () => {
 test('with only one end chosen there is nothing to swap', async ({ page }) => {
   await at(page);
   await page.goto('/?from=NBROOK');
-  await expect(page.getByRole('button', { name: 'Swap origin and destination' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Swap origin and destination' })).toHaveCount(0);
 });
