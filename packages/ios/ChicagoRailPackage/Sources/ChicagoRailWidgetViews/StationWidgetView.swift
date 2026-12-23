@@ -91,7 +91,8 @@ struct StationWidgetView: View {
             }
         }
         .padding(family == .systemLarge ? 16 : 14)
-        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+        // Any larger and the medium one has room for a single train
+        .dynamicTypeSize(...(family == .systemLarge ? DynamicTypeSize.accessibility1 : .xxxLarge))
     }
 
     private func rows(_ moment: GlanceMoment, _ count: Int) -> some View {
@@ -144,7 +145,7 @@ struct BoardRow: View {
     }
 }
 
-private struct QuietIf: ViewModifier {
+struct QuietIf: ViewModifier {
     let isQuiet: Bool
 
     func body(content: Content) -> some View {

@@ -39,6 +39,7 @@ struct AccessoryView: View {
                 Mark(size: 26).widgetAccentable()
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .clipShape(.circle)
     }
 

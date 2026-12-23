@@ -64,7 +64,7 @@ struct TripWidgetView: View {
             }
             .padding(14)
         }
-        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
     }
 
     private func others(_ moment: GlanceMoment, _ next: GlanceRow, _ count: Int) -> some View {
@@ -75,6 +75,7 @@ struct TripWidgetView: View {
                         Text(row.clock)
                             .font(.headline.weight(.bold)).monospacedDigit().strikethrough(row.train.timing.isOff)
                             .lineLimit(1).minimumScaleFactor(0.7)
+                            .modifier(QuietIf(isQuiet: row.train.timing.isOff))
                         TimesText(timing: row.train.timing, showsTime: false)
                     }
                     .frame(maxWidth: .infinity, minHeight: 34, maxHeight: .infinity, alignment: .leading)
