@@ -49,6 +49,19 @@ import Testing
         #expect(all.matching(" - ").isEmpty)
     }
 
+    @Test(arguments: [
+        ("Mount Prospect", "MTPROSPECT"), ("Prospect Heights", "PROSPECTHG"), ("Franklin Par", "FRANKLIN"),
+        ("LaSalle Street Station", "LSS"), ("Naperville station", "NAPERVILLE"), ("Naperville, IL", "NAPERVILLE"),
+        ("Union Station, Chicago", "CUS"),
+    ])
+    func findsNamesWrittenOut(typed: String, id: String) {
+        #expect(Station.bundled.matching(typed).first?.id == id)
+    }
+
+    @Test func aWordNoNameHasFindsNothing() {
+        #expect(Station.bundled.matching("Naperville Mall").isEmpty)
+    }
+
     @Test func everyLineOfEveryStationIsKnown() {
         #expect(Line.bundled.count == 19)
         #expect(Station.bundled.flatMap(\.lineIDs).allSatisfy { Line.bundled($0) != nil })

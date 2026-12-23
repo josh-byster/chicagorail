@@ -7,7 +7,12 @@ extension Sequence<Station> {
     public func matching(_ query: String) -> [Station] {
         let typed = normalize(query)
         guard !typed.isEmpty else { return [] }
-        return compactMap { station in station.score(typed).map { (station: station, score: $0) } }
+        let asTyped = ranked { $0.score(typed) }
+        return asTyped.isEmpty ? ranked { $0.looseScore(typed) } : asTyped
+    }
+
+    private func ranked(_ score: (Station) -> Int?) -> [Station] {
+        compactMap { station in score(station).map { (station: station, score: $0) } }
             .sorted { ($0.score, $0.station.name) < ($1.score, $1.station.name) }
             .map(\.station)
     }
@@ -24,7 +29,35 @@ extension Station {
     fileprivate func score(_ typed: String) -> Int? {
         normalize(id) == typed ? 0 : ([name] + aliases).compactMap { nameScore($0, typed) }.min()
     }
+
+    /// For what nothing matches as typed: every word of it starts a word of the name, in any order, with abbreviations
+    /// written out and extra words ignored
+    fileprivate func looseScore(_ typed: String) -> Int? {
+        let words = typed.split(separator: " ").map(String.init).filter { !extraWords.contains($0) }
+        guard !words.isEmpty else { return nil }
+        return ([name] + aliases).compactMap { name -> Int? in
+            let named = normalize(name).split(separator: " ").map { writtenOut(String($0)) }
+            if named == words.map(writtenOut) { return 0 }
+            return words.allSatisfy { word in named.contains { $0.hasPrefix(word) || $0 == writtenOut(word) } } ? 4 : nil
+        }.min()
+    }
 }
+
+/// What railroads shorten on signs and riders write out: "Mt. Prospect", "Franklin Pk", "95th St."
+private func writtenOut(_ word: String) -> String {
+    switch word {
+    case "st": "street"
+    case "ave": "avenue"
+    case "rd": "road"
+    case "mt": "mount"
+    case "pk": "park"
+    case "hts": "heights"
+    default: word
+    }
+}
+
+/// Words people add that aren't in a station's name
+private let extraWords: Set = ["station", "metra", "il", "illinois"]
 
 /// 0 is exact; larger is worse; nil is no match
 private func nameScore(_ name: String, _ typed: String) -> Int? {
