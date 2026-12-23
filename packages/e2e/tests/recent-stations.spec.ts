@@ -83,13 +83,13 @@ test.describe('Stations near me', () => {
   };
 
   test('asked for, they come first with how far each is', async ({ page, context }) => {
-    // A mile west of Lisle's station
+    // A little under a mile west of Lisle's station
     await context.setGeolocation({ latitude: 41.797, longitude: -88.09 });
     await context.grantPermissions(['geolocation']);
     await search(page);
     // Allowed before, so there's nothing to press
     const near = page.getByRole('group', { name: 'Near you' }).getByRole('option');
-    await expect(near.first()).toHaveText(/^Lisle.*1\.\d mi$/);
+    await expect(near.first()).toHaveText(/^Lisle.*0\.9 mi$/);
     await near.first().click();
     await expect(page).toHaveURL(/from=LISLE/);
   });

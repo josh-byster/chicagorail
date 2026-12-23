@@ -331,6 +331,11 @@ export function StationSearch({
                 ))}
               </CommandGroup>
             )}
+            {!hasQuery && recent.length > 0 && (
+              <CommandGroup heading="Recent" className={groupClass}>
+                {recent.map(stop => <StationRow key={stop.stop_id} stop={stop} {...row} />)}
+              </CommandGroup>
+            )}
             {browsing && near.length === 0 && 'geolocation' in navigator && (
               <CommandGroup className={groupClass}>
                 <CommandItem
@@ -340,13 +345,8 @@ export function StationSearch({
                   className="min-h-13 cursor-pointer gap-3 rounded-2xl px-2 text-[15px] font-medium active:bg-accent data-[disabled=true]:opacity-60 data-[selected=true]:bg-accent [&>svg:last-child]:hidden"
                 >
                   <LocateFixed className="size-5" aria-hidden="true" />
-                  <span role="status">{NEAR_ME[where.state]}</span>
+                  <span aria-live="polite">{NEAR_ME[where.state]}</span>
                 </CommandItem>
-              </CommandGroup>
-            )}
-            {!hasQuery && recent.length > 0 && (
-              <CommandGroup heading="Recent" className={groupClass}>
-                {recent.map(stop => <StationRow key={stop.stop_id} stop={stop} {...row} />)}
               </CommandGroup>
             )}
             {!hasQuery && inline && (

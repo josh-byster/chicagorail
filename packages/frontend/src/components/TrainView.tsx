@@ -526,13 +526,13 @@ function LoadingTrain({ goingTo }: { goingTo?: string }) {
           )}
           <Bar className="trip-loading my-1 h-3.5 w-36" />
         </div>
-        <div className="trip-loading flex h-[82px] items-end justify-between pt-1">
+        <div className="trip-loading flex h-[78px] items-end justify-between pt-1">
           <div className="flex flex-col gap-2.5 pb-1">
             <Bar className="h-3.5 w-16" />
             <Bar className="h-5 w-32" />
             <Bar className="h-3.5 w-20" />
           </div>
-          <Bar className="h-12 w-24" />
+          <Bar className="h-9 w-20" />
         </div>
         <div className="trip-loading flex flex-col gap-3 pt-0.5">
           <Bar className="h-1.5 rounded-full" />
