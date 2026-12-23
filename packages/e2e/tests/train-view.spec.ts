@@ -28,15 +28,15 @@ test.describe('Train view', () => {
     await expect(bar.locator('.line-through')).toHaveText('5:12 PM');
   });
 
-  test('lists every stop with its live time, the scheduled one crossed out', async ({ page }) => {
+  test('lists every stop with its live time, and the scheduled one only read aloud', async ({ page }) => {
     await at(page);
     await open(page, 'BNSF_BN1299_V1_A');
     await expect(stops(page).getByRole('listitem')).toHaveCount(6);
     const naperville = stop(page, 'Naperville');
     await expect(naperville).toContainText('5:20 PM');
-    await expect(naperville.locator('.line-through')).toHaveText('4:58 PM');
+    await expect(naperville.locator('s')).toHaveText('scheduled 4:58 PM');
     // Stops already passed keep their scheduled time only
-    await expect(stop(page, 'Western Avenue').locator('.line-through')).toHaveCount(0);
+    await expect(stop(page, 'Western Avenue').locator('s')).toHaveCount(0);
   });
 
   test('an on-time train shows each time once', async ({ page }) => {

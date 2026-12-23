@@ -17,7 +17,7 @@ describe('service day, for someone in New York at 12:30 AM', () => {
     expect(new Date().getDate()).toBe(28);
     expect(dayFrom(null)).toBe('2026-11-27');
     expect(dayLabel('2026-11-27')).toBe('Today');
-    expect(dayLabel(tomorrow())).toBe('Tomorrow');
+    expect(dayLabel(tomorrow())).toBe('Saturday, November 28');
     expect(chicagoHour()).toBe(23);
   });
 

@@ -131,7 +131,7 @@ test.describe('Station board', () => {
     await at(page);
     await page.goto('/?from=NBROOK');
     await page.getByRole('button', { name: 'Tomorrow' }).click();
-    await expect(page.getByRole('region', { name: 'Departures' }).getByText(/^Tomorrow/)).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Departures' }).getByText('Saturday, November 28')).toBeVisible();
     // Saturday's calendar day: Friday night's 2107 at 12:16 AM, then 2201 at 9:36 AM; 2200 in at 8:54 AM
     await expect(page.getByRole('tab', { name: /Inbound\s*1/ })).toBeVisible();
     await expect(page.getByRole('tab', { name: /Outbound\s*2/ })).toBeVisible();

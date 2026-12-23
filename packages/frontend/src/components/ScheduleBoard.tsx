@@ -150,6 +150,8 @@ function Train({ row, isNext, oneLine, now, onOpen }: TrainProps) {
   const ahead = useAhead();
   const time = expected(row.call);
   const off = isOff(row.call);
+  // On time goes without saying
+  const trouble = row.call.realtime?.status === 'on_time' ? undefined : row.call.realtime;
   const wait = now !== null && !off ? shortWait(time, now) : null;
   return (
     <button
@@ -169,14 +171,14 @@ function Train({ row, isNext, oneLine, now, onOpen }: TrainProps) {
         {wait ? (
           <span>
             {wait !== 'Now' && <span className="sr-only">in </span>}
-            <Wait className={isNext ? 'text-[44px]' : 'text-[26px]'}>{wait}</Wait>
+            <Wait className={isNext ? 'text-[30px]' : 'text-[22px]'}>{wait}</Wait>
           </span>
         ) : (
           <time dateTime={time} className="font-heading">
             {off ? (
               <s className="text-xl leading-none font-semibold tracking-tight text-muted-foreground tabular-nums">{formatTime(time)}</s>
             ) : (
-              <Wait className={isNext ? 'text-[30px]' : 'text-xl'}>{formatTime(time)}</Wait>
+              <Wait className={isNext ? 'text-[26px]' : 'text-xl'}>{formatTime(time)}</Wait>
             )}
           </time>
         )}
@@ -201,7 +203,7 @@ function Train({ row, isNext, oneLine, now, onOpen }: TrainProps) {
           {!oneLine && (
             <>
               <span title={row.route.route_long_name}>{row.route.route_short_name}</span>
-              {(now !== null && !off || row.call.realtime) && <span aria-hidden="true">&middot;</span>}
+              {(now !== null && !off || trouble) && <span aria-hidden="true">&middot;</span>}
             </>
           )}
           {wait ? (
@@ -211,10 +213,10 @@ function Train({ row, isNext, oneLine, now, onOpen }: TrainProps) {
           ) : (
             now !== null && !off && <span>{relativeDeparture(time, now)}</span>
           )}
-          {row.call.realtime && (
+          {trouble && (
             <>
               {now !== null && !off && <span aria-hidden="true">&middot;</span>}
-              <StatusText realtime={row.call.realtime} />
+              <StatusText realtime={trouble} />
             </>
           )}
         </span>

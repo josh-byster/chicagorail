@@ -10,13 +10,13 @@ export function LineBars({ stopId, className }: { stopId: string; className?: st
   const onL = cta.stationById.has(stopId);
   const names = lines.map((id) => cta.lineById.get(id)?.name.replace(/ Line$/, '') ?? id);
   return (
-    <span className={cn('flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1', className)}>
+    <span className={cn('flex min-w-0 items-center gap-x-2', className)}>
       <span aria-hidden="true" className="flex shrink-0 gap-[3px]">
         {lines.map((id) => (
           <span key={id} className="line-fill h-[5px] w-4 rounded-full" style={{ ['--line' as string]: lineColor(id) }} />
         ))}
       </span>
-      <span className="text-[13px] leading-tight text-muted-foreground">
+      <span className="min-w-0 truncate text-[13px] leading-tight text-muted-foreground">
         {onL && 'L · '}
         {names.join(', ')}
       </span>
