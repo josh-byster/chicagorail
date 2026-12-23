@@ -67,6 +67,8 @@ struct TripResults: View {
                 if !left.isEmpty { Underway(trips: left, now: now, isOpen: $showsUnderway) }
                 AlertsLine(answer.alerts)
             }
+            // The lines are as tall as a finger, which is space enough around them
+            .padding(.vertical, -8)
         }
         if all.isEmpty { noTrains }
         // Canceled ones ahead of the one to catch, so it's clear why it's the next

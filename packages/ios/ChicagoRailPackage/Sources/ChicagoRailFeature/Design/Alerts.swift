@@ -46,10 +46,8 @@ struct FoldButton: View {
             .frame(minHeight: 44)
         }
         .buttonStyle(.pressable)
-        .accessibilityElement(children: .ignore)
         .accessibilityLabel(title)
         .accessibilityValue(isOpen ? "Expanded" : "Collapsed")
-        .accessibilityAddTraits(.isButton)
     }
 }
 
