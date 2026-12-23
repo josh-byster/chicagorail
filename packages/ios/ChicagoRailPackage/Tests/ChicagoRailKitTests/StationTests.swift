@@ -58,6 +58,23 @@ import Testing
         #expect(Station.bundled.matching(typed).first?.id == id)
     }
 
+    @Test func numberedStreetsComeAfterNames() {
+        let names = Station.bundled.byName().map(\.name)
+        let firstNumbered = names.firstIndex { $0.first!.isNumber } ?? 0
+        #expect(names.first == "Adams/Wabash" && firstNumbered > 300)
+        #expect(names[firstNumbered...].allSatisfy { $0.first!.isNumber })
+        #expect(names.firstIndex { $0.hasPrefix("18th") }! < names.firstIndex { $0.hasPrefix("103rd") }!)
+    }
+
+    @Test func theNearestSayHowFar() throws {
+        let naperville = try #require(Station.bundled.first { $0.id == "NAPERVILLE" })
+        let near = Station.bundled.nearest(to: naperville.coordinate, limit: 3)
+        #expect(near.map(\.station.id).first == "NAPERVILLE" && near.count == 3)
+        #expect(near[0].away == "0.1 mi")
+        // From New York there's nothing near
+        #expect(Station.bundled.nearest(to: Coordinate(latitude: 40.75, longitude: -73.98), limit: 3).isEmpty)
+    }
+
     @Test func aWordNoNameHasFindsNothing() {
         #expect(Station.bundled.matching("Naperville Mall").isEmpty)
     }

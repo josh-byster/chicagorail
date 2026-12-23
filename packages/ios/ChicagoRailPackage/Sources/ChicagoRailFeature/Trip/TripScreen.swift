@@ -190,6 +190,6 @@ private struct StationChoice: View {
     /// Nil until it's known, or when the other end is open too
     private var choices: [Station]? {
         guard ends[asking.other] != nil, let answer = reachable.answer, !answer.isEmpty else { return nil }
-        return answer.compactMap { rail.stations[$0.id] }.sorted { $0.name < $1.name }
+        return answer.compactMap { rail.stations[$0.id] }.byName()
     }
 }
