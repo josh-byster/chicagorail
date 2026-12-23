@@ -73,11 +73,7 @@ struct AlertsScreen: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                Picker("Railroad", selection: $agency) {
-                    Text("Metra").tag(Agency.metra)
-                    Text("The L").tag(Agency.cta)
-                }
-                .pickerStyle(.segmented)
+                Segments("Railroad", [Agency.metra, .cta], selection: $agency) { $0 == .metra ? "Metra" : "The L" }
                 list
             }
             .gutter()

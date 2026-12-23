@@ -12,10 +12,7 @@ struct SettingsScreen: View {
                 VStack(alignment: .leading, spacing: 28) {
                     VStack(alignment: .leading, spacing: 10) {
                         Text("Appearance").font(.headline)
-                        Picker("Appearance", selection: $appearance) {
-                            ForEach(Appearance.allCases, id: \.self) { Text($0.name).tag($0) }
-                        }
-                        .pickerStyle(.segmented)
+                        Segments("Appearance", Appearance.allCases, selection: $appearance) { $0.name }
                     }
                     about
                     VStack(spacing: 10) {

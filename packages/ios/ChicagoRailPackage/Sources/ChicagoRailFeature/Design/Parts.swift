@@ -67,6 +67,47 @@ struct Sides<Leading: View, Trailing: View>: View {
     }
 }
 
+/// One of a few choices, side by side. The system's control keeps its small text whatever the text size, so at the
+/// largest ones these are chips instead.
+struct Segments<Value: Hashable>: View {
+    private let title: String
+    private let values: [Value]
+    @Binding private var selection: Value
+    private let name: (Value) -> String
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    init(_ title: String, _ values: [Value], selection: Binding<Value>, name: @escaping (Value) -> String) {
+        self.title = title
+        self.values = values
+        _selection = selection
+        self.name = name
+    }
+
+    var body: some View {
+        if typeSize.isAccessibilitySize {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) { chips }
+                VStack(alignment: .leading, spacing: 0) { chips }
+            }
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel(title)
+        } else {
+            Picker(title, selection: $selection) {
+                ForEach(values, id: \.self) { Text(name($0)).tag($0) }
+            }
+            .pickerStyle(.segmented)
+        }
+    }
+
+    private var chips: some View {
+        ForEach(values, id: \.self) { value in
+            Button { selection = value } label: { Text(name(value)).chip(isOn: value == selection) }
+                .buttonStyle(.pressable)
+                .accessibilityAddTraits(value == selection ? .isSelected : [])
+        }
+    }
+}
+
 extension HorizontalAlignment {
     /// For what's at the trailing edge in `Sides`
     static func farSide(_ typeSize: DynamicTypeSize) -> HorizontalAlignment { typeSize.isAccessibilitySize ? .leading : .trailing }

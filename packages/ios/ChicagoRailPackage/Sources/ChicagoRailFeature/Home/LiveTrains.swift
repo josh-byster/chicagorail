@@ -49,6 +49,7 @@ struct LiveTrains: View {
         let shown = trains
             .filter { $0.train.direction == way && (lineID == nil || $0.line.id == lineID) }
             .bySoonestArrival()
+        if rail.isOld(rail.metraTrains) { Freshness(answer: rail.metraTrains.answer).padding(.bottom, 12) }
         DirectionPicker(selection: Binding { way } set: { direction = $0 })
         LineFilter(lines: Set(trains.map(\.line)).sorted { $0.id < $1.id }, selection: $lineID).padding(.vertical, 8)
         ForEach(Array(shown.enumerated()), id: \.element.id) { index, vehicle in
@@ -114,10 +115,7 @@ struct DirectionPicker: View {
     @Binding var selection: Direction
 
     var body: some View {
-        Picker("Direction", selection: $selection.animation(.snappy)) {
-            ForEach(Direction.allCases, id: \.self) { Text($0.label).tag($0) }
-        }
-        .pickerStyle(.segmented)
-        .sensoryFeedback(.selection, trigger: selection)
+        Segments("Direction", Direction.allCases, selection: $selection.animation(.snappy)) { $0.label }
+            .sensoryFeedback(.selection, trigger: selection)
     }
 }
