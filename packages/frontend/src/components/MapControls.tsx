@@ -1,6 +1,6 @@
 /** What floats over the map besides the panel: the name, the tool rail, and the button that puts the panel away */
 
-import { Link } from 'react-router-dom';
+import { NavLink } from 'react-router-dom';
 import { Bookmark, ChevronLeft, ChevronRight, Map as MapIcon, Moon, Sun } from 'lucide-react';
 import { setDark, useDark } from '@/lib/theme';
 import { cn } from '@/lib/utils';
@@ -14,9 +14,9 @@ export function MapTools({ onHideMap, className }: { onHideMap: () => void; clas
   const theme = dark ? 'Light mode' : 'Dark mode';
   return (
     <div className={cn('glass flex flex-col divide-y divide-border overflow-hidden rounded-full [&_svg]:size-[18px]', className)}>
-      <Link to="/saved" aria-label="Saved trips" title="Saved trips" className={tool}>
-        <Bookmark />
-      </Link>
+      <NavLink to="/saved" aria-label="Saved trips" title="Saved trips" className={cn(tool, 'group')}>
+        <Bookmark className="group-aria-[current=page]:fill-current" />
+      </NavLink>
       <button type="button" onClick={() => setDark(!dark)} aria-label={theme} title={theme} className={tool}>
         {dark ? <Sun /> : <Moon />}
       </button>
@@ -36,7 +36,7 @@ export function PanelToggle({ open, onToggle, className }: { open: boolean; onTo
       aria-label={label}
       aria-expanded={open}
       title={label}
-      className={cn('glass flex size-11 items-center justify-center rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50', className)}
+      className={cn('pressable glass flex size-11 items-center justify-center rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50', className)}
     >
       {open ? <ChevronLeft className="size-5" /> : <ChevronRight className="size-5" />}
     </button>
