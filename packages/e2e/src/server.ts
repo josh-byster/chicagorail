@@ -4,7 +4,7 @@
  * Same routes, handlers and middleware as production (AppLayer), with three
  * things swapped for test doubles:
  * - the schedule is the synthetic feed in feed.ts
- * - realtime is a scripted scenario (scenarios.ts)
+ * - realtime is a scripted scenario (scenarios.ts); the L's trains report only in the "l" one
  * - the Clock is shifted so "now" is whatever the test says, and keeps ticking
  *
  * Tests switch scenario and time with GET /__e2e/scenario/:name?now=<epoch ms>.
@@ -13,7 +13,7 @@ import { NodeHttpServer, NodeRuntime, NodeServices } from "@effect/platform-node
 import { buildFeed, CtaFeed } from "@chicagorail/api/CtaFeed";
 import { RealtimeFeed } from "@chicagorail/api/RealtimeFeed";
 import { ScheduleFeed } from "@chicagorail/api/ScheduleFeed";
-import { Realtime as Rt, RouteId, Time } from "@chicagorail/transit";
+import { Cta as L, Realtime as Rt, RouteId, StopId, Time } from "@chicagorail/transit";
 import { Clock, Config, Effect, Layer, Option } from "effect";
 import { HttpRouter, HttpServerResponse } from "effect/http";
 import { createServer } from "node:http";
@@ -48,12 +48,35 @@ const Realtime = Layer.succeed(
   RealtimeFeed.of({ configured: true, snapshot: Effect.sync(() => snapshotFor(state.scenario, now())) }),
 );
 
+/** In the "l" scenario, the Brown Line's 5:00 from Kimball, due at Belmont on its way to the Loop 12 minutes after 5:00 PM */
+const brownLineTrain = (now: number): L.LiveTrain => ({
+  run: "401",
+  routeId: RouteId.make("Brn"),
+  stationId: StopId.make("41320"),
+  platformId: StopId.make("30255"),
+  destination: "Loop",
+  arrivesAt: Time.instantFromMillis(FRIDAY_5PM + 12 * 60_000),
+  approaching: false,
+  latitude: 41.9475,
+  longitude: -87.6636,
+  bearing: 90,
+  measuredAt: Time.instantFromMillis(now),
+});
+
 /** A few of the L's trains, and one thing CTA says about the Red Line */
 const Cta = Layer.effect(
   CtaFeed,
   Effect.map(Effect.fromResult(buildFeed(ctaFiles)), (feed) =>
     CtaFeed.of({
       feed: Option.some(feed),
+      trains: {
+        configured: true,
+        snapshot: Effect.sync(() => {
+          if (state.scenario !== "l") return Option.none();
+          const at = Time.instantFromMillis(now());
+          return Option.some(L.snapshotOf(L.matchTrains(feed, [brownLineTrain(at)], at), at, at));
+        }),
+      },
       alerts: Effect.sync(() =>
         Option.some({
           ...Rt.emptySnapshot(Time.instantFromMillis(now())),

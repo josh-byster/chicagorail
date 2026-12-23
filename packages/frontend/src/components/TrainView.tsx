@@ -79,9 +79,9 @@ export function TrainView({ tripId, serviceDate, onStationSelect }: TrainViewPro
   const terminus = stops[stops.length - 1];
 
   // Where it is comes from the API, the same answer the live list and the MCP server get
-  // Nothing says where the L's trains are, so they're only ever their timetable
+  // The L keeps to its timetable less closely, so without a report of its own a train's place is anyone's guess
   const onL = cta.lineById.has(trip.route.route_id);
-  const isRunning = !onL && trip.progress.state === 'running';
+  const isRunning = trip.progress.state === 'running' && (!onL || trip.progress.source === 'reported');
   const roundTrip = stops.length > 2 && origin?.stop.stop_id === terminus?.stop.stop_id;
   const goingTo = roundTrip ? `${trip.trip_headsign} and back` : trip.trip_headsign;
   const nextIndex = trip.progress.stop_index ?? -1;
@@ -99,7 +99,7 @@ export function TrainView({ tripId, serviceDate, onStationSelect }: TrainViewPro
             <span className="text-lg font-semibold tracking-tight tabular-nums">
               {number ? `Train ${number}` : onL ? trip.route.route_long_name : trip.route.route_short_name}
             </span>
-            <span className="truncate text-sm text-foreground/70">{onL ? 'CTA L · scheduled times' : trip.route.route_long_name}</span>
+            <span className="truncate text-sm text-foreground/70">{onL ? `CTA L · ${isRunning ? 'live' : 'scheduled'} times` : trip.route.route_long_name}</span>
           </span>
           {trip.canceled ? (
             <Badge variant="destructive">Canceled</Badge>
@@ -127,15 +127,21 @@ export function TrainView({ tripId, serviceDate, onStationSelect }: TrainViewPro
         {isRunning && nextStop && (
           <dl className="grid grid-cols-2 gap-3">
             <Fact label="Next stop" detail={relativeDeparture(expected(nextStop.call), now)}>
-              {nextStop.stop.stop_name}
+              {withoutLines(nextStop.stop.stop_name)}
             </Fact>
-            <Fact label="Running" detail={report ? 'By Metra’s live feed' : 'No live report'}>
-              {report ? (
-                <StatusText realtime={report} className="text-lg font-semibold" />
-              ) : (
-                'As scheduled'
-              )}
-            </Fact>
+            {onL && terminus ? (
+              <Fact label="Last stop" detail={relativeDeparture(expected(terminus.call), now)}>
+                {withoutLines(terminus.stop.stop_name)}
+              </Fact>
+            ) : (
+              <Fact label="Running" detail={report ? 'By Metra’s live feed' : 'No live report'}>
+                {report ? (
+                  <StatusText realtime={report} className="text-lg font-semibold" />
+                ) : (
+                  'As scheduled'
+                )}
+              </Fact>
+            )}
           </dl>
         )}
       </div>

@@ -1,12 +1,13 @@
 /**
- * Metra on a real map of Chicagoland, with every train Metra is reporting, live.
+ * Metra and the L on a real map of Chicagoland, with every train they report, live.
  *
  * The map itself is `map/metraMap`; this keeps it saying what the page says,
  * and puts the tooltip and the follow button over it.
  */
 import { useEffect, useRef, useState } from 'react';
 import { LocateFixed } from 'lucide-react';
-import { delayLabel } from '@/lib/liveTime';
+import { delayLabel, expected } from '@/lib/liveTime';
+import { relativeDeparture } from '@/lib/time';
 import { useDark } from '@/lib/theme';
 import { cn } from '@/lib/utils';
 import { findRun, runKey } from '@/lib/vehicles';
@@ -151,12 +152,13 @@ function TrainTip({ train }: { train: RunningTrain }) {
     <>
       <div className="flex items-center gap-1.5 text-xs font-semibold whitespace-nowrap">
         <span className="size-2 rounded-full" style={{ background: `#${route.route_color}` }} />
-        {train.train_number ?? route.route_id} to {train.headsign}
+        {train.train_number ?? route.route_short_name} to {train.headsign}
       </div>
       {next && (
         <div className="mt-0.5 text-[11px] whitespace-nowrap text-muted-foreground">
           Next {next.name}
           {next.realtime && ` · ${delayLabel(next.realtime)}`}
+          {next.live && ` · ${relativeDeparture(expected(next)).toLowerCase()}`}
         </div>
       )}
     </>

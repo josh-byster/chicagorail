@@ -154,7 +154,8 @@ export interface GtfsTables {
   readonly routes: ReadonlyArray<RouteRow>
   readonly stops: ReadonlyArray<StopRow>
   readonly trips: ReadonlyArray<TripRow>
-  readonly stopTimes: ReadonlyArray<StopTimeRow>
+  /** `platform_id`: where it calls within its station, once `Cta.byStation` has moved the call there */
+  readonly stopTimes: ReadonlyArray<StopTimeRow & { readonly platform_id?: StopId }>
   readonly calendar: ReadonlyArray<CalendarRow>
   readonly calendarDates: ReadonlyArray<CalendarDateRow>
 }

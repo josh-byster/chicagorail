@@ -11,7 +11,7 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 import { runKey as keyOf } from '@/lib/vehicles';
 import type { RunningTrain } from '@/types/transit';
-import { isL } from './cta';
+import { cta, isL } from './cta';
 import { addMetraLayers, ctaOpacity, mapColor, ON_CTA, ON_METRA, STYLE, trainImageId, type MapTheme } from './layers';
 import { nearest } from './nearest';
 import { network } from './network';
@@ -139,6 +139,7 @@ export function createMetraMap(container: HTMLElement, initialTheme: MapTheme, e
         const moved = Math.abs(a[0] - to[0]) + Math.abs(a[1] - to[1]) > 1e-6;
         const lineColor = `#${train.route.route_color}`;
         const color = mapColor(lineColor, theme);
+        const onL = cta.lineById.has(train.route.route_id);
         next.set(key, at);
         return {
           type: 'Feature' as const,
@@ -148,7 +149,9 @@ export function createMetraMap(container: HTMLElement, initialTheme: MapTheme, e
             color,
             icon: trainImageId(lineColor),
             active: key === openRun,
-            pulse: moved && t < 1 ? t : -1,
+            cta: onL,
+            // Not the L's: there are too many, and from far out they aren't drawn
+            pulse: moved && t < 1 && !onL ? t : -1,
           },
           geometry: { type: 'Point' as const, coordinates: at },
         };
@@ -203,7 +206,7 @@ export function createMetraMap(container: HTMLElement, initialTheme: MapTheme, e
     const litTrains: ExpressionSpecification | number = lines
       ? ['case', ['any', ['get', 'active'], ['in', ['get', 'route'], ['literal', lines]]], 1, 0.25]
       : 1;
-    map.setPaintProperty('metra-trains', 'icon-opacity', litTrains);
+    for (const on of ['metra', 'cta']) map.setPaintProperty(`${on}-trains`, 'icon-opacity', litTrains);
   };
 
   const drawTripStops = () => {
@@ -251,10 +254,10 @@ export function createMetraMap(container: HTMLElement, initialTheme: MapTheme, e
         [x - reach, y - reach],
         [x + reach, y + reach],
       ],
-      { layers: ['metra-trains', 'metra-marked', 'metra-hovered', 'metra-stations', 'cta-stations'] }
+      { layers: ['metra-trains', 'cta-trains', 'metra-marked', 'metra-hovered', 'metra-stations', 'cta-stations'] }
     );
     const dots = drawn.flatMap(({ layer, properties }) => {
-      const train = layer.id === 'metra-trains' ? trainOf(properties.key) : undefined;
+      const train = layer.source === 'metra-trains' ? trainOf(properties.key) : undefined;
       const station = train ? undefined : stationById(String(properties.id));
       const at: Point | undefined = train ? shown.get(keyOf(train)) : station && [station.lon, station.lat];
       if (!at) return [];

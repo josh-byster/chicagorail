@@ -210,7 +210,7 @@ export const trainImageId = (color: string) => `metra-train-${color.replace('#',
 export function addMetraLayers(map: MapLibre, theme: MapTheme): void {
   const ink = INK[theme];
   const ground = GROUND[theme];
-  for (const color of new Set([...network.lines.map((l) => l.color), '#71717A'])) {
+  for (const color of new Set([...network.lines.map((l) => l.color), ...cta.lines.map((l) => l.color), '#71717A'])) {
     const id = trainImageId(color);
     if (map.hasImage(id)) map.removeImage(id);
     const { image, pixelRatio } = trainImage(mapColor(color, theme), ground);
@@ -490,10 +490,25 @@ export function addMetraLayers(map: MapLibre, theme: MapTheme): void {
       'circle-stroke-width': 2.5,
     },
   });
+  // The L's: smaller, under Metra's, and in only with its lines
+  map.addLayer({
+    id: 'cta-trains',
+    type: 'symbol',
+    source: 'metra-trains',
+    filter: ON_CTA,
+    minzoom: CTA_FROM + 0.75,
+    layout: {
+      'icon-image': ['get', 'icon'],
+      'icon-allow-overlap': true,
+      'icon-ignore-placement': true,
+      'icon-size': ['interpolate', ['linear'], ['zoom'], 9.5, 0.5, 12, 0.8, 14, 1.1],
+    },
+  });
   map.addLayer({
     id: 'metra-trains',
     type: 'symbol',
     source: 'metra-trains',
+    filter: ON_METRA,
     layout: {
       'icon-image': ['get', 'icon'],
       'icon-allow-overlap': true,

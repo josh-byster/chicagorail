@@ -8,11 +8,8 @@
  */
 
 import { queryOptions } from '@tanstack/react-query';
-import { isL } from '@/map/cta';
 import { api } from './api';
 
-/** The L's times are its schedule, so asking again only moves on to later trains */
-const L_BOARD = { staleTime: 30_000, refetchInterval: 60_000 };
 const SCHEDULE = { staleTime: 5 * 60_000 };
 const LIVE = { staleTime: 10_000, refetchInterval: 30_000 };
 /** Longer than any Metra ride, late trains included */
@@ -44,7 +41,7 @@ export const queries = {
 
   board: (stopId: string, date: string, routeId?: string) =>
     queryOptions({
-      ...(isL(stopId) ? L_BOARD : LIVE),
+      ...LIVE,
       queryKey: ['board', stopId, date, routeId],
       queryFn: ({ signal }) => api.getBoard(stopId, { date, routeId }, { signal }),
       enabled: !!stopId,
@@ -52,7 +49,7 @@ export const queries = {
 
   directTrips: (from: string, to: string, date: string) =>
     queryOptions({
-      ...(isL(from) ? L_BOARD : LIVE),
+      ...LIVE,
       queryKey: ['direct-trips', from, to, date],
       queryFn: ({ signal }) => api.findDirectTrips(from, to, { date }, { signal }),
       enabled: !!from && !!to,
@@ -82,8 +79,12 @@ export const queries = {
       enabled: !!tripId,
     }),
 
-  runningTrains: () =>
-    queryOptions({ ...MOVING, queryKey: ['running-trains'], queryFn: ({ signal }) => api.getVehicles({ signal }) }),
+  runningTrains: (agency: 'metra' | 'cta') =>
+    queryOptions({
+      ...MOVING,
+      queryKey: ['running-trains', agency],
+      queryFn: ({ signal }) => api.getVehicles(agency, { signal }),
+    }),
 
   alerts: (agency: 'metra' | 'cta') =>
     queryOptions({ ...NOTICES, queryKey: ['alerts', agency], queryFn: ({ signal }) => api.getAlerts(agency, { signal }) }),

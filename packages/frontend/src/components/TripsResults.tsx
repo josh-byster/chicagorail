@@ -59,7 +59,7 @@ export function TripsResults({
   const [visibleLater, setVisibleLater] = useState(LATER_SHOWN);
   const { trips, alerts, error, updatedAt, live, retry, isFetching } = useDirectTrips(from, to, date);
   const now = useNow();
-  // (Not on the L, where the next one matters more and nothing says where that one is.)
+  // (Not on the L, where the next one matters more and there are too many of them on the way.)
   // A train that has just left drops off the list, but the rider on it still wants to see it
   const underway = tripsUnderway(useTripsUnderway(from, to, isToday && !isL(from)), now).filter(
     (t) => !routeId || t.route.route_id === routeId

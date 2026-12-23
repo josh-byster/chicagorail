@@ -8,7 +8,7 @@ import { Realtime, Time } from "@chicagorail/transit";
 import { Option, Schema } from "effect";
 import { byId, callsOf, coordinates, routeId, serviceDate, stopId, tripId } from "./feed.ts";
 
-export const SCENARIOS = ["live", "schedule", "empty", "edge", "midnight"] as const;
+export const SCENARIOS = ["live", "schedule", "empty", "edge", "midnight", "l"] as const;
 export type Scenario = (typeof SCENARIOS)[number];
 export const isScenario = Schema.is(Schema.Literals(SCENARIOS));
 
@@ -147,6 +147,8 @@ export const snapshotFor = (scenario: Scenario, now: number): Option.Option<Real
   const fetchedAt = Time.instantFromMillis(now);
   switch (scenario) {
     case "schedule":
+    // The L's trains, in server.ts, with nothing from Metra
+    case "l":
       return Option.none();
     case "empty":
       return Option.some(Realtime.emptySnapshot(fetchedAt));

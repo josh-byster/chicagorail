@@ -4,7 +4,7 @@ Guidance for Codex in this repository.
 
 ## Project
 
-Chicago Rail tracks Metra trains, with CTA's L beside them from its timetable (no live trains yet; that needs a Train Tracker key): a public REST API (`api.chicagorail.app`, docs at `/docs`), an MCP server for AI assistants (`mcp.chicagorail.app/mcp`), a React website (`chicagorail.app`, Vercel) and an iOS app. pnpm workspace, Node 24.
+Chicago Rail tracks Metra trains, with CTA's L beside them (live when the API has a Train Tracker key, `CTA_TRAIN_TRACKER_KEY`; else its timetable): a public REST API (`api.chicagorail.app`, docs at `/docs`), an MCP server for AI assistants (`mcp.chicagorail.app/mcp`), a React website (`chicagorail.app`, Vercel) and an iOS app. pnpm workspace, Node 24.
 
 ## Packages
 
@@ -41,6 +41,7 @@ pnpm --filter ./packages/frontend geo:cta              # the map's L
 - A query over a time window must consider every service date that can reach into it (`Queries.serviceDatesFor`), including the previous day for times past 24:00.
 - Departures/arrivals come from `pickup_type`/`drop_off_type` and first/last stop (`Queries.canBoard`/`canAlight`), never from headsign text.
 - Match realtime updates by `stop_sequence` (stop_id only when the trip visits the stop once) and by trip `start_date`.
+- Train Tracker names L trains by run number, which CTA's GTFS doesn't have, so `Cta.matchTrains` infers the trip from platform and time. When a train is coming is known; how late it is isn't, so don't show riders an L delay.
 - Untrusted input (CSV rows, query params, protobuf) is decoded with `Schema` at the edge. A bad feed is rejected whole; the API keeps serving the last good one.
 - Every bug fix gets a test in the synthetic fixture (`packages/transit/test/support/fixture.ts`) that fails without the fix.
 

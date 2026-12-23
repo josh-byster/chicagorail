@@ -66,11 +66,15 @@ export interface BoardRow {
 
 /** A scheduled moment and how it is actually running */
 export interface LiveCall {
+  /** By the timetable; for an L train that's `live`, when it's really coming */
   scheduled: string;
+  /** How late or early it is. Never on the L, where that isn't known. */
   realtime?: RealtimePrediction;
+  /** An L train's time that comes from where the train is, not the timetable */
+  live?: boolean;
 }
 
-/** A train Metra reports a position for right now */
+/** A train Metra or CTA reports a position for right now */
 export interface RunningTrain {
   trip_id: string;
   service_date: string;

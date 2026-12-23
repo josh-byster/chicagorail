@@ -44,6 +44,8 @@ export interface Stop {
 
 export interface StopTime {
   readonly stopId: StopId
+  /** Which of the station's platforms, when `stopId` is a station's (the L's) */
+  readonly platformId?: StopId | undefined
   readonly sequence: number
   readonly arrival: GtfsTime
   readonly departure: GtfsTime
@@ -261,6 +263,7 @@ export const build = (version: string, tables: Gtfs.GtfsTables): Result.Result<F
       const list = timesByTrip.get(st.trip_id) ?? []
       list.push({
         stopId: st.stop_id,
+        ...(st.platform_id === undefined ? {} : { platformId: st.platform_id }),
         sequence: st.stop_sequence,
         arrival: st.arrival_time,
         departure: st.departure_time,

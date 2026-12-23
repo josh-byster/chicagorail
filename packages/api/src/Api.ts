@@ -89,6 +89,9 @@ const ServiceDay = Schema.optionalKey(Model.ServiceDate)
 const SERVICE_DAY =
   "With `service_date` instead of `after` and `before`: that whole service day (what's still to come, if it's today), through its trains after midnight, with no limit unless `limit` is given."
 
+const UNSEEN =
+  "While CTA is tracking an L line's trains, trips on it that should be well under way with no train making them are left out."
+
 const AgencyParam = Schema.optionalKey(Model.Agency)
 
 const eventQuery = {
@@ -161,7 +164,7 @@ export class ServiceGroup extends HttpApiGroup.make("service")
     }).annotate(Caching, LIVE).annotateMerge(OpenApi.annotations({
       summary: "Trains a rider can board at a stop",
       description:
-        "Ordered by when they are expected to leave. Excludes trains ending here and stops where pickup is not allowed. Includes trains of the previous service day that run past midnight. " + SERVICE_DAY
+        "Ordered by when they are expected to leave. Excludes trains ending here and stops where pickup is not allowed. Includes trains of the previous service day that run past midnight. " + UNSEEN + " " + SERVICE_DAY
     })),
     HttpApiEndpoint.get("arrivals", "/stops/:stop_id/arrivals", {
       params: { stop_id: StopId },
@@ -172,7 +175,7 @@ export class ServiceGroup extends HttpApiGroup.make("service")
       summary: "Trains a rider can get off at a stop",
       description:
         "Ordered by when they are expected to arrive. Excludes trains starting here and stops where drop off is not allowed. " +
-        SERVICE_DAY
+        UNSEEN + " " + SERVICE_DAY
     })),
     HttpApiEndpoint.get("directTrips", "/trips", {
       query: {
@@ -189,7 +192,7 @@ export class ServiceGroup extends HttpApiGroup.make("service")
       summary: "Direct trains between two stops",
       description:
         "One train, no transfers, departing the origin within the window, ordered by when they are expected to leave. " +
-        SERVICE_DAY
+        UNSEEN + " " + SERVICE_DAY
     })),
     HttpApiEndpoint.get("getCurrentTrip", "/trips/:trip_id", {
       params: { trip_id: TripId },
@@ -208,13 +211,13 @@ export class ServiceGroup extends HttpApiGroup.make("service")
       summary: "One trip on one service date, with every stop and the train's position"
     })),
     HttpApiEndpoint.get("listVehicles", "/vehicles", {
-      query: { route_id: Schema.optionalKey(RouteId) },
+      query: { route_id: Schema.optionalKey(RouteId), agency: AgencyParam },
       success: Model.VehiclesResponse,
       error: Errors.RouteNotFound
     }).annotate(Caching, { _tag: "maxAge", seconds: 10 }).annotateMerge(OpenApi.annotations({
-      summary: "Trains in service right now, where Metra reports their position",
+      summary: "Trains in service right now, where Metra or CTA reports their position",
       description:
-        "Every train with a position from Metra's realtime feed in the last 15 minutes, with the stop it is at or heading to and how it is running there. Empty when realtime is unavailable; check `realtime.available`."
+        "Every train with a position from the railroad's realtime feed in the last 15 minutes, with the stop it is at or heading to and how it is running there. Metra's unless `agency=cta` or `route_id` is one of the L's. CTA doesn't say which trip an L train is making: that is worked out from where it is and when. Empty when realtime is unavailable; check `realtime.available`."
     })),
     HttpApiEndpoint.get("listAlerts", "/alerts", {
       query: { agency: AgencyParam },
@@ -250,6 +253,6 @@ export class Api extends HttpApi.make("chicagorail")
     title: "Chicago Rail API",
     version: "1.0.0",
     description:
-      "Metra schedules and live train predictions, and schedules for CTA's L. A stop, route or trip id says which railroad it belongs to; lists are Metra's unless `agency=cta`. Not affiliated with Metra or CTA. Times are ISO 8601 with the America/Chicago offset; service dates are the agency's calendar days. Errors are RFC 9457 problems (application/problem+json)."
+      "Schedules and live train predictions for Metra and CTA's L. A stop, route or trip id says which railroad it belongs to; lists are Metra's unless `agency=cta`. Not affiliated with Metra or CTA. Times are ISO 8601 with the America/Chicago offset; service dates are the agency's calendar days. Errors are RFC 9457 problems (application/problem+json)."
   }))
 {}
