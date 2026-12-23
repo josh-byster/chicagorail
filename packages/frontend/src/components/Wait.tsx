@@ -1,5 +1,5 @@
 import { cn } from '@/lib/utils';
-import { Rolling } from './Rolling';
+import { Ticker } from './Ticker';
 
 /**
  * The answer in a row: a wait ("4 min", "Due") or a clock time ("6:30 PM"), its
@@ -9,7 +9,7 @@ export function Wait({ children, className }: { children: string; className?: st
   const [figure, ...unit] = children.split(/\s/);
   return (
     <span className={cn('leading-none font-semibold tracking-tight whitespace-nowrap tabular-nums', className)}>
-      <Rolling>{figure}</Rolling>
+      <Ticker>{figure}</Ticker>
       {unit.length > 0 && (
         <span className="text-[max(0.42em,13px)] font-medium tracking-normal text-muted-foreground"> {unit.join(' ')}</span>
       )}

@@ -46,7 +46,7 @@ describe('station picker', () => {
     vi.spyOn(api, 'getReachable').mockResolvedValue({ stop: union, stopIds: ['NB', 'AURORA'] });
     show('/?from=NB&to=CUS&date=2026-09-20&route=MD-N');
     await userEvent.click(screen.getByRole('button', { name: 'From Northbrook' }));
-    await userEvent.click(await screen.findByRole('option', { name: 'Aurora' }));
+    await userEvent.click(await screen.findByRole('option', { name: /^Aurora/ }));
     expect(screen.getByTestId('url')).toHaveTextContent('?from=AURORA&to=CUS&date=2026-09-20');
   });
   it('shows direct choices immediately, crosses out others, and skips them with the keyboard', async () => {

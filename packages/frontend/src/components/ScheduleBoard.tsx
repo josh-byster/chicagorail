@@ -16,7 +16,7 @@ import { LineBar, LineTile } from './RouteBadge';
 import { Card } from './ui/card';
 import { Button } from './ui/button';
 import { StatusText } from './Realtime';
-import { Rolling } from './Rolling';
+import { Ticker } from './Ticker';
 import { Wait } from './Wait';
 import { shortWait } from '@/lib/countdowns';
 import { dayBreak } from '@/lib/dayBreak';
@@ -217,7 +217,7 @@ function Train({ row, isNext, oneLine, now, onOpen }: TrainProps) {
         <span className="flex flex-wrap items-center gap-x-1.5 text-[13px] leading-5 text-muted-foreground tabular-nums empty:hidden">
           {wait ? (
             <time dateTime={time} className="font-heading font-medium text-ink-subtle">
-              <Rolling>{formatTime(time)}</Rolling>
+              <Ticker>{formatTime(time)}</Ticker>
             </time>
           ) : (
             now !== null && !off && <span>{relativeDeparture(time, now)}</span>

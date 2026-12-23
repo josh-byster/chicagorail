@@ -355,7 +355,7 @@ function LineDiagram({ trip, nextIndex, place, onSelect }: LineDiagramProps) {
           <ChevronDown className={cn('size-4 transition-transform duration-200 motion-reduce:transition-none', open && 'rotate-180')} />
         </button>
       )}
-      <ol ref={list} className="flex flex-col">
+      <ol ref={list} className="relative flex flex-col">
         {stops.map((stop, index) => (
           <StopRow
             key={`${stop.stop.stop_id}-${stop.stop_sequence}`}

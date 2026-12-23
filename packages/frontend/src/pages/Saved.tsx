@@ -44,7 +44,7 @@ export function Saved({ onEnter }: { onEnter: (entry: EntryPoint) => void }) {
       ) : (
         <section className="flex flex-col gap-3">
           <h2 className="text-lg font-semibold tracking-tight">Trips</h2>
-          <ul ref={list} className="flex flex-col gap-2.5">
+          <ul ref={list} className="relative flex flex-col gap-2.5">
             {savedTrips.map((trip) => {
               const key = `${trip.origin.stop_id}-${trip.destination.stop_id}`;
               return (

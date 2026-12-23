@@ -25,8 +25,11 @@ A plain, heavy C with round ends, like a line on the map: the color of the text 
 - Start: a search bar (stations, trains and lines), then Your trains (saved trips and recent stations, each with its next train; nothing at all on a first visit), Live trains, Plan a trip, and alerts, quietly. On a phone live trains show at the sheet's middle height. Hide Live trains when nothing is running.
 - Saved and the live list are screens in the same panel, over the same map. Deeper screens come in from the right, and Back from the left.
 - Plan a trip: From and To, the service day, Find trains. Default to today in Chicago. Show results as soon as both ends are set. The branching lines are decorative and draw once.
-- Station: its name large, line filters, then one row per train: line tile, destination, time, and how it's running under the time.
-- L station: where each line goes and how long until its next trains. A green dot marks a wait counted from where the train really is; without one it's the timetable's.
+- Once answered, the question is one line beside Back ("Clark/Lake → Anywhere"), each part a button that changes it, with a slim day control under it.
+- Station: its name, line filters, then the trains. The big figure is the wait within an hour and the clock time after that; how it's running sits under the destination. The next train gets a larger filled tile.
+- L station: one sign per line, a solid block of its color beside each destination and its wait, "then 11, 19 min" below. A green dot marks a wait counted from where the train really is; without one it's the timetable's.
+- Trips: the next train a rider can actually catch is the one filled card. Canceled trains are quiet rows above it, trains already on the way slim progress rows, later ones compact rows. Any row opens its train.
+- A run's progress bar never shows how late it is: the status and the crossed-out time do.
 - Train: a solid slab of the line's color holds the train, where it's going, the next stop and, biggest of all, the wait. A slim version stays while scrolling. Below it the stops are a line diagram, with the train between the stops it's between.
 
 ## Surfaces, type and color

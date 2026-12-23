@@ -11,11 +11,10 @@ const variant = {
   skipped: 'destructive',
 } as const;
 
-/** Darker than the tokens on light surfaces, where those are too pale to read as small text */
 const ink = {
-  success: 'text-[color-mix(in_oklab,var(--success)_80%,black)] dark:text-success',
-  warning: 'text-[color-mix(in_oklab,var(--warning)_78%,black)] dark:text-warning',
-  destructive: 'text-[color-mix(in_oklab,var(--destructive)_90%,black)] dark:text-destructive',
+  success: 'text-success',
+  warning: 'text-warning',
+  destructive: 'text-destructive',
 };
 
 /** "On time" / "4 min late" / "Canceled", coloured by how much it matters */

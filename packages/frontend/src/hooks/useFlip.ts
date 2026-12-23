@@ -4,7 +4,8 @@ const MOVE: KeyframeAnimationOptions = { duration: 300, easing: 'cubic-bezier(0.
 
 /**
  * Glides a list's rows to their new places when it changes, and brings new ones
- * in. Put the ref on the list and `data-flip={key}` on each of its rows. Still
+ * in. Put the ref on the list, make it `relative` (places are measured from it,
+ * so what opens above doesn't count) and `data-flip={key}` on each of its rows. Still
  * on first sight, and always with reduced motion.
  */
 export function useFlip<E extends HTMLElement>(): RefObject<E | null> {

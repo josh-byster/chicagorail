@@ -351,6 +351,22 @@ export function Home() {
     }));
   }, [openTrip]);
 
+  /** The question that's been answered: beside Back over the map, on its own line where Back shares its row with the header */
+  const answered = kind !== 'saved' && kind !== 'live' && !searching;
+  const fields = (
+    <TripFields
+      onEdit={(field) => {
+        setStationQuery('');
+        setEditing(field);
+      }}
+      fromStop={fromStop}
+      toStop={toStop}
+      onClearFrom={() => dispatch({ type: 'clear', field: 'from' })}
+      onClearTo={() => dispatch({ type: 'clear', field: 'to' })}
+      onSwap={() => dispatch({ type: 'swap' })}
+    />
+  );
+
   /** Everything past the start: an open train, or a back arrow, then the question and its answer */
   const detail = trainId && kind !== 'saved' ? (
     <div key={kind} data-way={way ?? undefined} className="screen">
@@ -365,17 +381,18 @@ export function Home() {
     </div>
   ) : (
     <>
-      <div className="sticky top-0 z-10 flex h-14 items-center gap-2 bg-panel px-4">
+      <div className="sticky top-0 z-10 flex min-h-14 items-start gap-2 bg-panel px-4 py-1.5">
         <button
           type="button"
           onClick={goBack}
           aria-label="Back"
           title="Back (Esc)"
-          className="glass flex size-10 shrink-0 items-center justify-center rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+          className="pressable glass flex size-11 shrink-0 items-center justify-center rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
         >
           <ArrowLeft className="size-5" />
         </button>
-        {!mapOpen && <Wordmark className="mr-auto text-base" />}
+        {mapOpen && answered && <div className="min-w-0 flex-1">{fields}</div>}
+        {!mapOpen && <Wordmark className="mr-auto self-center text-base" />}
         {mapToggle}
       </div>
       <div key={kind} data-way={way ?? undefined} className="screen relative flex flex-col gap-5 px-5 pt-2 pb-6">
@@ -415,17 +432,7 @@ export function Home() {
             ) : (
               <>
                 <div className="flex flex-col gap-4">
-                  <TripFields
-                    onEdit={(field) => {
-                      setStationQuery('');
-                      setEditing(field);
-                    }}
-                    fromStop={fromStop}
-                    toStop={toStop}
-                    onClearFrom={() => dispatch({ type: 'clear', field: 'from' })}
-                    onClearTo={() => dispatch({ type: 'clear', field: 'to' })}
-                    onSwap={() => dispatch({ type: 'swap' })}
-                  />
+                  {!mapOpen && fields}
                   {dateChooser}
                 </div>
                 {answers}
@@ -552,7 +559,7 @@ function LiveList({ inbound, onInboundChange, towardDowntown, awayFromDowntown, 
             counts={{ inbound: towardDowntown.length, outbound: awayFromDowntown.length }}
           />
           {lines.length > 1 && <RouteFilterButtons routes={lines} selectedRoute={only} onFilterChange={setRouteId} />}
-          <ul ref={list} className="-mx-2 flex flex-col">
+          <ul ref={list} className="relative -mx-2 flex flex-col">
             {trains
               .filter((train) => !only || train.route.route_id === only)
               .map((train) => (

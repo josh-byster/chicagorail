@@ -31,7 +31,7 @@ import { cn } from '@/lib/utils';
 import { useFlip } from '@/hooks/useFlip';
 import { useNow } from '@/hooks/useNow';
 import { LiveDot, StatusText } from './Realtime';
-import { Rolling } from './Rolling';
+import { Ticker } from './Ticker';
 import { Wait } from './Wait';
 
 /** Later trains are a fallback, not the answer — only a few earn a row up front */
@@ -240,9 +240,9 @@ function NextTrain({ trip, now, onOpen }: NextTrainProps) {
                   <Wait className="text-[44px]">{wait}</Wait>
                 </span>
               ) : (
-                <Rolling className="text-lg font-semibold tracking-tight whitespace-nowrap tabular-nums">
+                <Ticker className="text-lg font-semibold tracking-tight whitespace-nowrap tabular-nums">
                   {relativeDeparture(departs, now)}
-                </Rolling>
+                </Ticker>
               )}
             </span>
           )}
@@ -275,7 +275,7 @@ function End({ label, call, alignEnd }: { label: string; call: LiveCall; alignEn
     <span className={cn('grid grid-cols-[auto_auto] gap-x-1.5 gap-y-1', alignEnd ? 'justify-end' : 'justify-start')}>
       <span className="text-[13px] leading-4 text-muted-foreground">{label}</span>
       <span className={cn('col-span-2 text-xl @min-[300px]:text-[22px] leading-6 font-semibold tracking-tight whitespace-nowrap tabular-nums', alignEnd && 'text-right')}>
-        <Rolling>{formatTime(expected(call))}</Rolling>
+        <Ticker>{formatTime(expected(call))}</Ticker>
       </span>
       {isShifted(call) && (
         // No room for it on the narrowest phones
@@ -357,7 +357,7 @@ function TripRow({ trip, oneLine, now, places, onOpen }: RowProps & { trip: Dire
         {wait && (
           <span className="flex items-center gap-1.5 text-[15px] leading-6 font-semibold text-foreground">
             {trip.departure.live && <LiveDot />}
-            <Rolling>{wait === 'Now' ? wait : `in ${wait}`}</Rolling>
+            <Ticker>{wait === 'Now' ? wait : `in ${wait}`}</Ticker>
           </span>
         )}
         {!trouble && <span className={cn(!wait && 'text-[15px]')}>{formatDuration(rideMinutes(trip))}</span>}
@@ -392,7 +392,7 @@ function UnderwayRow({ trip, now, onOpen }: UnderwayRowProps) {
           {realtime && realtime.status !== 'on_time' && <StatusText realtime={realtime} />}
         </span>
         <span className="font-medium whitespace-nowrap text-ink-subtle">
-          <Rolling>{arrives - now < 60_000 ? 'Arriving now' : `Arrives ${relativeDeparture(expected(trip.arrival), now)}`}</Rolling>
+          <Ticker>{arrives - now < 60_000 ? 'Arriving now' : `Arrives ${relativeDeparture(expected(trip.arrival), now)}`}</Ticker>
         </span>
       </span>
       <span className="relative h-1 w-full rounded-full bg-muted" aria-hidden="true" data-progress={Math.round(progress)}>

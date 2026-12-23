@@ -15,7 +15,7 @@ import { byLine, countdowns } from '@/lib/countdowns';
 import { cn } from '@/lib/utils';
 import type { BoardRow } from '@/types/transit';
 import { LiveDot } from './Realtime';
-import { Rolling } from './Rolling';
+import { Ticker } from './Ticker';
 import { Wait } from './Wait';
 
 /** One height for every row, so a line's name can sit in the middle of its sign */
@@ -67,7 +67,7 @@ export function LBoard({ rows, contextSearch }: { rows: BoardRow[]; contextSearc
             </span>
             {then && (
               <span className="col-start-1 row-start-2 truncate text-[13px] text-muted-foreground tabular-nums">
-                <Rolling>{then}</Rolling>
+                <Ticker>{then}</Ticker>
               </span>
             )}
           </button>
