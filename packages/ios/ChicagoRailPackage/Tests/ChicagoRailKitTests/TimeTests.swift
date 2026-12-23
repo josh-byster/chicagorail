@@ -30,6 +30,14 @@ import Testing
         #expect(Wait(until: now, now: now).changesAt == nil)
     }
 
+    /// "Today", chosen yesterday on a screen that's still open, isn't yesterday
+    @Test func aChosenDayThatIsOverGivesWayToToday() {
+        let today = ServiceDay(containing: now)
+        #expect(ServiceDay.showing(nil, now: now) == today)
+        #expect(ServiceDay.showing(today.adding(days: -1), now: now) == today)
+        #expect(ServiceDay.showing(today.adding(days: 1), now: now) == today.adding(days: 1))
+    }
+
     @Test func clockTimesAreChicagos() {
         #expect(ChicagoTime.clock(at("2026-11-27T23:42:00Z")) == "5:42 PM")
         #expect(ChicagoTime.clock(at("2026-11-28T06:05:59Z")) == "12:05 AM")

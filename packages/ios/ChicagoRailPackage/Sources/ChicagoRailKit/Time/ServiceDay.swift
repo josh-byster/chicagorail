@@ -21,6 +21,12 @@ public struct ServiceDay: RawRepresentable, Hashable, Comparable, Sendable {
         return ServiceDay(unchecked: Self.format(date.addingTimeInterval(Double(days) * 86_400)))
     }
 
+    /// The day to show: the one that was chosen, or today, also once the chosen one is over. A screen can stay open
+    /// overnight.
+    public static func showing(_ chosen: ServiceDay?, now: Date) -> ServiceDay {
+        max(chosen ?? ServiceDay(containing: now), ServiceDay(containing: now))
+    }
+
     /// Noon that day in Chicago, for a `DatePicker`. Give the picker `.environment(\.timeZone, ChicagoTime.timeZone)`
     /// and read its choice back with `ServiceDay(containing:)`.
     public var noon: Date {
