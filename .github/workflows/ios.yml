@@ -17,15 +17,16 @@ concurrency:
 
 jobs:
   test:
-    runs-on: macos-26
+    runs-on: macos-15
     timeout-minutes: 45
     defaults:
       run:
         working-directory: packages/ios
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - name: Pick a simulator
+      - name: Pick the newest Xcode and a simulator
         run: |
+          sudo xcode-select -s "$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)"
           xcodebuild -version
           id=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[] | select(.key | contains("iOS")) | .value[] | select(.name | test("^iPhone 1[67] Pro$"))] | last | .udid')
           echo "SIMULATOR=$id" >> "$GITHUB_ENV"
