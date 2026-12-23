@@ -59,7 +59,7 @@ test.describe('Links from the old site', () => {
     await expect(page).toHaveURL(/from=CUS/);
     await expect(page).toHaveURL(/route=MD-N/);
     await expect(page).toHaveURL(/date=2026-11-28/);
-    await expect(page.getByRole('region', { name: 'Departures' }).getByText(/^Tomorrow/)).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Departures' }).getByText('Saturday, November 28')).toBeVisible();
   });
 
   test('anything else goes to the start page', async ({ page }) => {

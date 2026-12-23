@@ -46,21 +46,18 @@ export function StationBoard({
 
   return (
     <section className="flex flex-col gap-4" aria-label="Departures">
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-          <h2 className="text-[28px] leading-[1.1] font-semibold tracking-tight text-balance">
-            {stop ? stationTitle(stop.stop_name) : board.notFound ? 'Station not found' : '…'}
-          </h2>
-          <div className="flex min-h-5 flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
-            {isToday ? <LiveStatus updatedAt={board.updatedAt} live={board.live} /> : <p>{dateLabel}</p>}
-            {/* One line isn't worth a filter, but is worth naming */}
-            {lines.length === 1 && (
-              <p className="flex items-center gap-2">
-                <span aria-hidden="true">&middot;</span>
-                {lines[0].route_long_name}
-              </p>
-            )}
-          </div>
+      {/* The field above already shows which station this is */}
+      <h2 className="sr-only">{stop ? stationTitle(stop.stop_name) : board.notFound ? 'Station not found' : '…'}</h2>
+      <div className="-my-1 flex items-center justify-between gap-3 pl-4">
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
+          {isToday ? <LiveStatus updatedAt={board.updatedAt} live={board.live} /> : <p>{dateLabel}</p>}
+          {/* One line isn't worth a filter, but is worth naming */}
+          {lines.length === 1 && (
+            <p className="flex items-center gap-2">
+              <span aria-hidden="true">&middot;</span>
+              {lines[0].route_long_name}
+            </p>
+          )}
         </div>
         <Refresh onRefresh={board.refetch} isFetching={board.isFetching} />
       </div>
@@ -111,7 +108,7 @@ export function Refresh({ onRefresh, isFetching }: { onRefresh: () => void; isFe
         onRefresh();
       }}
       aria-label="Refresh"
-      className="pressable -mt-1 flex size-11 shrink-0 items-center justify-center rounded-full bg-card outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50"
+      className="pressable flex size-11 shrink-0 items-center justify-center rounded-full bg-card outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50"
     >
       <RefreshCw
         data-turning={turning}

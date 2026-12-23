@@ -17,7 +17,7 @@ import { useAhead } from '@/hooks/useAhead';
 import { useSteps } from '@/hooks/useSteps';
 import { useHomeQuestion } from '@/hooks/useHomeQuestion';
 import { cn } from '@/lib/utils';
-import { Search, X } from 'lucide-react';
+import { LocateFixed, Search, X } from 'lucide-react';
 import { Command, CommandEmpty, CommandGroup, CommandItem, CommandList } from '@/components/ui/command';
 import { useStationSearch, useStations } from '@/hooks/useStations';
 import {
@@ -25,8 +25,10 @@ import {
   type OpenPicker,
   type StationField,
 } from '@/hooks/useStationPicker';
+import { useNearby } from '@/hooks/useNearby';
 import { useRecentStops } from '@/hooks/useRecent';
 import { APP_CONFIG } from '@/config';
+import { byName, formatMiles, nearest } from '@/lib/nearby';
 import { trainMatches } from '@/lib/vehicles';
 import { LineBars } from './LineBars';
 import { TrainRowContent } from './TripPlanner';
@@ -171,12 +173,17 @@ export function StationSearch({
     }),
     [matching, ahead, field]
   );
+  const browsing = inline && !fixedId && !hasQuery;
+  const { where, find } = useNearby(browsing);
+  const near = useMemo(() => (where.state === 'here' ? nearest(allStations, where.point) : []), [where, allStations]);
+  // Each station is in the list once
+  const recent = browsing ? recentStops.filter((stop) => !near.some((n) => n.stop.stop_id === stop.stop_id)) : recentStops;
   const others = useMemo(
     () =>
       allStations
-        .filter((stop) => !recentStops.some((recent) => recent.stop_id === stop.stop_id))
-        .sort((a, b) => a.stop_name.localeCompare(b.stop_name)),
-    [allStations, recentStops]
+        .filter((stop) => ![...recentStops, ...near.map((n) => n.stop)].some((listed) => listed.stop_id === stop.stop_id))
+        .sort(byName),
+    [allStations, recentStops, near]
   );
   const term = query.trim().toLowerCase();
   const trains = lookup && term ? lookup.trains.filter(v => trainMatches(v, term)) : [];
@@ -317,13 +324,33 @@ export function StationSearch({
             {hasQuery && stops.length === 0 && trains.length === 0 && (
               <CommandEmpty className={cn(inline && 'px-4 py-3 text-left text-muted-foreground')}>{lookup ? `Nothing matches “${query.trim()}”.` : 'No stations found.'}</CommandEmpty>
             )}
-            {!hasQuery && recentStops.length > 0 && (
+            {browsing && near.length > 0 && (
+              <CommandGroup heading="Near you" className={groupClass}>
+                {near.map(({ stop, miles }) => (
+                  <StationRow key={stop.stop_id} stop={stop} away={formatMiles(miles)} {...row} />
+                ))}
+              </CommandGroup>
+            )}
+            {!hasQuery && recent.length > 0 && (
               <CommandGroup heading="Recent" className={groupClass}>
-                {recentStops.map(stop => <StationRow key={stop.stop_id} stop={stop} {...row} />)}
+                {recent.map(stop => <StationRow key={stop.stop_id} stop={stop} {...row} />)}
+              </CommandGroup>
+            )}
+            {browsing && near.length === 0 && 'geolocation' in navigator && (
+              <CommandGroup className={groupClass}>
+                <CommandItem
+                  value="near-me"
+                  disabled={where.state === 'finding' || where.state === 'here'}
+                  onSelect={find}
+                  className="min-h-13 cursor-pointer gap-3 rounded-2xl px-2 text-[15px] font-medium active:bg-accent data-[disabled=true]:opacity-60 data-[selected=true]:bg-accent [&>svg:last-child]:hidden"
+                >
+                  <LocateFixed className="size-5" aria-hidden="true" />
+                  <span aria-live="polite">{NEAR_ME[where.state]}</span>
+                </CommandItem>
               </CommandGroup>
             )}
             {!hasQuery && inline && (
-              <CommandGroup heading={recentStops.length > 0 ? 'All stations' : undefined} className={groupClass}>
+              <CommandGroup heading="All stations" className={groupClass}>
                 <StationRows stops={others} {...row} />
               </CommandGroup>
             )}
@@ -342,6 +369,15 @@ export function StationSearch({
     </Command>
   );
 }
+
+/** What the row that looks for the closest stations says */
+const NEAR_ME = {
+  unasked: 'Stations near me',
+  finding: 'Finding stations near you…',
+  refused: 'Your browser has location turned off for this site',
+  unknown: 'Couldn’t find where you are. Try again',
+  here: 'No stations near you',
+};
 
 // Most checks finish within a few frames. Only announce a noticeable wait.
 function ConnectionStatus() {
@@ -397,8 +433,10 @@ const StationRows = memo(function StationRows({ stops, ...row }: { stops: readon
   );
 });
 
-const StationRow = memo(function StationRow({ stop, query, onSelect, ahead, unavailableReason, unavailable }: RowProps & {
+const StationRow = memo(function StationRow({ stop, query, onSelect, ahead, away, unavailableReason, unavailable }: RowProps & {
   stop: Stop;
+  /** How far it is */
+  away?: string;
   unavailableReason?: string;
   unavailable?: boolean;
 }) {
@@ -424,6 +462,7 @@ const StationRow = memo(function StationRow({ stop, query, onSelect, ahead, unav
         )}
         <LineBars stopId={stop.stop_id} className={cn(off && 'opacity-35')} />
       </div>
+      {away && <span className="ml-auto shrink-0 text-[13px] text-muted-foreground tabular-nums">{away}</span>}
     </CommandItem>
   );
 });

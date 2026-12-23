@@ -106,7 +106,7 @@ export function TripsResults({
         <p className="max-w-sm text-sm text-muted-foreground">
           {isToday
             ? 'No more trains run straight through between these stations today.'
-            : `Nothing runs straight through between these stations ${dateLabel === 'Tomorrow' ? 'tomorrow' : `on ${dateLabel}`}.`}{' '}
+            : `Nothing runs straight through between these stations on ${dateLabel}.`}{' '}
           You may need to transfer downtown.
         </p>
         </Card>
@@ -140,6 +140,7 @@ export function TripsResults({
   return (
     <div className="flex flex-col gap-4">
       {onTheWay}
+      <LineAlerts alerts={alerts} />
       <div className="-mb-1 flex h-9 items-center justify-between gap-3 px-4">
         {isToday && next && <h3 className="text-lg font-semibold tracking-tight">Next train</h3>}
         {isToday ? <LiveStatus updatedAt={updatedAt} live={live} /> : <p className="text-sm text-muted-foreground">{dateLabel}</p>}
@@ -147,7 +148,6 @@ export function TripsResults({
       {lines.length > 1 && (
         <RouteFilterButtons routes={lines} selectedRoute={routeId} onFilterChange={onRouteChange} allLabel="All lines" />
       )}
-      <LineAlerts alerts={alerts} />
 
       {(missed.length > 0 || next) && (
         <div ref={ahead} className="relative flex flex-col gap-1">
@@ -227,7 +227,7 @@ function NextTrain({ trip, now, onOpen }: NextTrainProps) {
             {wait ? (
               <span>
                 {wait !== 'Now' && <span className="sr-only">in </span>}
-                <Wait className="text-[40px]">{wait}</Wait>
+                <Wait className="text-[30px]">{wait}</Wait>
               </span>
             ) : (
               <Ticker className="text-lg font-semibold tracking-tight whitespace-nowrap tabular-nums">

@@ -27,10 +27,9 @@ export const isToday = (day: string) => day === chicagoToday();
 export const isTomorrow = (day: string) => day === tomorrow();
 export const tomorrow = () => addDays(chicagoToday(), 1);
 
-/** "Today" / "Tomorrow" / "Tuesday, September 8" */
+/** "Today" / "Tuesday, September 8" */
 export function dayLabel(day: string): string {
   if (isToday(day)) return 'Today';
-  if (isTomorrow(day)) return 'Tomorrow';
   return format(calendarDate(day), APP_CONFIG.dateFormats.display);
 }
 
