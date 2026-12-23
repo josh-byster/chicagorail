@@ -309,6 +309,8 @@
 .maplibregl-map .maplibregl-ctrl.maplibregl-ctrl-attrib {
   background: var(--glass);
   color: var(--foreground);
+  /* One line on a phone, rather than two over the map */
+  font-size: 11px;
 }
 
 .maplibregl-map .maplibregl-ctrl-attrib a {
