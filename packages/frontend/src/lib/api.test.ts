@@ -49,6 +49,14 @@ describe('toPrediction', () => {
     expect(delayLabel({ status: 'canceled', delay_seconds: 0 })).toBe('Canceled');
     expect(delayLabel({ status: 'skipped', delay_seconds: 0 })).toBe('Not stopping');
   });
+
+  it('says as many minutes as the two times beside it are apart', () => {
+    const at = (time: string) => `2026-11-27T${time}-06:00`;
+    // 5:16 and 5:13; then 5:08 and 5:10
+    expect(delayLabel({ status: 'early', delay_seconds: -140, predicted_time: at('17:13:40') })).toBe('3 min early');
+    expect(delayLabel({ status: 'late', delay_seconds: 170, predicted_time: at('17:10:50') })).toBe('2 min late');
+    expect(delayLabel({ status: 'late', delay_seconds: 60, predicted_time: at('17:09:00') })).toBe('1 min late');
+  });
 });
 
 describe('api', () => {

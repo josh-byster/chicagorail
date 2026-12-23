@@ -20,14 +20,19 @@ export const isOff = (call: LiveCall): boolean =>
 
 /**
  * How a realtime prediction should read, e.g. "On time" / "4 min late".
- * Rounds to the nearest minute, since the feed's second-level precision is
- * more than a rider needs.
+ * The minutes are the difference between the two times as shown. Those drop the
+ * seconds, so rounding the delay itself would put "2 min early" beside 5:16 and 5:13.
  */
 export function delayLabel(realtime: RealtimePrediction): string {
   if (realtime.status === 'canceled') return 'Canceled';
   if (realtime.status === 'skipped') return 'Not stopping';
   if (realtime.status === 'on_time') return 'On time';
-  const minutes = Math.max(1, Math.round(Math.abs(realtime.delay_seconds) / 60));
+  const predicted = realtime.predicted_time === undefined ? 0 : Date.parse(realtime.predicted_time);
+  const shownMinute = (ms: number) => Math.floor(ms / 60_000);
+  const minutes = Math.max(
+    1,
+    Math.abs(shownMinute(predicted) - shownMinute(predicted - realtime.delay_seconds * 1000)),
+  );
   return `${minutes} min ${realtime.status === 'late' ? 'late' : 'early'}`;
 }
 
