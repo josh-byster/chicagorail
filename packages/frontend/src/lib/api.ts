@@ -27,6 +27,7 @@ import { API_CONFIG } from '@/config';
 import { ApiError, NetworkError, logger } from '@/shared/lib';
 import { cta, isL } from '@/map/cta';
 import { chicagoToday } from './time';
+import { runKey } from './vehicles';
 
 type Schemas = components['schemas'];
 
@@ -298,7 +299,12 @@ class ApiClient {
   /** Every train Metra, or CTA on the L, is reporting a position for right now */
   async getVehicles(agency: Schemas['Agency'], options?: RequestOptions): Promise<RunningTrain[]> {
     const data = await call(() => client.GET('/v1/vehicles', { params: { query: { agency } }, signal: options?.signal }));
-    return data.vehicles.map(toRunningTrain);
+    // Two units can report one train (one at each end, or a stray): it's still one train, where its own page says it is
+    const trains = new Map<string, RunningTrain>();
+    for (const train of data.vehicles.map(toRunningTrain)) {
+      if (!trains.has(runKey(train))) trains.set(runKey(train), train);
+    }
+    return [...trains.values()];
   }
 
   /**

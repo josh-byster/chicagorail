@@ -221,3 +221,30 @@ describe('live times', () => {
     expect(tripsUnderway([trip({ status: 'canceled', delay_seconds: 0 })], at('17:15:00'))).toEqual([]);
   });
 });
+
+describe('trains running now', () => {
+  it('lists a train once when two of its units report', async () => {
+    const event = wireEvent('T48', '2026-12-23T13:50:00-06:00');
+    const time = { scheduled: event.scheduled, realtime: event.realtime, stop_sequence: 1 };
+    const unit = (service_date: string, lon: number): Schemas['VehicleInService'] => ({
+      trip: event.trip,
+      route: event.route,
+      service_date,
+      position: { lat: 41.89, lon, bearing: null, current_stop_sequence: null, current_status: null, measured_at: event.scheduled },
+      stop: null,
+      realtime: event.realtime,
+      stop_arrival: null,
+      stop_index: null,
+      stop_count: 2,
+      origin_departure: time,
+      destination_arrival: time,
+    });
+    const vehicles = [unit('2026-12-23', -87.7), unit('2026-12-23', -87.6), unit('2026-12-22', -87.5)];
+    server.use(
+      http.get(`${base}/vehicles`, () =>
+        HttpResponse.json({ vehicles, realtime: { configured: true, available: true, fetched_at: null }, generated_at: event.scheduled })
+      )
+    );
+    expect((await api.getVehicles('metra')).map((v) => v.position.lon)).toEqual([-87.7, -87.5]);
+  });
+});
