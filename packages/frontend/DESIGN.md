@@ -12,7 +12,7 @@ Chicago Rail's website is a live map of Metra and the L with everything else flo
 ## Layout
 
 - The map fills the window. From 700 px wide, and on a phone on its side (`beside:`), a panel (400 px, 340 below 900) floats 10 px from the left edge; the button beside it tucks it away, and asking for something new brings it back. On an upright phone the panel is a sheet with three heights: the start page opens at the middle, an answer opens nearly full.
-- The wordmark sits over the map on a solid pill, so lines never run through it. It goes when a short screen's sheet would cover it. The theme and Hide map share one vertical pill at the top right; zoom is another at the bottom right.
+- The wordmark sits over the map on a solid pill, so lines never run through it. It goes when a short screen's sheet would cover it. The theme and Hide map share one vertical pill at the top right; zoom is another at the bottom right, except on touch screens, which pinch.
 - Hide map gives the same panel as a plain page, and the browser remembers it. The planner must work without the map: it loads separately, and a browser that can't draw it still gets everything else.
 - Camera framing leaves out what the panel or sheet covers.
 
@@ -22,7 +22,7 @@ A plain, heavy C with round ends, like a line on the map: the color of the text 
 
 ## Panel
 
-- Start: a search bar (stations, trains and lines), Live trains, Plan a trip, and alerts, quietly. On a phone live trains show at the sheet's middle height. Hide Live trains when nothing is running.
+- Start: a search bar (stations, trains and lines), Live trains, Plan a trip, and alerts, quietly. On a phone that's the search bar and then one plain line each (Plan a trip, Live trains with how many, alerts), no cards, forms or carousels: the map above already shows the trains. Hide Live trains when nothing is running.
 - The live list is a screen in the same panel, over the same map. Deeper screens come in from the right, and Back from the left.
 - Plan a trip: From and To, the service day, Find trains. Default to today in Chicago. Show results as soon as both ends are set. The branching lines are decorative and draw once.
 - Once answered, the question is one line beside Back ("Clark/Lake → Anywhere"), each part a button that changes it, with a slim day control under it.

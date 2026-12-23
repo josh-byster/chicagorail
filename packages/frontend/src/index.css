@@ -295,8 +295,8 @@
   border-top: 1px solid var(--border);
 }
 
-/* No room beside our own pill on a short phone, where pinching zooms */
-@media (max-width: 1023px) and (max-height: 700px) {
+/* Fingers pinch to zoom, and the map is clearer without them */
+@media (pointer: coarse), (max-width: 1023px) and (max-height: 700px) {
   .maplibregl-map .maplibregl-ctrl-group {
     display: none;
   }

@@ -16,7 +16,7 @@ import { chooseMap, mapChosen } from '@/lib/mapChoice';
 import { setDark, useDark } from '@/lib/theme';
 import { StationBoard } from '@/components/StationBoard';
 import { ServiceAlerts } from '@/components/Alerts';
-import { LiveNow, SearchBar } from '@/components/EntryPoints';
+import { LiveNow, SearchBar, WaysIn } from '@/components/EntryPoints';
 import { Footer } from '@/components/Footer';
 import { MapTools, PanelToggle, Wordmark } from '@/components/MapControls';
 import { TripTicket } from '@/components/TripTicket';
@@ -267,24 +267,34 @@ export function Home() {
       <nav
         aria-label="Start"
         className={cn(
-          'mx-auto flex w-full flex-col gap-5 px-5',
+          'mx-auto flex w-full flex-col gap-3 px-5 beside:gap-5',
           mapOpen ? 'pt-1 pb-4 beside:pt-5' : 'max-w-[488px] py-8 sm:pt-[8vh]'
         )}
       >
         <h1 className="sr-only">Chicago Rail</h1>
         <SearchBar onEnter={onEnter} />
-        <LiveNow trains={running} rows={large ? 4 : undefined} onEnter={onEnter} onOpenTrain={openTrain} />
-        <TripTicket
-          selectedDate={selectedDate}
-          isToday={isToday}
-          isTomorrow={isTomorrow}
-          onDateChange={(date) => dispatch({ type: 'setDate', date: dayOf(date) })}
-          onEnter={onEnter}
-        />
-        <div className="flex flex-col gap-2">
-          <ServiceAlerts agency="metra" />
-          <ServiceAlerts agency="cta" />
-        </div>
+        {large ? (
+          <>
+            <LiveNow trains={running} rows={4} onEnter={onEnter} onOpenTrain={openTrain} />
+            <TripTicket
+              selectedDate={selectedDate}
+              isToday={isToday}
+              isTomorrow={isTomorrow}
+              onDateChange={(date) => dispatch({ type: 'setDate', date: dayOf(date) })}
+              onEnter={onEnter}
+            />
+            <div className="flex flex-col gap-2">
+              <ServiceAlerts agency="metra" />
+              <ServiceAlerts agency="cta" />
+            </div>
+          </>
+        ) : (
+          <div className="flex flex-col">
+            <WaysIn live={running.length} onEnter={onEnter} />
+            <ServiceAlerts agency="metra" plain />
+            <ServiceAlerts agency="cta" plain />
+          </div>
+        )}
       </nav>
       <Footer />
     </div>
