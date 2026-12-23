@@ -3,11 +3,11 @@
  *
  * A trip is a single-answer question, so the next train a rider can catch gets
  * the one filled tile. Everything else is a row, the same shape for each so they
- * compare: trains it's too late for but still on their way, then the rest of the
- * day. All of them open the train.
+ * compare. Trains it's too late for but still on their way are one line at the top
+ * until it's opened. Every train opens.
  */
 
-import { ArrowRight, TrainTrack } from 'lucide-react';
+import { ArrowRight, ChevronDown, TrainTrack } from 'lucide-react';
 import type { DirectTrip, LiveCall, Stop } from '@/types/transit';
 import { formatDuration, formatTime, relativeDeparture } from '@/lib/time';
 import { RouteFilterButtons } from './RouteFilterButtons';
@@ -23,7 +23,7 @@ import { expected, expectedMs, isShifted, nextTrip, rideMinutes, tripTrouble, tr
 import { shortWait } from '@/lib/countdowns';
 import { dayBreak } from '@/lib/dayBreak';
 import { journeyFraction } from '@/lib/trainInfo';
-import { isL, withoutLines } from '@/map/cta';
+import { isL } from '@/map/cta';
 import { trainPath } from '@/lib/links';
 import { cn } from '@/lib/utils';
 import { useFlip } from '@/hooks/useFlip';
@@ -70,21 +70,14 @@ export function TripsResults({
     : null;
   // A train that has just left drops off the list, but the rider on it still wants to see it.
   // (Not on the L, where the next one matters more and there are too many of them on the way.)
-  const underway = tripsUnderway(useTripsUnderway(from, to, isToday && !isL(from)), now).filter(
+  const left = useTripsUnderway(from, to, isToday && !isL(from));
+  const underway = tripsUnderway(left.trips, now).filter(
     (t) => (!routeId || t.route.route_id === routeId) && (!next || keyOf(t) !== keyOf(next))
   );
   const openTrain = (trip: DirectTrip) =>
     go(trainPath(trip.trip_id, trip.service_date, contextSearch), { viewTransition: true });
   const onTheWay = underway.length > 0 && (
-    // Last, under everything that can still be caught
-    <section aria-labelledby="left-trains" className="flex flex-col">
-      <h3 id="left-trains" className="px-4 pb-1 text-lg font-semibold tracking-tight">
-        Already left{fromStop && ` ${withoutLines(fromStop.stop_name)}`}
-      </h3>
-      {underway.map((trip) => (
-        <UnderwayRow key={keyOf(trip)} trip={trip} now={now} onOpen={() => openTrain(trip)} />
-      ))}
-    </section>
+    <LeftTrains key={`${from}-${to}`} trips={underway} of={`${from}-${to}`} now={now} onOpen={openTrain} />
   );
 
   // A failed refresh keeps the last answer (and says how old it is); only no answer is an error
@@ -99,11 +92,13 @@ export function TripsResults({
     );
   }
 
-  if (!trips) return <TripsLoading />;
+  // Both answers at once, so that the line on top doesn't push the rest down when it comes
+  if (!trips || left.awaited) return <TripsLoading />;
 
   if (trips.length === 0) {
     return (
       <div className="flex flex-col gap-3">
+        {onTheWay}
         <LineAlerts alerts={alerts} />
         <Card className="flex flex-col items-center gap-2 px-6 py-10 text-center">
         <div className="mb-1 flex size-10 items-center justify-center rounded-full bg-muted">
@@ -117,7 +112,6 @@ export function TripsResults({
           You may need to transfer downtown.
         </p>
         </Card>
-        {onTheWay}
       </div>
     );
   }
@@ -127,12 +121,12 @@ export function TripsResults({
   if (shown.length === 0) {
     return (
       <div className="flex flex-col gap-3">
+        {onTheWay}
         <LineAlerts alerts={alerts} />
         <div role="status" className="flex flex-col items-start gap-3 text-sm">
           No direct trains on this line for the selected day.
           <Button variant="outline" onClick={() => onRouteChange(undefined)}>Show all lines</Button>
         </div>
-        {onTheWay}
       </div>
     );
   }
@@ -147,6 +141,7 @@ export function TripsResults({
 
   return (
     <div className="flex flex-col gap-4">
+      {onTheWay}
       <div className="-mb-1 flex h-9 items-center justify-between gap-3 px-4">
         {isToday && next && <h3 className="text-lg font-semibold tracking-tight">Next train</h3>}
         {isToday ? <LiveStatus updatedAt={updatedAt} live={live} /> : <p className="text-sm text-muted-foreground">{dateLabel}</p>}
@@ -186,8 +181,6 @@ export function TripsResults({
           <Later key={routeId} trips={later} after={next} {...rowProps} onOpen={openTrain} />
         </section>
       )}
-
-      {onTheWay}
     </div>
   );
 }
@@ -353,6 +346,38 @@ function TripRow({ trip, oneLine, now, places, onOpen }: RowProps & { trip: Dire
         {!trouble && <span className={cn(!wait && 'text-[15px]')}>{formatDuration(rideMinutes(trip))}</span>}
       </span>
     </button>
+  );
+}
+
+/** The trip whose trains that have left are open, so they still are on coming Back from one of them */
+let openedFor: string | null = null;
+
+/** Trains that have already left, for a rider on one: a line, out of the way of the trains to catch, until it's opened */
+function LeftTrains({ trips, of, now, onOpen }: { trips: DirectTrip[]; of: string; now: number; onOpen: (trip: DirectTrip) => void }) {
+  return (
+    <details
+      className="group -my-1"
+      open={openedFor === of}
+      onToggle={(event) => {
+        if (event.currentTarget.open) openedFor = of;
+        else if (openedFor === of) openedFor = null;
+      }}
+    >
+      <summary className="pressable flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-2xl px-4 text-[15px] font-medium text-muted-foreground tabular-nums outline-none hover:bg-accent/60 focus-visible:ring-[3px] focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+        {trips.length} {trips.length === 1 ? 'train' : 'trains'} already on the way
+        <ChevronDown
+          className="ml-auto size-4 shrink-0 transition-[rotate] duration-(--t-quick) group-open:rotate-180 motion-reduce:transition-none"
+          aria-hidden="true"
+        />
+      </summary>
+      <ul className="unfold">
+        {trips.map((trip) => (
+          <li key={keyOf(trip)}>
+            <UnderwayRow trip={trip} now={now} onOpen={() => onOpen(trip)} />
+          </li>
+        ))}
+      </ul>
+    </details>
   );
 }
 
