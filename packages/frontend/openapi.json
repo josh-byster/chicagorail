@@ -1034,7 +1034,7 @@
             }
           }
         },
-        "summary": "Which schedule is loaded and whether realtime data is flowing"
+        "summary": "Which schedule is loaded, when it runs out, and whether realtime data is flowing"
       }
     },
     "/health": {
@@ -1261,12 +1261,38 @@
             ],
             "additionalProperties": false
           },
+          "runs_out": {
+            "type": "object",
+            "properties": {
+              "metra": {
+                "$ref": "#/components/schemas/ScheduleEnd"
+              },
+              "cta": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/ScheduleEnd"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "null when the L's schedule isn't loaded"
+              }
+            },
+            "required": [
+              "metra",
+              "cta"
+            ],
+            "additionalProperties": false,
+            "description": "When each railroad's schedule needs replacing by a newer one"
+          },
           "realtime": {
             "$ref": "#/components/schemas/RealtimeStatus"
           }
         },
         "required": [
           "schedule",
+          "runs_out",
           "realtime"
         ],
         "additionalProperties": false
@@ -1301,6 +1327,28 @@
           "fetched_at"
         ],
         "additionalProperties": false
+      },
+      "ScheduleEnd": {
+        "type": "object",
+        "properties": {
+          "last_day": {
+            "$ref": "#/components/schemas/ServiceDate_2"
+          },
+          "days_left": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Days from today to `last_day`: 0 on the last one, negative once it has run out"
+          }
+        },
+        "required": [
+          "last_day",
+          "days_left"
+        ],
+        "additionalProperties": false
+      },
+      "ServiceDate_2": {
+        "type": "string"
       },
       "ServiceDate_1": {
         "type": "string"

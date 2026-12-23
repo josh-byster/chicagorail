@@ -371,6 +371,14 @@ describe("HTTP", () => {
     assert.strictEqual((await request("/v1/stops/A/departures?after=2026-02-28T00:00:00Z")).status, 200)
   })
 
+  it("a year there's no schedule to look in is a 400, not a crash", async () => {
+    for (const query of ["service_date=0000-01-01", "service_date=9999-12-31", "after=9999-12-31T23:00:00Z"]) {
+      assert.strictEqual((await request(`/v1/stops/A/departures?${query}`)).status, 400, query)
+    }
+    assert.strictEqual((await request("/v1/stops/A/departures?service_date=9998-12-31")).status, 200)
+    assert.strictEqual((await request("/v1/stops/A/departures?after=9998-12-31T23:59:59-06:00")).status, 200)
+  })
+
   it("unknown stops are 404 problems", async () => {
     const res = await request("/v1/stops/NOPE")
     assert.strictEqual(res.status, 404)

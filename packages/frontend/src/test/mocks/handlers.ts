@@ -123,6 +123,10 @@ export const handlers = [
         loaded_at: '2026-11-27T06:00:00-06:00',
         last_refresh_error: null,
       },
+      runs_out: {
+        metra: { last_day: '2026-12-31', days_left: 34 },
+        cta: { last_day: '2026-12-31', days_left: 34 },
+      },
       realtime: realtimeStatus,
     })
   ),

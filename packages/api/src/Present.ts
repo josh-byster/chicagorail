@@ -98,6 +98,11 @@ export const realtimeStatus = (
   fetched_at: Option.getOrNull(Option.map(fetchedAt, (at) => Time.formatInstant(at, feed.timeZone)))
 })
 
+export const scheduleEnd = (feed: F.Feed, now: Time.Instant): Wire<typeof Model.ScheduleEnd> => ({
+  last_day: feed.validity.end,
+  days_left: Time.daysBetween(Time.localDateOf(now, feed.timeZone), feed.validity.end)
+})
+
 const liveTime = (feed: F.Feed, time: Timetable.LiveTime) => ({
   scheduled: Time.formatInstant(time.scheduled, feed.timeZone),
   realtime: realtime(time.prediction, feed)

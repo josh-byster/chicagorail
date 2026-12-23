@@ -279,6 +279,11 @@ export const ReachableResponse = Schema.Struct({
   stops: Schema.Array(StopRef)
 }).annotate({ identifier: "ReachableResponse" })
 
+export const ScheduleEnd = Schema.Struct({
+  last_day: ServiceDate.annotate({ description: "The last service day it has trains for" }),
+  days_left: Schema.Int.annotate({ description: "Days from today to `last_day`: 0 on the last one, negative once it has run out" })
+}).annotate({ identifier: "ScheduleEnd" })
+
 export const FeedResponse = Schema.Struct({
   schedule: Schema.Struct({
     version: Schema.String,
@@ -290,6 +295,10 @@ export const FeedResponse = Schema.Struct({
     loaded_at: IsoDateTime,
     last_refresh_error: nullable(Schema.String)
   }),
+  runs_out: Schema.Struct({
+    metra: ScheduleEnd,
+    cta: nullable(ScheduleEnd).annotate({ description: "null when the L's schedule isn't loaded" })
+  }).annotate({ description: "When each railroad's schedule needs replacing by a newer one" }),
   realtime: RealtimeStatus
 }).annotate({ identifier: "FeedResponse" })
 

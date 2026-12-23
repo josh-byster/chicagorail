@@ -28,6 +28,40 @@ describe("station names", () => {
     assert.deepStrictEqual(found("western ave"), ["WESTERNAVE", "BNWESTERN"])
   })
 
+  it("knows names written out, in another order, or with more words than the sign has", () => {
+    const metra: ReadonlyArray<S.StationName> = [
+      ...stations,
+      { id: "LSS", name: "LaSalle Street", aliases: ["LaSalle", "LaSalle St Station"] },
+      { id: "MTPROSPECT", name: "Mt. Prospect", aliases: [] },
+      { id: "PROSPECTHG", name: "Prospect Hts", aliases: [] },
+      { id: "FRANKLIN", name: "Franklin Pk", aliases: [] },
+      { id: "95TH", name: "95th St.", aliases: [] },
+      { id: "95TH-BEV", name: "95th St. - Beverly Hills", aliases: [] },
+      { id: "EVANSTON", name: "Evanston (Davis St.)", aliases: [] },
+      { id: "NAPERVILLE", name: "Naperville", aliases: [] }
+    ]
+    const is = (q: string) => {
+      const r = S.resolve(metra, q, self)
+      return r._tag === "One" ? r.station.id : r._tag
+    }
+    assert.strictEqual(is("LaSalle Street Station"), "LSS")
+    assert.strictEqual(is("Mount Prospect"), "MTPROSPECT")
+    assert.strictEqual(is("Prospect Heights"), "PROSPECTHG")
+    assert.strictEqual(is("Franklin Park"), "FRANKLIN")
+    assert.strictEqual(is("95th Street"), "95TH")
+    assert.strictEqual(is("Davis Street Evanston"), "EVANSTON")
+    assert.strictEqual(is("Naperville station"), "NAPERVILLE")
+    assert.strictEqual(is("Naperville, IL"), "NAPERVILLE")
+    assert.strictEqual(is("Union Station, Chicago"), "CUS")
+    // Every keystroke on the way there finds it too
+    for (const typed of ["Franklin P", "Franklin Pa", "Franklin Par"]) {
+      assert.deepStrictEqual(S.search(metra, typed, self).map((s) => s.id), ["FRANKLIN"], typed)
+    }
+    assert.strictEqual(is("station"), "Several")
+    assert.strictEqual(is("Illinois"), "None")
+    assert.strictEqual(is("Naperville Mall"), "None")
+  })
+
   it("settles on one station only when it's clear which", () => {
     assert.strictEqual(resolved("western ave"), "WESTERNAVE")
     assert.strictEqual(resolved("Ogilvie"), "OTC")

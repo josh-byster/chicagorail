@@ -182,6 +182,7 @@ export const ServiceHandlers = HttpApiBuilder.group(
       const now = Time.instantFromMillis(yield* Clock.currentTimeMillis)
       const timetable: Timetable.Timetable = {
         feed,
+        now,
         notRunning: isCta && Option.isSome(snapshot) ? Cta.unseen(feed, snapshot.value, now) : undefined,
         snapshot: Option.match(alerts, {
           onNone: () => Option.getOrElse(snapshot, () => Realtime.emptySnapshot(Time.instantFromMillis(0))),
@@ -307,15 +308,10 @@ export const ServiceHandlers = HttpApiBuilder.group(
         }
       }),
 
-      getCurrentTrip: Effect.fnUntraced(function*({ params }) {
-        const now = Time.instantFromMillis(yield* Clock.currentTimeMillis)
-        return yield* trainResponse(params.trip_id, (t) => Timetable.currentTrainRun(t, params.trip_id, now))
-      }),
+      getCurrentTrip: ({ params }) => trainResponse(params.trip_id, (t) => Timetable.currentTrainRun(t, params.trip_id)),
 
-      getTrip: Effect.fnUntraced(function*({ params }) {
-        const now = Time.instantFromMillis(yield* Clock.currentTimeMillis)
-        return yield* trainResponse(params.trip_id, (t) => Timetable.trainRun(t, params.trip_id, params.service_date, now))
-      })
+      getTrip: ({ params }) =>
+        trainResponse(params.trip_id, (t) => Timetable.trainRun(t, params.trip_id, params.service_date))
     })
   })
 )
@@ -326,6 +322,7 @@ export const SystemHandlers = HttpApiBuilder.group(
   Effect.fn(function*(handlers) {
     const schedule = yield* ScheduleFeed
     const realtime = yield* RealtimeFeed
+    const cta = yield* CtaFeed
 
     return handlers.handleAll({
       feed: () =>
@@ -333,6 +330,7 @@ export const SystemHandlers = HttpApiBuilder.group(
           const { current, lastRefreshError } = yield* schedule.state
           const { feed } = current
           const snapshot = yield* realtime.snapshot
+          const now = Time.instantFromMillis(yield* Clock.currentTimeMillis)
           return {
             schedule: {
               version: feed.version,
@@ -343,6 +341,10 @@ export const SystemHandlers = HttpApiBuilder.group(
               source: current.source,
               loaded_at: Time.formatInstant(Time.instantFromMillis(current.loadedAt), feed.timeZone),
               last_refresh_error: Option.getOrNull(lastRefreshError)
+            },
+            runs_out: {
+              metra: Present.scheduleEnd(feed, now),
+              cta: Option.getOrNull(Option.map(cta.feed, (l) => Present.scheduleEnd(l, now)))
             },
             realtime: Present.realtimeStatus(
               feed,
