@@ -65,6 +65,8 @@ public final class TrainFollower {
                 do { try await Task.sleep(for: RailAPI.Refresh.times) } catch { return }
                 guard await FollowedTrainActivity.refresh(api) else { break }
             }
+            // Another may have been followed meanwhile
+            guard !Task.isCancelled else { return }
             self?.following = nil
         }
     }

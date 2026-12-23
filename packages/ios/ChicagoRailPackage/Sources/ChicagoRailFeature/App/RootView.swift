@@ -1,5 +1,6 @@
 import ChicagoRailKit
 import SwiftUI
+import WidgetKit
 
 /// The app: a live map, with everything else in a sheet over it, or beside it where there's room.
 public struct RootView: View {
@@ -43,9 +44,12 @@ public struct RootView: View {
             if let link { navigator.start(Screen(link)) }
         }
         .onChange(of: appearance) { appearance.apply() }
+        .onChange(of: phase) { if phase == .background { BackgroundRefresh.schedule() } }
         .task(id: phase == .background) {
             // Nothing is asked for while the app is out of sight
             guard phase != .background else { return }
+            // Widgets have only so many refreshes a day, but not counting those asked for from here
+            WidgetCenter.shared.reloadAllTimelines()
             async let place: Void = rail.locator.update()
             async let followed: Void = rail.follower.refresh()
             await rail.keepCurrent()

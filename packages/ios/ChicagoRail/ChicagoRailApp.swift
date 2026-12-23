@@ -7,5 +7,6 @@ struct ChicagoRailApp: App {
         WindowGroup {
             RootView()
         }
+        .backgroundTask(.appRefresh(BackgroundRefresh.id)) { await BackgroundRefresh.run() }
     }
 }
