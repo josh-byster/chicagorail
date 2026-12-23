@@ -66,3 +66,13 @@ jobs:
           curl -fsS "$base/v1/feed" | jq -e '.schedule.agency_name == "Metra"'
           curl -fsS "$base/v1/stops/CUS/departures?limit=1" | jq -e '.stop.stop_id == "CUS"'
           test "$(curl -s -o /dev/null -w '%{http_code}' "$base/v1/stops/NOPE")" = 404
+      - name: Check the L is live
+        # A warning, not a failure: without a key, or with CTA down, the L runs on its timetable
+        run: |
+          for i in $(seq 1 10); do
+            state=$(curl -fsS "https://api.chicagorail.app/v1/vehicles?agency=cta" | jq -r '"\(.realtime.available) \(.vehicles | length)"')
+            echo "live, trains: $state"
+            case "$state" in true*) exit 0 ;; esac
+            sleep 6
+          done
+          echo "::warning::No live L trains. Is CTA_TRAIN_TRACKER_KEY set on chicagorail-api-v1?"

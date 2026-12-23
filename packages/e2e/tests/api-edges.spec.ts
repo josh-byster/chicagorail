@@ -11,8 +11,8 @@ const liveRows = (page: Page) =>
   page
     .locator('section')
     .filter({ has: page.getByRole('tablist') })
-    .getByRole('button')
-    .filter({ hasText: / to / });
+    .getByRole('listitem')
+    .getByRole('button');
 const boardRows = (page: Page) => page.getByRole('list', { name: 'Destination' }).getByRole('listitem');
 const stop = (page: Page, name: string) =>
   page
@@ -28,9 +28,9 @@ test.describe('Realtime Metra gets wrong or leaves out', () => {
     await expect(liveTrains(page)).toHaveAccessibleName(/Live trains\s*3/);
     await liveTrains(page).click();
     await expect(liveRows(page)).toHaveText([
-      /1299 to Aurora.*5:12/, // no trip update: on schedule
-      /1301 to Aurora.*5:30/, // two minutes early: 5:32 → 5:30
-      /2101 to Fox Lake.*6:23/,
+      /Aurora.*5:12.*1299/, // no trip update: on schedule
+      /Aurora.*5:30.*1301/, // two minutes early: 5:32 → 5:30
+      /Fox Lake.*6:23.*2101/,
     ]);
   });
 
@@ -139,7 +139,7 @@ test.describe('Realtime Metra gets wrong or leaves out', () => {
     await expect(liveTrains(page)).toHaveAccessibleName(/Live trains\s*1/);
     await liveTrains(page).click();
     // Friday's 2107, due at Fox Lake 1:10 AM, 15 minutes late
-    await expect(liveRows(page)).toHaveText([/2107 to Fox Lake.*1:25/]);
+    await expect(liveRows(page)).toHaveText([/Fox Lake.*1:25.*2107/]);
     await liveRows(page).click();
     await expect(page).toHaveURL(/service_date=2026-11-27/);
     await expect(page.getByText('15 min late').first()).toBeVisible();
@@ -216,7 +216,8 @@ test.describe('HTTP failures', () => {
   test('an unknown station in the URL says so instead of a blank board', async ({ page }) => {
     await at(page);
     await page.goto('/?from=NOPE');
-    await expect(page.getByRole('alert').or(page.getByText(/not found|couldn.t find|no such/i))).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Station not found' })).toBeVisible();
+    await expect(page.getByRole('alert')).toContainText('not in the current schedule');
   });
 
   test('a nonsense date in the URL falls back to today', async ({ page }) => {
@@ -248,6 +249,24 @@ test.describe('HTTP failures', () => {
     await page.getByRole('combobox', { name: 'Search stations, trains or lines' }).fill('north');
     await page.getByRole('option', { name: /^Northbrook/ }).click();
     await expect(boardRows(page).first()).toContainText('5:29 PM');
+  });
+
+  test('the live list never says there are no trains when it could not ask', async ({ page }) => {
+    await at(page);
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await page.route('**/v1/vehicles**', async (route) => {
+      await held;
+      await route.fulfill(fail(502));
+    });
+    await page.goto('/?view=live');
+    await expect(page.getByRole('status', { name: 'Finding live trains' })).toBeVisible();
+    release();
+    await expect(page.getByRole('alert')).toBeVisible();
+    await expect(page.getByText('No live trains right now.')).toHaveCount(0);
+    await page.unroute('**/v1/vehicles**');
+    await page.getByRole('button', { name: 'Try again' }).click();
+    await expect(page.getByRole('tab', { name: /^Inbound/ })).toBeVisible();
   });
 
   test('a slow board shows it is loading, never "no departures"', async ({ page }) => {

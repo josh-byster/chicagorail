@@ -23,17 +23,22 @@ A plain, heavy C with round ends, like a line on the map: the color of the text 
 ## Panel
 
 - Start: a search bar (stations, trains and lines), Live trains, Plan a trip, and alerts, quietly. On a phone that's the search bar and then one plain line each (Plan a trip, Live trains with how many, alerts), no cards, forms or carousels: the map above already shows the trains. Hide Live trains when nothing is running.
+- A running train in a list: a bar in its line's color, where it's going and when it gets in, then its number and next stop in gray. No progress bar, struck-out time or "On time": only a late train says so, in amber, by how late it gets in.
 - The live list is a screen in the same panel, over the same map. Deeper screens come in from the right, and Back from the left.
 - Plan a trip: From and To, the service day, Find trains. Default to today in Chicago. Show results as soon as both ends are set. The branching lines are decorative and draw once.
 - Once answered, the question is one line under Back, the full width of what follows ("Clark/Lake → Anywhere"), each part a button that changes it, with a slim day control under it.
 - Station: its name, line filters, then the trains. The big figure is the wait within an hour and the clock time after that; how it's running sits under the destination. The next train gets a larger gray tile.
-- L station: one gray card per line, its color in a bar down the side, with each destination and its wait, "then 11, 19 min" below. A green dot marks a wait counted from where the train really is; without one it's the timetable's.
+- L station: one gray card per line, headed by its name beside a short bar in its color, with each destination and its wait, "then 11, 19 min" below. A green dot marks a wait counted from where the train really is; without one it's the timetable's. A destination with nothing within the hour is left out while another train goes the same way sooner: it's a rare train turning short of the end.
 - Lists show every train; nothing hides behind "Show more". A round dot only ever means live.
+- What couldn't be fetched says so where it would have been, in plain words on a gray tile with Try again (`LoadError`): never a status code, never red.
 - The URL says what's on screen, and Back is the browser's own history (`useSteps`): it goes to the screen the rider was on, past any search that got its answer. Picking a date or line, or swapping a trip, takes the screen's place instead of adding one.
-- A search opens in place: its box stands where the start's was, beside Back, and only the results come in.
-- Trips: the next train a rider can actually catch is the one filled card. Canceled trains are quiet rows above it, later ones compact rows. Trains that have already left are one quiet line at the top with how many, which opens to slim progress rows. Any row opens its train.
+- A search opens in place: its box stands where the start's was, beside Back, and only the results come in. By touch no result looks picked until something is typed.
+- Trips: the next train a rider can actually catch is the one filled card. Canceled trains are quiet rows above it, later ones compact rows. Trains that have already left are one quiet line at the top with how many, which opens to slim progress rows. Any row opens its train. The card is a larger row, not a layout of its own: "5:29 → 5:35 PM", the line and number in gray, and the wait. Only a train off its schedule says so; the time shown is already the live one, so nothing is struck out.
 - A run's progress bar never shows how late it is: the status and the crossed-out time do.
 - Train: the train, where it's going, the next stop and, biggest of all, the wait, with its progress in the line's color. A slim version stays while scrolling. Below it the stops are a line diagram, with the train between the stops it's between.
+
+- While something loads, what stands in for it is exactly as tall, and whatever the last screen already said (which train, where to) shows at once.
+- Line filters are one row to swipe by touch, and wrap only where there's a mouse.
 
 ## Surfaces, type and color
 
@@ -55,7 +60,7 @@ A plain, heavy C with round ends, like a line on the map: the color of the text 
 ## Motion
 
 - Use the tokens in `index.css` (`--ease-out`, `--ease-move`, `--ease-spring`, `--t-press`, `--t-quick`, `--t-move`), not new curves.
-- Anything tapped is `pressable`. Countdowns and times that change are a `Ticker`. Lists use `useFlip`: rows arrive one after another, and glide when they come, go or reorder. Progress bars run out to the train once, when first shown.
+- Anything tapped is `pressable`. Countdowns and times that change are a `Ticker`. Lists use `useFlip`: rows arrive one after another, and glide when they come, go or reorder. One thing at a time, though: rows that are there as their screen slides in come with it. Progress bars run out to the train once, when first shown, and not again on the way Back.
 - Animate only `transform`, `translate`, `scale` and `opacity`.
 
 Keep transitions to about a third of a second (a train gliding on the map takes longer), and never fade results that are already on screen. Respect reduced motion and show the final state immediately.

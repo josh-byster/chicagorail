@@ -43,7 +43,7 @@ test.describe('Links from the old site', () => {
     await at(page);
     await page.goto('/trip-planner?origin=NBROOK&destination=DEERFIELD');
     await expect(page).toHaveURL(/\/\?from=NBROOK&to=DEERFIELD/);
-    await expect(page.getByText('Train 2101')).toBeVisible();
+    await expect(page.getByText('MD-N 2101')).toBeVisible();
   });
 
   test('arrivals: now the station’s one board', async ({ page }) => {

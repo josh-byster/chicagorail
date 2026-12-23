@@ -43,7 +43,7 @@ test.describe('Choosing a destination in place', () => {
     await option(page, 'Deerfield').click();
     await expect(page).toHaveURL(/from=NBROOK.*to=DEERFIELD|to=DEERFIELD.*from=NBROOK/);
     await expect(field(page, 'To')).toContainText('Deerfield');
-    await expect(page.getByText('Departs')).toBeVisible();
+    await expect(page.getByRole('group', { name: 'Next train' })).toBeVisible();
   });
 
   test('the keyboard works: arrows and Enter pick, Escape cancels', async ({ page }) => {
@@ -83,16 +83,13 @@ test.describe('Choosing a destination in place', () => {
 });
 
 test.describe('Direct trips', () => {
-  test('the next train: times, lateness, countdown and ride length', async ({ page }) => {
+  test('the next train: its live times, how late, and the wait', async ({ page }) => {
     await at(page);
     await page.goto('/?from=NBROOK&to=DEERFIELD');
-    const next = page.getByRole('region', { name: /trips/i }).or(page.locator('main'));
-    await expect(next.getByText('Train 2101')).toBeVisible();
-    await expect(next.getByText('5:29 PM').first()).toBeVisible();
-    await expect(next.getByText('5:35 PM').first()).toBeVisible();
-    await expect(next.getByText('3 min late').first()).toBeVisible();
-    await expect(next.getByText('in 28 min').first()).toBeVisible();
-    await expect(next.getByText('6 min ride')).toBeVisible();
+    const next = page.getByRole('group', { name: 'Next train' });
+    await expect(next).toHaveText(/5:29\s*5:35 PM\s*MD-N 2101\s*·\s*3 min late\s*in 28\s*min/);
+    // The rows under it have room for the ride
+    await expect(page.getByText('6 min ride').first()).toBeVisible();
   });
 
   test('lists the rest of the day through the last train after midnight', async ({ page }) => {
@@ -100,7 +97,7 @@ test.describe('Direct trips', () => {
     await page.goto('/?from=NBROOK&to=DEERFIELD');
     await expect(page.getByText('Later today')).toBeVisible();
     await expect(page.getByText('Last train 12:16 AM')).toBeVisible();
-    for (const n of ['#2103', '#2105', '#2107']) await expect(page.getByText(n)).toBeVisible();
+    for (const n of ['Train 2103', 'Train 2105', 'Train 2107']) await expect(page.getByText(n)).toBeVisible();
   });
 
   test('no count line above the results', async ({ page }) => {
@@ -117,7 +114,7 @@ test.describe('Direct trips', () => {
     await expect(page).toHaveURL(/from=CUS/);
     await expect(page).toHaveURL(/to=NBROOK/);
     // Union Station → Northbrook: 2103 leaves 5:50 PM
-    await expect(page.getByText('5:50 PM').first()).toBeVisible();
+    await expect(page.getByRole('group', { name: 'Next train' }).getByText('5:50')).toBeVisible();
   });
 
   test('says when there is no direct train', async ({ page }) => {
@@ -138,7 +135,7 @@ test.describe('Direct trips', () => {
   test('the whole card opens the train and Back returns to the trip', async ({ page }) => {
     await at(page);
     await page.goto('/?from=NBROOK&to=DEERFIELD');
-    await page.getByRole('button', { name: /Train 2101/ }).click();
+    await page.getByRole('button', { name: /MD-N 2101/ }).click();
     await expect(page).toHaveURL(/train=MD-N_MN2101_V1_A/);
     await page.getByRole('button', { name: /Back/ }).click();
     await expect(page).toHaveURL(/to=DEERFIELD/);
@@ -152,6 +149,6 @@ test.describe('Direct trips', () => {
     await switchTo('schedule', FRIDAY_5PM + 60_000);
     await page.clock.runFor(35_000);
     await expect(page.getByText('3 min late')).toHaveCount(0);
-    await expect(page.getByText('5:26 PM').first()).toBeVisible();
+    await expect(page.getByRole('group', { name: 'Next train' }).getByText('5:26')).toBeVisible();
   });
 });

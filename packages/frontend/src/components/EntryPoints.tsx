@@ -19,7 +19,7 @@ export function SearchBar({ onEnter }: { onEnter: (entry: EntryPoint) => void })
 }
 
 const row =
-  'group -mx-2 flex min-h-14 items-center gap-3.5 rounded-2xl px-2 text-left outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50';
+  'pressable group -mx-2 flex min-h-14 items-center gap-3.5 rounded-2xl px-2 text-left outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50';
 
 /** The other ways in on a phone, a line each: the map above already shows the trains, and a form can wait until it's asked for */
 export function WaysIn({ live, onEnter }: { live: number; onEnter: (entry: EntryPoint) => void }) {

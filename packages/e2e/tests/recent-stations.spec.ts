@@ -4,7 +4,7 @@ import { at, expect, test } from './support.ts';
 
 const pick = async (page: Page, typed: string, name: string) => {
   await page.getByRole('combobox', { name: /search stations/i }).fill(typed);
-  await page.getByRole('option', { name: new RegExp(`^${name}`) }).click();
+  await page.getByRole('option', { name: new RegExp(`^${name}`) }).first().click();
 };
 
 test.describe('Recent stations', () => {

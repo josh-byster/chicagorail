@@ -11,6 +11,7 @@ import { formatTime, relativeDeparture } from '@/lib/time';
 import type { BoardRow } from '@/types/transit';
 import { AlertMark } from './Alerts';
 import { DayDivider } from './DayDivider';
+import { LoadError } from './LoadError';
 import { LineBar } from './RouteBadge';
 import { Card } from './ui/card';
 import { StatusText } from './Realtime';
@@ -21,6 +22,7 @@ import { dayBreak } from '@/lib/dayBreak';
 import { expected, expectedMs, isOff } from '@/lib/liveTime';
 import { trainPath } from '@/lib/links';
 import { cn } from '@/lib/utils';
+import { useAhead } from '@/hooks/useAhead';
 import { useSteps } from '@/hooks/useSteps';
 import { useFlip } from '@/hooks/useFlip';
 import { useNow } from '@/hooks/useNow';
@@ -34,6 +36,8 @@ interface ScheduleBoardProps {
   isLoading: boolean;
   isError: boolean;
   error: string | null;
+  onRetry?: () => void;
+  isRetrying?: boolean;
   emptyMessage: string;
   /** Countdowns and delays only make sense for today */
   isToday?: boolean;
@@ -50,6 +54,8 @@ export function ScheduleBoard({
   isLoading,
   isError,
   error,
+  onRetry,
+  isRetrying,
   emptyMessage,
   isToday = true,
   contextSearch = '',
@@ -63,11 +69,7 @@ export function ScheduleBoard({
 
   // A failed refresh keeps the last board (its age shows above); only an empty one is an error
   if (isError && rows.length === 0) {
-    return (
-      <Card className="border border-destructive/40 p-4 text-sm text-destructive" role="alert">
-        {error || 'Failed to load. Please try again.'}
-      </Card>
-    );
+    return <LoadError message={error ?? 'Something went wrong.'} onRetry={onRetry} isRetrying={isRetrying} />;
   }
 
   if (rows.length === 0) {
@@ -145,12 +147,14 @@ interface TrainProps {
 }
 
 function Train({ row, isNext, oneLine, now, onOpen }: TrainProps) {
+  const ahead = useAhead();
   const time = expected(row.call);
   const off = isOff(row.call);
   const wait = now !== null && !off ? shortWait(time, now) : null;
   return (
     <button
       type="button"
+      {...ahead({ type: 'openTrain', tripId: row.tripId, serviceDate: row.serviceDate })}
       onClick={onOpen}
       className={cn(
         'pressable grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3.5 text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring',

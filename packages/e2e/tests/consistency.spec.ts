@@ -149,12 +149,12 @@ test.describe('The live list agrees with the API', () => {
         const rows = page
           .locator('section')
           .filter({ has: page.getByRole('tablist') })
-          .getByRole('button')
-          .filter({ hasText: / to / });
+          .getByRole('listitem')
+          .getByRole('button');
         await expect(rows).toHaveCount(want.length);
         const texts = (await rows.allTextContents()).map(tidy);
         for (const v of want) {
-          expect(texts.filter((t) => t.includes(`${v.trip.short_name} to ${v.trip.headsign}`))).toHaveLength(1);
+          expect(texts.filter((t) => t.startsWith(v.trip.headsign) && t.includes(` ${v.trip.short_name} `))).toHaveLength(1);
         }
       }
     });

@@ -27,34 +27,33 @@ test.describe('The next train, when something is wrong', () => {
     // From Union Station the next BNSF train, 1303 at 5:30, is canceled
     await page.goto('/?from=CUS&to=AURORA');
     await expect(missed(page)).toHaveCount(1);
-    await expect(missed(page)).toContainText('#1303');
+    await expect(missed(page)).toContainText('Train 1303');
     await expect(missed(page)).toContainText('Canceled');
-    await expect(missed(page).locator('s')).toHaveText(['5:30 PM', /PM/]);
+    await expect(missed(page).locator('s')).toHaveText(['5:30', '6:22 PM']);
     // No countdown to catch a canceled train; the one to catch is the next
     await expect(missed(page)).not.toContainText(/in \d+ min/);
-    await expect(nextCard(page)).toContainText('Train 1305');
-    await expect(nextCard(page)).toContainText('6:00 PM');
+    await expect(nextCard(page)).toContainText('BNSF 1305');
+    await expect(nextCard(page)).toContainText('6:00');
     await expect(nextCard(page)).toContainText(/in (59|60) min/);
-    await expect(later(page).first()).toContainText('6:30 PM');
+    await expect(later(page).first()).toContainText('6:30');
   });
 
   test('not stopping at your station: says which, and the next train is one that does', async ({ page }) => {
     await at(page, undefined, 'edge');
     // 2101 is skipping Glenview
     await page.goto('/?from=GLENVIEW&to=NBROOK');
-    await expect(missed(page)).toContainText('#2101');
+    await expect(missed(page)).toContainText('Train 2101');
     await expect(missed(page)).toContainText('Not stopping at Glenview');
-    await expect(nextCard(page)).toContainText('Train 2103');
+    await expect(nextCard(page)).toContainText('MD-N 2103');
   });
 
-  test('early: the earlier time, how early, and the scheduled time', async ({ page }) => {
+  test('early: the earlier time, and how early', async ({ page }) => {
     await at(page, undefined, 'edge');
     // 1301 is due at Lisle 5:10, two minutes early
     await page.goto('/?from=LISLE&to=AURORA');
-    await expect(page.getByText('Train 1301')).toBeVisible();
-    await expect(page.getByText('5:08 PM').first()).toBeVisible();
+    await expect(nextCard(page)).toContainText('BNSF 1301');
+    await expect(nextCard(page)).toContainText('5:08');
     await expect(page.getByText('2 min early').first()).toBeVisible();
-    await expect(page.getByText('scheduled 5:10 PM')).toBeVisible();
   });
 
   test('a train Metra says something about carries the alert on the card', async ({ page }) => {
@@ -81,13 +80,13 @@ test.describe('The rest of the day', () => {
     await page.goto('/?from=CUS&to=AURORA');
     await expect(page.getByText('Last train 11:30 PM')).toBeVisible();
     await expect(later(page)).toHaveCount(11);
-    await expect(later(page).last()).toContainText('11:30 PM');
+    await expect(later(page).last()).toContainText('11:30');
   });
 
   test('a later train opens with all its stops, and Back returns to the trip', async ({ page }) => {
     await at(page);
     await page.goto('/?from=NBROOK&to=DEERFIELD');
-    await later(page).filter({ hasText: '#2105' }).getByRole('button').click();
+    await later(page).filter({ hasText: 'Train 2105' }).getByRole('button').click();
     await expect(page).toHaveURL(/train=MD-N_MN2105_V1_A/);
     await expect(page.getByText('Train 2105')).toBeVisible();
     await page.getByRole('button', { name: 'Back', exact: true }).click();
@@ -100,11 +99,11 @@ test.describe('The rest of the day', () => {
     await at(page);
     // From Naperville: 1301 at 5:18 first, then 1299, due 4:58 but 22 minutes late
     await page.goto('/?from=NAPERVILLE&to=AURORA');
-    await expect(page.getByText('Train 1301')).toBeVisible();
+    await expect(nextCard(page)).toContainText('BNSF 1301');
     const row = later(page).first();
-    await expect(row).toContainText('5:20 PM');
+    await expect(row).toContainText('5:20');
     await expect(row).toContainText('22 min late');
-    await expect(later(page).filter({ hasText: '6:08 PM' })).toContainText('Canceled');
+    await expect(later(page).filter({ hasText: '6:08' })).toContainText('Canceled');
   });
 });
 
@@ -147,8 +146,8 @@ test.describe('Another day', () => {
     await page.getByRole('button', { name: 'Tomorrow' }).click();
     await expect(page).toHaveURL(/date=2026-11-28/);
     // Saturday's only trip out is 2201 at 9:00
-    await expect(page.getByText('Train 2201')).toBeVisible();
-    await expect(page.getByText('9:00 AM').first()).toBeVisible();
+    await expect(page.getByText('MD-N 2201')).toBeVisible();
+    await expect(page.getByText('9:00').first()).toBeVisible();
     await expect(page.getByText(/in \d+ (min|hr)/)).toHaveCount(0);
     await expect(page.getByText('Later today')).toHaveCount(0);
   });

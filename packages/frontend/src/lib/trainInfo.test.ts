@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { GetTripDetailsResponse, LiveCall, TripProgress, TripStop } from '@/types/transit';
-import { foldedStops, headline, placeBetween, waitFigure } from './trainInfo';
+import { foldedStops, hasPassed, headline, placeBetween, waitFigure, withLastWord } from './trainInfo';
 
 const at = (hhmm: string) => `2026-11-27T${hhmm}:00-06:00`;
 const ms = (hhmm: string) => Date.parse(at(hhmm));
@@ -87,6 +87,13 @@ describe('headline', () => {
     expect(headline(trip(stops, running(1)), true, ms('17:10'))).toMatchObject({ label: 'Arriving', value: 'Now' });
   });
 
+  it('isn’t arriving once the time has gone with no word: it was due then', () => {
+    expect(headline(trip(stops, running(1)), true, ms('17:12'))).toMatchObject({ label: 'Was due', stop: stops[1], value: '5:10', unit: 'PM' });
+    const predicted = [stops[0], stop('B', '17:00', late('17:10')), stops[2]];
+    expect(headline(trip(predicted, running(1)), true, ms('17:10'))).toMatchObject({ label: 'Arriving', value: 'Now' });
+    expect(headline(trip(predicted, running(1)), true, ms('17:12'))).toMatchObject({ label: 'Was due', value: '5:10' });
+  });
+
   it('quotes the timetable when nobody knows where the train is', () => {
     expect(headline(trip(stops, running(1)), false, ms('17:05'))).toMatchObject({
       label: 'Scheduled arrival',
@@ -106,5 +113,36 @@ describe('headline', () => {
     const waiting = { state: 'not_started', stop_index: null, source: null } as const;
     expect(headline(trip(stops, waiting), false, ms('16:50'))).toMatchObject({ label: 'Leaves', stop: stops[0], value: '10' });
     expect(headline(trip(stops, waiting, true), false, ms('16:50'))).toEqual({ label: 'This train', value: 'Canceled' });
+  });
+});
+
+describe('hasPassed', () => {
+  it('is every stop once the train is in, and none before it leaves', () => {
+    const passed = (progress: TripProgress) => [0, 1, 2].map((index) => hasPassed(progress, index));
+    expect(passed({ state: 'not_started', stop_index: null, source: null })).toEqual([false, false, false]);
+    expect(passed({ state: 'running', stop_index: 2, source: 'reported' })).toEqual([true, true, false]);
+    expect(passed({ state: 'finished', stop_index: null, source: null })).toEqual([true, true, true]);
+  });
+});
+
+describe('withLastWord', () => {
+  const [a, b] = [stop('A', '17:00'), stop('B', '17:20')];
+  const comingIn = { state: 'running', stop_index: 1, source: 'reported' } as const;
+  const finished = { state: 'finished', stop_index: null, source: null } as const;
+  const told = trip([a, stop('B', '17:20', late('17:30'))], comingIn);
+  const end = (before: GetTripDetailsResponse | undefined, now: GetTripDetailsResponse, time: string) =>
+    withLastWord(before, now, ms(time)).stops[1].call.realtime?.predicted_time;
+
+  it('keeps when a train was last heard to get in, on its way there and once it’s in', () => {
+    expect(end(told, trip([a, b], comingIn), '17:29')).toBe(at('17:30'));
+    expect(end(told, trip([a, b], finished), '17:31')).toBe(at('17:30'));
+  });
+
+  it('gives way to anything newer, and never says a train still on its way got there', () => {
+    expect(end(told, trip([a, stop('B', '17:20', late('17:33'))], comingIn), '17:29')).toBe(at('17:33'));
+    expect(end(told, trip([a, stop('B', '17:20', skipped)], comingIn), '17:29')).toBeUndefined();
+    expect(end(told, trip([a, b], finished), '17:21')).toBeUndefined();
+    expect(end(told, trip([a, b], { ...comingIn, stop_index: 0 }), '17:10')).toBeUndefined();
+    expect(end(undefined, trip([a, b], finished), '17:31')).toBeUndefined();
   });
 });

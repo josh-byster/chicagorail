@@ -25,7 +25,7 @@ test.describe('Ways in @phone', () => {
     // Only where a direct train goes, before anything is typed
     await expect(page.getByRole('option', { name: /^Aurora/ })).toHaveCount(0);
     await pick(page, 'deer', 'Deerfield');
-    await expect(page.getByText('Train 2101')).toBeVisible();
+    await expect(page.getByText('MD-N 2101')).toBeVisible();
     await expect(page).toHaveURL(/from=NBROOK&to=DEERFIELD$/);
   });
 
@@ -42,7 +42,7 @@ test.describe('Ways in @phone', () => {
     await expect(page.getByRole('combobox', { name: 'To Deerfield: search stations' })).toBeVisible();
     await pick(page, 'northb', 'Northbrook');
     await expect(page).toHaveURL(/from=NBROOK/);
-    await expect(page.getByText('Train 2101')).toBeVisible();
+    await expect(page.getByText('MD-N 2101')).toBeVisible();
   });
 
   test('lists stations before anything is typed', async ({ page }) => {
@@ -63,6 +63,16 @@ test.describe('Ways in @phone', () => {
     await expect(page.getByRole('combobox')).toBeVisible();
     await page.goBack();
     await expect(page.getByRole('navigation', { name: 'Start' })).toBeVisible();
+  });
+
+  test('a station’s destination search can be put away, back to its trains', async ({ page }) => {
+    await enter(page, 'Station lookup');
+    await expect(page.getByRole('button', { name: 'Cancel' })).toHaveCount(0); // Back does that here
+    await pick(page, 'northb', 'Northbrook');
+    await page.getByRole('button', { name: /^To / }).click();
+    await page.getByRole('button', { name: 'Cancel' }).click();
+    await expect(page.getByRole('region', { name: 'Departures' })).toBeVisible();
+    await expect(page).toHaveURL(/\?from=NBROOK$/);
   });
 
   test('clearing a planned trip’s destination shows the station', async ({ page }) => {

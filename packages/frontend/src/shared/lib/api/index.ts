@@ -1,1 +1,1 @@
-export { ApiError, NetworkError, getErrorMessage } from './errors';
+export { ApiError, NetworkError, getErrorMessage, isRefusal } from './errors';

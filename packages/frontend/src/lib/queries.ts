@@ -7,8 +7,13 @@
  * on screen.
  */
 
-import { queryOptions } from '@tanstack/react-query';
+import { queryOptions, replaceEqualDeep, type QueryClient } from '@tanstack/react-query';
+import { isL } from '@/map/cta';
+import type { GetTripDetailsResponse } from '@/types/transit';
 import { api } from './api';
+import { screen, type Question } from './homeQuestion';
+import { chicagoToday } from './time';
+import { withLastWord } from './trainInfo';
 
 const SCHEDULE = { staleTime: 5 * 60_000 };
 const LIVE = { staleTime: 10_000, refetchInterval: 30_000 };
@@ -64,7 +69,8 @@ export const queries = {
       ...LIVE,
       queryKey: ['direct-trips-underway', from, to],
       queryFn: ({ signal }) => {
-        const now = Date.now();
+        // To the minute, so that index.html can ask for the same ahead of this
+        const now = Math.ceil(Date.now() / 60_000) * 60_000;
         const after = new Date(now - UNDERWAY_LOOKBACK_MS).toISOString();
         return api.findDirectTrips(from, to, { after, before: new Date(now).toISOString(), limit: 50 }, { signal });
       },
@@ -76,6 +82,11 @@ export const queries = {
       ...LIVE,
       queryKey: ['train', tripId, serviceDate],
       queryFn: ({ signal }) => api.getTripDetails(tripId, serviceDate, { signal }),
+      structuralSharing: (before, trip) =>
+        replaceEqualDeep(
+          before,
+          withLastWord(before as GetTripDetailsResponse | undefined, trip as GetTripDetailsResponse, Date.now())
+        ),
       enabled: !!tripId,
     }),
 
@@ -89,3 +100,20 @@ export const queries = {
   alerts: (agency: 'metra' | 'cta') =>
     queryOptions({ ...NOTICES, queryKey: ['alerts', agency], queryFn: ({ signal }) => api.getAlerts(agency, { signal }) }),
 };
+
+/** What the screen a question opens is waiting for, in good time. Nothing is asked for that's still fresh. */
+export function askAhead(client: QueryClient, question: Question): void {
+  const { date, route } = question;
+  const shown = screen(question);
+  switch (shown.kind) {
+    case 'train':
+      void client.prefetchQuery(queries.train(shown.tripId, shown.serviceDate ?? undefined));
+      break;
+    case 'board':
+      void client.prefetchQuery(queries.board(shown.stopId, date, route));
+      break;
+    case 'trip':
+      void client.prefetchQuery(queries.directTrips(shown.from, shown.to, date));
+      if (date === chicagoToday() && !isL(shown.from)) void client.prefetchQuery(queries.directTripsUnderway(shown.from, shown.to));
+  }
+}

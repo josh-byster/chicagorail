@@ -10,6 +10,10 @@ export const expected = (call: LiveCall): string => call.realtime?.predicted_tim
 /** The same, in epoch ms */
 export const expectedMs = (call: LiveCall): number => Date.parse(expected(call));
 
+/** The last time anyone gave for it has gone by with nothing newer: it isn't "now", only when it was due */
+export const isOverdue = (call: LiveCall, now: number): boolean =>
+  !call.live && expectedMs(call) <= now - 60_000;
+
 /** Far enough off schedule (a minute) that both times are worth showing */
 export const isShifted = (call: LiveCall): boolean =>
   Math.abs(expectedMs(call) - Date.parse(call.scheduled)) >= 60_000;
