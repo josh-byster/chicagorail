@@ -182,7 +182,7 @@ public struct FollowedTrainIslandLine: View {
 
     public var body: some View {
         HStack(spacing: 5) {
-            LineDot(line: train.line, size: 9)
+            LineBar(line: train.line).frame(height: 13)
             Text(train.line.text).font(.system(size: 14, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7)
         }
         .padding(.leading, 3)

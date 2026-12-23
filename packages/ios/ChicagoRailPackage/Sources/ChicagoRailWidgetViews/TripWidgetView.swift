@@ -23,7 +23,7 @@ struct TripWidgetView: View {
         default:
             if case .trains(let moment, let isOffline) = entry.content, let next = moment.next {
                 if family == .systemSmall {
-                    NextTrain(row: next, moment: moment, trip: trip, isOffline: isOffline, showsLater: true)
+                    NextTrain(row: next, moment: moment, origin: origin, destination: entry.place?.name ?? "", isOffline: isOffline, showsLater: true)
                 } else {
                     medium(moment, next, isOffline)
                 }
@@ -33,8 +33,8 @@ struct TripWidgetView: View {
         }
     }
 
-    private var trip: SavedTrip? {
-        if case .trip(let trip) = entry.place { trip } else { nil }
+    private var origin: String {
+        if case .trip(let from, _) = entry.place { from.shortName } else { "" }
     }
 
     private var message: String {
@@ -45,7 +45,7 @@ struct TripWidgetView: View {
     private func medium(_ moment: GlanceMoment, _ next: GlanceRow, _ isOffline: Bool) -> some View {
         HStack(spacing: 0) {
             Link(destination: next.link) {
-                NextTrain(row: next, moment: moment, trip: trip, isOffline: isOffline, showsLater: false)
+                NextTrain(row: next, moment: moment, origin: origin, destination: entry.place?.name ?? "", isOffline: isOffline, showsLater: false)
             }
             .frame(width: 164)
             Rectangle().fill(Color.hairline).frame(width: 1).padding(.vertical, 14)
@@ -90,7 +90,8 @@ struct TripWidgetView: View {
 private struct NextTrain: View {
     let row: GlanceRow
     let moment: GlanceMoment
-    let trip: SavedTrip?
+    let origin: String
+    let destination: String
     let isOffline: Bool
     /// The times of the trains after it, where there's nowhere else for them
     let showsLater: Bool
@@ -100,9 +101,9 @@ private struct NextTrain: View {
             HStack(spacing: 10) {
                 LineBar(line: row.train.line)
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(trip?.destination.shortName ?? row.train.destination)
+                    Text(destination)
                         .font(.subheadline.weight(.bold)).lineLimit(1).minimumScaleFactor(0.8)
-                    Text(trip.map { "from \($0.origin.shortName)" } ?? row.train.line.text)
+                    Text("from \(origin)")
                         .font(.caption2.weight(.medium)).lineLimit(1).minimumScaleFactor(0.8).quiet()
                 }
             }

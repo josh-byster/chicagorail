@@ -4,7 +4,7 @@ import Foundation
 import Testing
 
 private let now = at("2026-11-27T17:00:00-06:00")
-private let belmont = GlancePlace.station(SavedStation(id: "41320", name: "Belmont"))
+private let belmont = GlancePlace.station(GlanceStation(id: "41320", name: "Belmont"))
 private func minutes(_ minutes: Double) -> String { now.adding(minutes: minutes).formatted(.iso8601) }
 private func live(_ time: String) -> String { realtime("on_time", delay: 0, predicted: time) }
 
@@ -17,12 +17,12 @@ private func glance(_ events: String..., place: GlancePlace = belmont, age: Doub
     )
 }
 
-private let saved = (
-    naperville: GlancePlace.station(SavedStation(id: "NAPERVILLE", name: "Naperville")),
-    clarkLake: GlancePlace.station(SavedStation(id: "40380", name: "Clark/Lake")),
-    home: GlancePlace.trip(SavedTrip(
-        from: SavedStation(id: "CUS", name: "Chicago Union Station"), to: SavedStation(id: "NAPERVILLE", name: "Naperville")
-    ))
+private let places = (
+    naperville: GlancePlace.station(GlanceStation(id: "NAPERVILLE", name: "Naperville")),
+    clarkLake: GlancePlace.station(GlanceStation(id: "40380", name: "Clark/Lake")),
+    home: GlancePlace.trip(
+        from: GlanceStation(id: "CUS", name: "Chicago Union Station"), to: GlanceStation(id: "NAPERVILLE", name: "Naperville")
+    )
 )
 
 private func rows(_ entry: GlanceEntry?) -> [GlanceRow] {
@@ -50,25 +50,25 @@ private func freshness(_ entry: GlanceEntry?) -> String? {
     }
 
     @Test func aMetraStationShowsTheNextTrainEachWay() async throws {
-        let timeline = await loader().timeline(for: saved.naperville, showing: .running(2))
+        let timeline = await loader().timeline(for: places.naperville, showing: .running(2))
         let shown = rows(timeline.entries.first)
         #expect(Set(shown.map(\.train.direction)) == [.inbound, .outbound])
         #expect(shown.allSatisfy { !$0.train.timing.isOff })
         let one = await loader().timeline(
-            for: .station(SavedStation(id: "NAPERVILLE", name: "Naperville"), direction: .inbound), showing: .running(2)
+            for: .station(GlanceStation(id: "NAPERVILLE", name: "Naperville"), direction: .inbound), showing: .running(2)
         )
         #expect(rows(one.entries.first).map(\.train.direction) == [.inbound, .inbound])
     }
 
     @Test func canceledTrainsStayOnTheBoard() async throws {
-        let timeline = await loader().timeline(for: saved.naperville, showing: .board(40))
+        let timeline = await loader().timeline(for: places.naperville, showing: .board(40))
         let canceled = try #require(rows(timeline.entries.first).first { $0.train.run == Fixtures.canceledTrain })
         #expect(canceled.status == .canceled)
         #expect(canceled.wait.text.hasSuffix("PM"))
     }
 
     @Test func aTripSaysWhenItsNextTrainIsCanceled() async throws {
-        let timeline = await loader(at: at("2026-12-23T17:15:00-06:00")).timeline(for: saved.home, showing: .running(1))
+        let timeline = await loader(at: at("2026-12-23T17:15:00-06:00")).timeline(for: places.home, showing: .running(1))
         guard case .trains(let moment, _) = try #require(timeline.entries.first).content else { Issue.record("no trains"); return }
         #expect(moment.missed?.train.run == Fixtures.canceledTrain)
         #expect(moment.rows.map(\.train.run.tripID) == ["BNSF_BN1269_V2_B"])
@@ -88,7 +88,7 @@ private func freshness(_ entry: GlanceEntry?) -> String? {
             event("1", minutes(5), live(minutes(5))), event("2", to: "Loop", minutes(6)),
             event("3", on: "BNSF", to: "Aurora", minutes(1), realtime("late", delay: 600, predicted: minutes(11))),
             event("4", on: "BNSF", to: "Aurora", minutes(8), realtime("late", delay: 600, predicted: minutes(18))),
-            place: saved.naperville, age: 58
+            place: places.naperville, age: 58
         )
         #expect(old.moment(at: now, showing: .board(9)).rows.count == 4)
         let later = old.moment(at: now.adding(minutes: 3), showing: .board(9))
@@ -113,7 +113,7 @@ private func freshness(_ entry: GlanceEntry?) -> String? {
 
     /// The rule everything hangs on: a rider is never told there's longer than there is, nor much less
     @Test func neverOverstatesAWait() async throws {
-        for (place, choice) in [(saved.clarkLake, GlanceChoice.board(8)), (saved.naperville, .board(7)), (saved.home, .running(3))] {
+        for (place, choice) in [(places.clarkLake, GlanceChoice.board(8)), (places.naperville, .board(7)), (places.home, .running(3))] {
             let timeline = await loader().timeline(for: place, showing: choice)
             #expect(timeline.entries.count > 20)
             #expect(timeline.entries.count < 200)
@@ -131,7 +131,7 @@ private func freshness(_ entry: GlanceEntry?) -> String? {
     }
 
     @Test func endsWithTimesThatCantGoWrong() async throws {
-        let timeline = await loader().timeline(for: saved.clarkLake, showing: .board(8))
+        let timeline = await loader().timeline(for: places.clarkLake, showing: .board(8))
         let last = try #require(timeline.entries.last)
         #expect(last.date > Fixtures.now.adding(minutes: 45))
         #expect(!rows(last).isEmpty)
@@ -151,12 +151,12 @@ private func freshness(_ entry: GlanceEntry?) -> String? {
     }
 
     @Test func saysHowOldItIsAfterFiveMinutes() async throws {
-        let timeline = await loader().timeline(for: saved.clarkLake, showing: .board(8))
+        let timeline = await loader().timeline(for: places.clarkLake, showing: .board(8))
         #expect(freshness(timeline.entries.first) == "Live")
         let later = timeline.entries.last { $0.date <= Fixtures.now.adding(minutes: 6) }
         #expect(freshness(later) == "As of 5:09 PM")
         #expect(rows(later).allSatisfy { !$0.isLiveNow })
-        let howard = GlancePlace.station(SavedStation(id: "40900", name: "Howard"))
+        let howard = GlancePlace.station(GlanceStation(id: "40900", name: "Howard"))
         #expect(freshness(await loader().timeline(for: howard, showing: .board(2)).entries.first) == "Scheduled")
     }
 
@@ -172,11 +172,17 @@ private func freshness(_ entry: GlanceEntry?) -> String? {
 }
 
 @Suite struct GlanceLoaderTests {
+    @Test func suggestsRecentStationsThenTheBusiest() {
+        let recents = Data(#"[{"id":"NAPERVILLE","name":"Naperville","lineIDs":[]},{"id":"CUS"},{"id":"GONE"}]"#.utf8)
+        #expect(Station.suggested(recents: recents).map(\.id).prefix(3) == ["NAPERVILLE", "CUS", "OTC"])
+        #expect(Station.suggested(recents: nil).count == 7)
+    }
+
     @Test func withoutAnAnswerItKeepsTheLastOne() async throws {
-        let cache = MemoryStore()
-        _ = await loader(cache: cache).timeline(for: saved.home, showing: .running(3))
+        let cache = MemoryCache()
+        _ = await loader(cache: cache).timeline(for: places.home, showing: .running(3))
         let later = Fixtures.now.adding(minutes: 30)
-        let offline = await loader(at: later, isOffline: true, cache: cache).timeline(for: saved.home, showing: .running(3))
+        let offline = await loader(at: later, isOffline: true, cache: cache).timeline(for: places.home, showing: .running(3))
         guard case .trains(let moment, let isOffline) = try #require(offline.entries.first).content else {
             Issue.record("nothing kept"); return
         }
@@ -187,7 +193,7 @@ private func freshness(_ entry: GlanceEntry?) -> String? {
     }
 
     @Test func withNothingKeptItSaysWhy() async throws {
-        let offline = await loader(isOffline: true).timeline(for: saved.home, showing: .running(3))
+        let offline = await loader(isOffline: true).timeline(for: places.home, showing: .running(3))
         #expect(offline.entries.map(\.content) == [.problem(.offline)])
         #expect(await loader().timeline(for: nil, showing: .running(3)).entries.map(\.content) == [.nothingPicked])
     }
@@ -199,7 +205,7 @@ private func freshness(_ entry: GlanceEntry?) -> String? {
             let trains = isTomorrow ? event("2", "2026-11-28T05:02:00-06:00", day: "2026-11-28") : event("1", minutes(4))
             return TransportResponse(status: 200, body: Data(#"{"stop":\#(stationJSON),"events":[\#(trains)],"alerts":[],\#(answerJSON)}"#.utf8))
         }
-        let loader = GlanceLoader(api: RailAPI(transport: transport, clock: .fixed(now)), cache: MemoryStore())
+        let loader = GlanceLoader(api: RailAPI(transport: transport, clock: .fixed(now)), cache: MemoryCache())
         let timeline = await loader.timeline(for: belmont, showing: .board(3))
         #expect(rows(timeline.entries.first).map(\.wait.text) == ["4 min"])
         #expect(rows(timeline.entries.last).map(\.clock) == ["Tomorrow 5:02 AM"])
@@ -212,7 +218,15 @@ private func freshness(_ entry: GlanceEntry?) -> String? {
 }
 
 private func loader(
-    at date: Date = Fixtures.now, isOffline: Bool = false, cache: any KeyValueStore = MemoryStore()
+    at date: Date = Fixtures.now, isOffline: Bool = false, cache: any GlanceCache = MemoryCache()
 ) -> GlanceLoader {
     GlanceLoader(api: RailAPI(transport: FixtureTransport(isOffline: isOffline), clock: .fixed(date)), cache: cache)
+}
+
+private final class MemoryCache: GlanceCache, @unchecked Sendable {
+    private let lock = NSLock()
+    private var values: [String: Data] = [:]
+
+    func data(forKey key: String) -> Data? { lock.withLock { values[key] } }
+    func set(_ data: Data, forKey key: String) { lock.withLock { values[key] = data } }
 }

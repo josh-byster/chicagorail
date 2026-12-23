@@ -3,16 +3,49 @@ import Foundation
 /// What a widget is about.
 public enum GlancePlace: Codable, Hashable, Sendable {
     /// With a direction, only the trains going that way. The L has none, so there it changes nothing.
-    case station(SavedStation, direction: Direction? = nil)
-    case trip(SavedTrip)
+    case station(GlanceStation, direction: Direction? = nil)
+    case trip(from: GlanceStation, to: GlanceStation)
 
     /// Where a tap goes
     public var link: RailLink {
         switch self {
         case .station(let station, _): .station(station.id)
-        case .trip(let trip): .trip(from: trip.origin.id, to: trip.destination.id)
+        case .trip(let from, let to): .trip(from: from.id, to: to.id)
         }
     }
+}
+
+/// A station picked in a widget's settings.
+public struct GlanceStation: StationNamed, Codable, Hashable, Identifiable {
+    public let id: String
+    public let name: String
+
+    public init(id: String, name: String) {
+        self.id = id
+        self.name = name
+    }
+
+    public init(_ station: some StationNamed) {
+        self.init(id: station.id, name: station.name)
+    }
+}
+
+extension Station {
+    /// Offered first in a widget's settings: the ones someone looked at lately, then the busiest.
+    ///
+    /// `recents`: what the app keeps in `recentsKey` in its group's defaults, a list of objects with an `id`
+    public static func suggested(recents: Data?) -> [Station] {
+        struct Recent: Decodable { let id: String }
+        let recent = recents.flatMap { try? JSONDecoder().decode([Recent].self, from: $0) } ?? []
+        let ids = recent.map(\.id) + busiest
+        let all = Dictionary(bundled.map { ($0.id, $0) }) { first, _ in first }
+        var seen: Set<String> = []
+        return ids.filter { seen.insert($0).inserted }.compactMap { all[$0] }
+    }
+
+    public static let recentsKey = "chicagorail.recent-stations"
+    /// Metra's downtown terminals, then the Loop's busiest and the airports
+    private static let busiest = ["CUS", "OTC", "LSS", "MILLENNIUM", "40380", "40890", "40930"]
 }
 
 /// A line, where its badge and color are all that's needed.
@@ -52,7 +85,7 @@ public struct GlanceTrain: Codable, Hashable, Sendable, Identifiable {
     public let direction: Direction?
     /// Where the rider gets on. Off when they can't take it, even if the trouble is where they'd get off.
     public let timing: Timing
-    /// Where they get off, on a saved trip
+    /// Where they get off, on a trip
     public let arrival: Timing?
 
     public var id: Departure.ID { Departure.ID(run: run, stopSequence: stopSequence) }

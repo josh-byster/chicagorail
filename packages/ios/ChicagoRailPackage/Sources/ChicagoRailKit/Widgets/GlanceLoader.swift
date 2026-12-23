@@ -3,14 +3,14 @@ import Foundation
 /// Gets what a widget shows, keeping the last answer for when there's no new one.
 public struct GlanceLoader: Sendable {
     private let api: RailAPI
-    private let cache: any KeyValueStore
+    private let cache: any GlanceCache
 
-    public init(api: RailAPI = RailAPI(), cache: any KeyValueStore = CacheFiles()) {
+    public init(api: RailAPI = RailAPI(), cache: any GlanceCache = GlanceFiles()) {
         self.api = api
         self.cache = cache
     }
 
-    /// `place`: nil when nothing is saved or picked
+    /// `place`: nil until something is picked
     public func timeline(for place: GlancePlace?, showing choice: GlanceChoice) async -> GlanceTimeline {
         let now = api.clock.now
         guard let place else { return GlanceTimeline(nothingPickedAt: now) }
@@ -54,8 +54,8 @@ public struct GlanceLoader: Sendable {
                 .filter { direction == nil || station.isL || $0.train.direction == direction }
                 .map(GlanceTrain.init)
             answer = board
-        case .trip(let trip):
-            let search = try await api.trips(from: trip.origin.id, to: trip.destination.id, day: day)
+        case .trip(let from, let to):
+            let search = try await api.trips(from: from.id, to: to.id, day: day)
             trains = search.trips.map(GlanceTrain.init)
             answer = search
         }
@@ -68,13 +68,19 @@ public struct GlanceLoader: Sendable {
     private static func key(_ place: GlancePlace) -> String {
         switch place {
         case .station(let station, let direction): "glance-\(station.id)-\(direction?.rawValue ?? "all")"
-        case .trip(let trip): "glance-\(trip.origin.id)-\(trip.destination.id)"
+        case .trip(let from, let to): "glance-\(from.id)-\(to.id)"
         }
     }
 }
 
+/// Where the last answers are kept.
+public protocol GlanceCache: Sendable {
+    func data(forKey key: String) -> Data?
+    func set(_ data: Data, forKey key: String)
+}
+
 /// Files the system may clear when space is short.
-public struct CacheFiles: KeyValueStore {
+public struct GlanceFiles: GlanceCache {
     public init() {}
 
     private func file(_ key: String) -> URL {

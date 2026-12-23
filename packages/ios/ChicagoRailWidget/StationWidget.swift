@@ -33,10 +33,8 @@ struct ChooseStation: WidgetConfigurationIntent, GlanceIntent {
 
     init() {}
 
-    /// The station chosen, or until there is one the first saved
     var place: GlancePlace? {
-        let saved = station?.station ?? SavedStore().stations.first
-        return saved.map { .station($0, direction: trains.direction) }
+        station.map { .station(GlanceStation($0.station), direction: trains.direction) }
     }
 }
 
@@ -51,38 +49,4 @@ enum TrainsToShow: String, AppEnum {
     ]
 
     var direction: Direction? { Direction(rawValue: rawValue) }
-}
-
-/// Any station, the saved ones offered first.
-struct StationEntity: AppEntity {
-    static let typeDisplayRepresentation: TypeDisplayRepresentation = "Station"
-    static let defaultQuery = StationQuery()
-
-    let station: SavedStation
-
-    var id: String { station.id }
-    var displayRepresentation: DisplayRepresentation {
-        DisplayRepresentation(title: "\(station.name)", subtitle: "\(station.subtitle)")
-    }
-}
-
-struct StationQuery: EntityStringQuery {
-    func entities(for ids: [String]) async throws -> [StationEntity] {
-        let saved = SavedStore().stations
-        return ids.compactMap { id in
-            saved.first { $0.id == id } ?? Station.bundled.first { $0.id == id }.map(SavedStation.init)
-        }.map(StationEntity.init)
-    }
-
-    func entities(matching text: String) async throws -> [StationEntity] {
-        Station.bundled.matching(text).prefix(30).map { StationEntity(station: SavedStation($0)) }
-    }
-
-    func suggestedEntities() async throws -> [StationEntity] {
-        SavedStore().stations.map(StationEntity.init)
-    }
-
-    func defaultResult() async -> StationEntity? {
-        SavedStore().stations.first.map(StationEntity.init)
-    }
 }

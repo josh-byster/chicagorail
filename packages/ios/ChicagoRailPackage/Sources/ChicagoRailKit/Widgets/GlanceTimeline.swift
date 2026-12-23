@@ -3,7 +3,7 @@ import Foundation
 /// What a widget shows from a moment on.
 public struct GlanceEntry: Hashable, Sendable {
     public let date: Date
-    /// Nil until something is saved or picked
+    /// Nil until something is picked
     public let place: GlancePlace?
     public let content: Content
 
@@ -72,7 +72,7 @@ public struct GlanceTimeline: Sendable {
         refreshAt = problem == nil ? Self.refresh(glance, now: now) : now.addingTimeInterval(Self.retry)
     }
 
-    /// The app reloads widgets when something is saved, so there's nothing to come back for
+    /// Changing a widget's settings reloads it, so there's nothing to come back for
     init(nothingPickedAt now: Date) {
         entries = [GlanceEntry(date: now, place: nil, content: .nothingPicked)]
         refreshAt = .distantFuture

@@ -5,7 +5,7 @@ import WidgetKit
 
 /// A widget's settings, which come down to what it's about.
 protocol GlanceIntent {
-    /// Nil when nothing is saved or chosen
+    /// Nil until it's chosen
     var place: GlancePlace? { get }
 }
 
@@ -16,7 +16,7 @@ struct GlanceProvider<Intent: WidgetConfigurationIntent & GlanceIntent>: AppInte
     func placeholder(in context: Context) -> GlanceEntry { sample(context) }
 
     func snapshot(for intent: Intent, in context: Context) async -> GlanceEntry {
-        // In the gallery with nothing saved, an example says more than "nothing saved"
+        // In the gallery, where nothing is chosen yet, an example says more
         guard !context.isPreview || intent.place != nil else { return sample(context) }
         return await load(intent, context).entries[0]
     }

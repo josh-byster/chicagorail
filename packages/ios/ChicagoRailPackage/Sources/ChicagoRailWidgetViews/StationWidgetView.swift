@@ -161,7 +161,7 @@ extension GlancePlace {
     var name: String {
         switch self {
         case .station(let station, _): station.shortName
-        case .trip(let trip): trip.destination.shortName
+        case .trip(_, let to): to.shortName
         }
     }
 }
@@ -173,7 +173,7 @@ extension GlanceEntry {
         case .trains: nil
         case .noTrains: "No trains today or tomorrow."
         case .problem(let error): error.message
-        case .nothingPicked: "Save one in Chicago Rail, or touch and hold to choose."
+        case .nothingPicked: "Touch and hold, then Edit Widget, to choose what it shows."
         }
     }
 }

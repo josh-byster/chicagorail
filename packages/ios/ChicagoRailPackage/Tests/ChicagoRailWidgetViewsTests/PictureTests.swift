@@ -9,16 +9,16 @@ import XCTest
 /// by a UI test. They fail only if something can't be drawn.
 @MainActor
 final class PictureTests: XCTestCase {
-    private let naperville = GlancePlace.station(SavedStation(id: "NAPERVILLE", name: "Naperville"))
-    private let clarkLake = GlancePlace.station(SavedStation(id: "40380", name: "Clark/Lake"))
-    private let belmont = GlancePlace.station(SavedStation(id: "41320", name: "Belmont (Red, Brown & Purple)"))
-    private let unionStation = GlancePlace.station(SavedStation(id: "CUS", name: "Chicago Union Station"))
-    private let home = GlancePlace.trip(SavedTrip(
-        from: SavedStation(id: "CUS", name: "Chicago Union Station"), to: SavedStation(id: "NAPERVILLE", name: "Naperville")
-    ))
-    private let airport = GlancePlace.trip(SavedTrip(
-        from: SavedStation(id: "40890", name: "O'Hare"), to: SavedStation(id: "40380", name: "Clark/Lake")
-    ))
+    private let naperville = GlancePlace.station(GlanceStation(id: "NAPERVILLE", name: "Naperville"))
+    private let clarkLake = GlancePlace.station(GlanceStation(id: "40380", name: "Clark/Lake"))
+    private let belmont = GlancePlace.station(GlanceStation(id: "41320", name: "Belmont (Red, Brown & Purple)"))
+    private let unionStation = GlancePlace.station(GlanceStation(id: "CUS", name: "Chicago Union Station"))
+    private let home = GlancePlace.trip(
+        from: GlanceStation(id: "CUS", name: "Chicago Union Station"), to: GlanceStation(id: "NAPERVILLE", name: "Naperville")
+    )
+    private let airport = GlancePlace.trip(
+        from: GlanceStation(id: "40890", name: "O'Hare"), to: GlanceStation(id: "40380", name: "Clark/Lake")
+    )
 
     // MARK: Widgets
 
@@ -183,7 +183,7 @@ final class PictureTests: XCTestCase {
         _ place: GlancePlace?, _ family: WidgetFamily, minutes: Double = 0, isOffline: Bool = false
     ) async -> AnyView {
         let kind: GlanceWidgetView.Kind = if case .trip = place { .trip } else { .station }
-        let cache = MemoryStore()
+        let cache = MemoryCache()
         let choice = kind.choice(family)
         var timeline = await GlanceLoader(api: RailAPI(transport: FixtureTransport(), clock: Fixtures.clock), cache: cache)
             .timeline(for: place, showing: choice)
@@ -192,7 +192,7 @@ final class PictureTests: XCTestCase {
             // With no time gone by, there was never an answer to keep
             timeline = await GlanceLoader(
                 api: RailAPI(transport: FixtureTransport(isOffline: true), clock: .fixed(date)),
-                cache: minutes == 0 ? MemoryStore() : cache
+                cache: minutes == 0 ? MemoryCache() : cache
             ).timeline(for: place, showing: choice)
         }
         return framed(kind, timeline.entries.last { $0.date <= date } ?? timeline.entries[0], family)
@@ -263,4 +263,12 @@ private struct NowTransport: Transport {
             }
         return TransportResponse(status: answer.status, body: Data(text.utf8))
     }
+}
+
+private final class MemoryCache: GlanceCache, @unchecked Sendable {
+    private let lock = NSLock()
+    private var values: [String: Data] = [:]
+
+    func data(forKey key: String) -> Data? { lock.withLock { values[key] } }
+    func set(_ data: Data, forKey key: String) { lock.withLock { values[key] = data } }
 }

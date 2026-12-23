@@ -80,20 +80,6 @@ struct LineBar: View {
     }
 }
 
-/// The same where there's only room for a dot.
-struct LineDot: View {
-    let line: LineBadge
-    var size: CGFloat = 8
-    @Environment(\.look) private var look
-
-    var body: some View {
-        Circle()
-            .fill(look == .color ? Color(line.color) : .primary.opacity(0.5))
-            .frame(width: size, height: size)
-            .accessibilityHidden(true)
-    }
-}
-
 /// Chicago Rail's C, in whatever color it's given.
 struct Mark: View {
     var size: CGFloat = 28
