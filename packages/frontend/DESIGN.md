@@ -16,19 +16,24 @@ Chicago Rail's website is a live map of Metra and the L with everything else flo
 - Hide map gives the same panel as a plain page, and the browser remembers it. The planner must work without the map: it loads separately, and a browser that can't draw it still gets everything else.
 - Camera framing leaves out what the panel or sheet covers.
 
+## Logo
+
+A plain, heavy C with round ends, like a line on the map: the color of the text on the page, white on black as an icon. Nothing goes in it or on it.
+
 ## Panel
 
-- Start: Find a station (also trains and lines) and Plan a trip as cards of equal weight, each with a title and a bright button, Metra's alerts folded into one row (how many trains they change is said outside, in amber), then Live trains as a row of cards. Hide Live trains when nothing is running.
+- Start: a search bar (stations, trains and lines), then Your trains (saved trips and recent stations, each with its next train; nothing at all on a first visit), Live trains, Plan a trip, and alerts, quietly. On a phone live trains show at the sheet's middle height. Hide Live trains when nothing is running.
+- Saved and the live list are screens in the same panel, over the same map. Deeper screens come in from the right, and Back from the left.
 - Plan a trip: From and To, the service day, Find trains. Default to today in Chicago. Show results as soon as both ends are set. The branching lines are decorative and draw once.
 - Station: its name large, line filters, then one row per train: line tile, destination, time, and how it's running under the time.
 - L station: where each line goes and how long until its next trains. A green dot marks a wait counted from where the train really is; without one it's the timetable's.
-- Train: a solid slab of the line's color holds the train's number and its two ends. Then the journey bar, the next stop and how it's running, and every stop.
+- Train: a solid slab of the line's color holds the train, where it's going, the next stop and, biggest of all, the wait. A slim version stays while scrolling. Below it the stops are a line diagram, with the train between the stops it's between.
 
 ## Surfaces, type and color
 
 - `floating-panel` and `glass` (small pills on the map) are solid, with a hairline edge. Cards inside the panel are plain tiles with no border.
 - Inter throughout, semibold and tight for headings, tabular figures for times.
-- Neutrals for everything except line colors, the red star, and how a train is running (green, amber, red). Text on a line color is black or white, whichever contrasts more (`inkOn`).
+- Neutrals for everything except line colors and how a train is running (green, amber, red). Text on a line color is black or white, whichever contrasts more (`inkOn`).
 - Light and dark are equals, following the system until someone chooses.
 
 ## Map

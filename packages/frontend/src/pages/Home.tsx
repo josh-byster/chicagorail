@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { ErrorBoundary } from 'react-error-boundary';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -17,16 +17,20 @@ import { chooseMap, mapChosen } from '@/lib/mapChoice';
 import { setDark, useDark } from '@/lib/theme';
 import { StationBoard } from '@/components/StationBoard';
 import { ServiceAlerts } from '@/components/Alerts';
-import { LiveNow, LookupButton } from '@/components/EntryPoints';
+import { LiveNow, SearchBar } from '@/components/EntryPoints';
+import { Footer } from '@/components/Footer';
 import { MapTools, PanelToggle, Wordmark } from '@/components/MapControls';
 import { TripTicket } from '@/components/TripTicket';
 import { Button } from '@/components/ui/button';
 import { DateChooser, TrainRow, TripFields } from '@/components/TripPlanner';
 import { StationSearch } from '@/components/StationPicker';
 import { DirectionSwitch } from '@/components/DirectionSwitch';
+import { RouteFilterButtons } from '@/components/RouteFilterButtons';
+import { UpNext } from '@/components/UpNext';
+import { Saved } from './Saved';
 import type { RunningTrain, Stop } from '@/types/transit';
 import type { EntryPoint } from '@/lib/links';
-import { bySoonestArrival, defaultInbound } from '@/lib/vehicles';
+import { bySoonestArrival, defaultInbound, runKey } from '@/lib/vehicles';
 import { TrainView } from '@/components/TrainView';
 import { useTripDetails } from '@/hooks/useTripDetails';
 import { useVehicles } from '@/hooks/useVehicles';
@@ -37,6 +41,10 @@ import { useHomeQuestion } from '@/hooks/useHomeQuestion';
 import type { StationField } from '@/lib/homeQuestion';
 import { dayOf } from '@/lib/serviceDay';
 import { useSEO } from '@/hooks/useSEO';
+import { useFlip } from '@/hooks/useFlip';
+import { useRecentStops } from '@/hooks/useRecent';
+import { useSavedTrips } from '@/hooks/useSavedTrips';
+import { useScreenMotion, useScrollMemory } from '@/hooks/useScreenMotion';
 
 function useMediaQuery(query: string) {
   const [matches, setMatches] = useState(() => window.matchMedia(query).matches);
@@ -62,6 +70,17 @@ export function Home() {
   const serviceDate = question.train?.serviceDate ?? null;
   const setRoute = (route: string | undefined) => dispatch({ type: 'setRoute', route });
 
+  const { pathname } = useLocation();
+  /** Saved is a page of its own, in the same panel over the same map */
+  const kind = pathname === '/saved' ? 'saved' : screen.kind;
+  const exploring = kind === 'start';
+  const way = useScreenMotion(kind);
+  const scroller = useScrollMemory(
+    pathname + search,
+    [kind, fromId, toId, question.train?.tripId].join(),
+    way
+  );
+
   const large = useMediaQuery('(min-width: 1024px)');
   const [mapOpen, setMapOpen] = useState(mapChosen);
   const showMap = (open: boolean) => {
@@ -72,7 +91,7 @@ export function Home() {
   const [panelOpen, setPanelOpen] = useState(true);
   const { vehicles } = useVehicles(
     'metra',
-    mapOpen || screen.kind === 'start' || screen.kind === 'live' || question.entry === 'station'
+    mapOpen || exploring || kind === 'live' || question.entry === 'station'
   );
   // The L's are only on the map: there are too many to list, and its riders look for a station
   const { vehicles: lTrains } = useVehicles('cta', mapOpen);
@@ -103,6 +122,7 @@ export function Home() {
   const railroad = isL(fromId) ? 'CTA L' : 'Metra';
   useSEO(
     useMemo(() => {
+      if (kind === 'saved') return { title: 'Saved trips' };
       if (showTrips && fromStop && toStop) {
         return {
           title: `${fromStop.stop_name} to ${toStop.stop_name} - ${railroad} Schedule`,
@@ -116,10 +136,8 @@ export function Home() {
         };
       }
       return {};
-    }, [showTrips, showBoard, fromStop, toStop, railroad])
+    }, [kind, showTrips, showBoard, fromStop, toStop, railroad])
   );
-
-  const exploring = screen.kind === 'start';
 
   /** One step back: from a train to whatever was open under it, from an answer to the start (and today) */
   const goBack = () => dispatch({ type: 'back' });
@@ -141,6 +159,14 @@ export function Home() {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [exploring]);
+
+  // Back at the start with the sheet still up from an answer: down to where it shows the map again
+  const settledAt = useRef(kind);
+  useEffect(() => {
+    if (settledAt.current === kind) return;
+    settledAt.current = kind;
+    if (kind === 'start') sheet.current?.settle(1);
+  }, [kind]);
   const inset = useMemo(
     () =>
       large
@@ -190,6 +216,9 @@ export function Home() {
   );
 
   const dark = useDark();
+  const { data: savedTrips } = useSavedTrips();
+  const { data: recentStops } = useRecentStops();
+  const hasOwn = savedTrips.length + recentStops.length > 0;
   const running = useMemo(() => [...vehicles].sort(bySoonestArrival), [vehicles]);
   const towardDowntown = useMemo(() => running.filter((v) => v.direction === 'inbound'), [running]);
   const awayFromDowntown = useMemo(() => running.filter((v) => v.direction === 'outbound'), [running]);
@@ -198,16 +227,6 @@ export function Home() {
   const preferInbound = defaultInbound();
   const inbound =
     chosenInbound ?? ((preferInbound ? towardDowntown : awayFromDowntown).length > 0 ? preferInbound : !preferInbound);
-  const trainRows = (trains: RunningTrain[]) =>
-    trains.map((v) => (
-      <TrainRow
-        key={`${v.trip_id}-${v.service_date}`}
-        v={v}
-        active={false}
-        onSelect={(t) => openTrain(t.trip_id, t.service_date)}
-      />
-    ));
-
   const onEnter = (next: EntryPoint) => {
     // The search field mounts after the navigation; raise the phone keyboard during the tap
     if (next !== 'live') holdKeyboard();
@@ -238,7 +257,7 @@ export function Home() {
   );
 
   const start = (
-    <div className="flex min-h-full flex-col">
+    <div data-way={way ?? undefined} className="screen flex min-h-full flex-col">
       {!mapOpen && (
         <header className="mx-auto flex min-h-16 w-full max-w-[1080px] items-center gap-1 px-3 sm:px-6">
           <Wordmark className="mr-auto" />
@@ -263,10 +282,13 @@ export function Home() {
         aria-label="Start"
         className={cn(
           'mx-auto flex w-full flex-col gap-5 px-5',
-          mapOpen ? 'pt-1 pb-4 lg:pt-4' : 'max-w-[488px] py-8 sm:pt-[8vh]'
+          mapOpen ? 'pt-1 pb-4 lg:pt-5' : 'max-w-[488px] py-8 sm:pt-[8vh]'
         )}
       >
-        <LookupButton onEnter={onEnter} />
+        <h1 className="sr-only">Chicago Rail</h1>
+        <SearchBar onEnter={onEnter} planner={!large && hasOwn} />
+        <UpNext trips={savedTrips} stops={recentStops} limit={large ? 3 : 2} />
+        <LiveNow trains={running} rows={large ? (hasOwn ? 2 : 4) : undefined} onEnter={onEnter} onOpenTrain={openTrain} />
         <TripTicket
           selectedDate={selectedDate}
           isToday={isToday}
@@ -278,12 +300,8 @@ export function Home() {
           <ServiceAlerts agency="metra" />
           <ServiceAlerts agency="cta" />
         </div>
-        <LiveNow trains={running} onEnter={onEnter} onOpenTrain={openTrain} />
       </nav>
-      <p className="mx-auto mt-auto max-w-xl px-5 pt-2 pb-5 text-xs leading-relaxed text-muted-foreground">
-        Times come from Metra’s and CTA’s GTFS feeds and CTA’s Train Tracker, and can change. Not affiliated with Metra or
-        CTA.
-      </p>
+      <Footer />
     </div>
   );
 
@@ -311,21 +329,16 @@ export function Home() {
     choose(searching, stop);
   };
 
-  /** Trains in service, the live way in */
-  const live =
-    vehicles.length > 0 ? (
-      <section className="-mx-2 flex flex-col">
-        <DirectionSwitch
-          className="mx-2 mb-2"
-          inbound={inbound}
-          onChange={setInbound}
-          counts={{ inbound: towardDowntown.length, outbound: awayFromDowntown.length }}
-        />
-        {trainRows(inbound ? towardDowntown : awayFromDowntown)}
-      </section>
-    ) : (
-      <p className="text-sm text-muted-foreground">No live trains right now.</p>
-    );
+  // Trains in service, the live way in
+  const live = (
+    <LiveList
+      inbound={inbound}
+      onInboundChange={setInbound}
+      towardDowntown={towardDowntown}
+      awayFromDowntown={awayFromDowntown}
+      onOpenTrain={openTrain}
+    />
+  );
 
   // The open train's stops for the map, those behind it filled in (shared with the train view's query)
   const { data: openTrip } = useTripDetails(trainId, serviceDate ?? undefined);
@@ -338,23 +351,21 @@ export function Home() {
     }));
   }, [openTrip]);
 
-  /** Everything past the start: a back arrow, then the question and its answer */
-  const detail = (
+  /** Everything past the start: an open train, or a back arrow, then the question and its answer */
+  const detail = trainId && kind !== 'saved' ? (
+    <div key={kind} data-way={way ?? undefined} className="screen">
+      <TrainView
+        key={`${trainId}-${serviceDate ?? ''}`}
+        tripId={trainId}
+        serviceDate={serviceDate ?? undefined}
+        onStationSelect={pickStation}
+        onBack={goBack}
+        actions={mapToggle}
+      />
+    </div>
+  ) : (
     <>
-      {trainId && openTrip && (
-        <div
-          aria-hidden="true"
-          className="train-hero pointer-events-none absolute inset-x-0 top-0 h-80"
-          style={{ ['--line' as string]: `#${openTrip.route.route_color}` }}
-        />
-      )}
-      <div
-        className={cn(
-          'sticky top-0 z-10 flex h-14 items-center gap-2 px-4',
-          // Rows fade out under the buttons, except over a train's colours
-          !trainId && 'bg-linear-to-b from-panel from-70% to-transparent'
-        )}
-      >
+      <div className="sticky top-0 z-10 flex h-14 items-center gap-2 bg-panel px-4">
         <button
           type="button"
           onClick={goBack}
@@ -367,15 +378,10 @@ export function Home() {
         {!mapOpen && <Wordmark className="mr-auto text-base" />}
         {mapToggle}
       </div>
-      <div key={screen.kind} className="detail-content relative flex flex-col gap-5 px-5 pt-2 pb-6">
-        {trainId ? (
-          <TrainView
-            key={`${trainId}-${serviceDate ?? ''}`}
-            tripId={trainId}
-            serviceDate={serviceDate ?? undefined}
-            onStationSelect={pickStation}
-          />
-        ) : screen.kind === 'live' ? (
+      <div key={kind} data-way={way ?? undefined} className="screen relative flex flex-col gap-5 px-5 pt-2 pb-6">
+        {kind === 'saved' ? (
+          <Saved onEnter={onEnter} />
+        ) : kind === 'live' ? (
           live
         ) : (
           <>
@@ -436,7 +442,7 @@ export function Home() {
 
   if (!mapOpen) {
     return (
-      <div key={screen.kind} className="h-dvh overflow-y-auto bg-background [view-transition-name:pane]">
+      <div key={kind} ref={scroller} data-pane className="h-dvh overflow-x-hidden overflow-y-auto bg-background">
         <div className={cn('relative', exploring ? 'h-full' : 'mx-auto max-w-2xl pb-10')}>{pane}</div>
       </div>
     );
@@ -462,27 +468,32 @@ export function Home() {
         </Suspense>
       </ErrorBoundary>
       <div
-        className="pointer-events-none absolute top-3.5 right-0 flex justify-start px-4 transition-[left] duration-300 lg:justify-center"
+        className="pointer-events-none absolute top-3.5 right-0 flex justify-start px-4 transition-[left] motion-reduce:transition-none duration-300 lg:justify-center"
         style={{ left: inset.left }}
       >
-        <Wordmark className="[text-shadow:0_1px_8px_var(--map-ground)]" />
+        <Wordmark className="[paint-order:stroke] [-webkit-text-stroke:5px_var(--map-ground)]" />
       </div>
       <MapTools
         onHideMap={() => showMap(false)}
-        className={cn('absolute top-2.5 right-2.5', !large && sheetHeight > window.innerHeight * 0.8 && 'invisible')}
+        className={cn(
+          'absolute top-2.5 right-2.5 transition-[opacity,visibility] duration-(--t-quick) motion-reduce:transition-none',
+          !large && sheetHeight > window.innerHeight * 0.8 && 'invisible opacity-0'
+        )}
       />
       {large ? (
         <>
           <div
             className={cn(
-              'floating-panel absolute z-20 rounded-3xl transition-[translate,visibility] duration-300 ease-out motion-reduce:transition-none',
+              'floating-panel absolute z-20 rounded-3xl transition-[translate,visibility] duration-(--t-move) ease-(--ease-move) motion-reduce:transition-none',
               !panelOpen && 'invisible -translate-x-[calc(100%+2rem)]'
             )}
             style={{ left: PANEL.gap, top: PANEL.gap, bottom: PANEL.gap, width: PANEL.width }}
           >
             <div
-              key={screen.kind}
-              className="no-scrollbar relative h-full overflow-y-auto rounded-[inherit] [view-transition-name:pane]"
+              key={kind}
+              ref={scroller}
+              data-pane
+              className="no-scrollbar relative h-full overflow-x-hidden overflow-y-auto rounded-[inherit]"
             >
               {pane}
             </div>
@@ -499,11 +510,59 @@ export function Home() {
           ref={sheet}
           onHeightChange={setSheetHeight}
           initial={exploring ? 1 : 2}
-          contentKey={screen.kind}
+          contentKey={kind}
+          scroller={scroller}
         >
-          <div className="relative [view-transition-name:pane]">{pane}</div>
+          <div className={cn('relative', exploring && 'h-full')}>{pane}</div>
         </BottomSheet>
       )}
     </div>
+  );
+}
+
+interface LiveListProps {
+  inbound: boolean;
+  onInboundChange: (inbound: boolean) => void;
+  towardDowntown: RunningTrain[];
+  awayFromDowntown: RunningTrain[];
+  onOpenTrain: (tripId: string, serviceDate: string) => void;
+}
+
+/** Every train running, one direction at a time, soonest to arrive first */
+function LiveList({ inbound, onInboundChange, towardDowntown, awayFromDowntown, onOpenTrain }: LiveListProps) {
+  const [routeId, setRouteId] = useState<string>();
+  const list = useFlip<HTMLUListElement>();
+  const trains = inbound ? towardDowntown : awayFromDowntown;
+  const lines = [...new Map(trains.map(({ route }) => [route.route_id, route])).values()].sort((a, b) =>
+    a.route_short_name.localeCompare(b.route_short_name)
+  );
+  // A line whose last train has come in stops being a choice
+  const only = lines.some((line) => line.route_id === routeId) ? routeId : undefined;
+  const total = towardDowntown.length + awayFromDowntown.length;
+  return (
+    <section className="flex flex-col gap-4">
+      <h1 className="flex items-center gap-2.5 text-[28px] leading-tight font-semibold tracking-tight">Live trains</h1>
+      {total === 0 ? (
+        <p className="text-sm text-muted-foreground">No live trains right now.</p>
+      ) : (
+        <>
+          <DirectionSwitch
+            inbound={inbound}
+            onChange={onInboundChange}
+            counts={{ inbound: towardDowntown.length, outbound: awayFromDowntown.length }}
+          />
+          {lines.length > 1 && <RouteFilterButtons routes={lines} selectedRoute={only} onFilterChange={setRouteId} />}
+          <ul ref={list} className="-mx-2 flex flex-col">
+            {trains
+              .filter((train) => !only || train.route.route_id === only)
+              .map((train) => (
+                <li key={runKey(train)} data-flip={runKey(train)}>
+                  <TrainRow v={train} active={false} onSelect={(t) => onOpenTrain(t.trip_id, t.service_date)} />
+                </li>
+              ))}
+          </ul>
+        </>
+      )}
+    </section>
   );
 }

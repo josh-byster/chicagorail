@@ -183,3 +183,53 @@ test('old links still open what they used to', async ({ page }) => {
   await page.goto('/train/BNSF_BN1299_V1_A?service_date=2026-11-27');
   await expect(page.getByRole('heading', { name: 'Chicago Union Station → Aurora' })).toBeVisible();
 });
+
+test.describe('The line diagram', () => {
+  test('the train sits between the stop it made and the next one, and moves with the clock', async ({ page }) => {
+    await at(page);
+    await open(page, 'BNSF_BN1299_V1_A');
+    // 22 minutes late: it left Western Avenue at 4:49, and Lisle is at 5:12
+    const marker = page.locator('[data-train-at]');
+    await expect(marker).toHaveCount(1);
+    await expect(stops(page).getByRole('listitem').filter({ has: marker })).toContainText('Western Avenue');
+    const before = Number(await marker.getAttribute('data-train-at'));
+    expect(before).toBeCloseTo(11 / 23, 1);
+    await expect(page.locator('main dl')).toContainText(/Next stop\s*Lisle.*22 min late.*11\s*min/);
+    await page.clock.runFor(4 * 60_000);
+    await expect(page.locator('main dl')).toContainText(/Next stop\s*Lisle.*7\s*min/);
+    expect(Number(await marker.getAttribute('data-train-at'))).toBeGreaterThan(before + 0.1);
+  });
+
+  test('only a train on its way is drawn', async ({ page }) => {
+    await at(page);
+    for (const trip of ['BNSF_BN1303_V1_A', 'BNSF_BN1305_V1_A', 'BNSF_BN1297_V1_A']) {
+      await open(page, trip);
+      await expect(stops(page).getByRole('listitem')).toHaveCount(6);
+      await expect(page.locator('[data-train-at]')).toHaveCount(0);
+    }
+  });
+
+  test('a long way in, the stops behind are folded until asked for @phone', async ({ page }) => {
+    await at(page);
+    await open(page, 'BNSF_BN1200_V1_A');
+    // Last leg of six stops: the one just made and the last one stay
+    await expect(stops(page).getByRole('listitem')).toHaveCount(2);
+    await expect(stop(page, 'Chicago Union Station')).toBeInViewport();
+    await page.getByRole('button', { name: 'Show 4 earlier stops' }).click();
+    await expect(stops(page).getByRole('listitem')).toHaveCount(6);
+    await page.getByRole('button', { name: 'Hide 4 earlier stops' }).click();
+    await expect(stops(page).getByRole('listitem')).toHaveCount(2);
+  });
+
+  test('scrolled down, the bar still says which train, where to and what’s next @phone', async ({ page }) => {
+    await page.setViewportSize({ width: 412, height: 560 });
+    await at(page);
+    await open(page, 'BNSF_BN1299_V1_A');
+    const slim = page.getByRole('region', { name: 'Train' }).getByText('to Aurora', { exact: true });
+    await expect(slim).toHaveCSS('opacity', '0');
+    await stop(page, 'Aurora').scrollIntoViewIfNeeded();
+    await expect(slim).toHaveCSS('opacity', '1');
+    await expect(slim).toBeInViewport();
+    await expect(page.getByText('Train 1299')).toBeInViewport();
+  });
+});

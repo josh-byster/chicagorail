@@ -8,15 +8,19 @@ import { ArrowUpDown, CalendarDays, ChevronDown, CircleDot, MapPin, X } from 'lu
 import { format } from 'date-fns';
 import { Calendar } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { RouteBadge, RouteTile } from '@/components/RouteBadge';
+import { StatusText } from '@/components/Realtime';
+import { RouteTile } from '@/components/RouteBadge';
+import { RunBar } from '@/components/RunBar';
 import { StationDots } from '@/components/StationDots';
+import { Ticker } from '@/components/Ticker';
+import { useNow } from '@/hooks/useNow';
 import { useStationPicker, type StationField } from '@/hooks/useStationPicker';
 import { APP_CONFIG } from '@/config';
 import { cn } from '@/lib/utils';
 import { numberOf } from '@/lib/vehicles';
 import { calendarDate, tomorrow } from '@/lib/serviceDay';
 import { chicagoToday, formatClock, relativeDeparture } from '@/lib/time';
-import { delayLabel, expected, expectedMs } from '@/lib/liveTime';
+import { expected, expectedMs, isShifted } from '@/lib/liveTime';
 import { journeyFraction } from '@/lib/trainInfo';
 import type { RunningTrain, Stop } from '@/types/transit';
 
@@ -216,7 +220,7 @@ export function TrainRow({ v, active, onSelect }: { v: RunningTrain; active: boo
       type="button"
       onClick={() => onSelect(v)}
       className={cn(
-        'flex w-full items-start gap-3 rounded-2xl px-2 py-3 text-left transition-colors hover:bg-accent',
+        'pressable flex w-full items-start gap-3 rounded-2xl px-2 py-3 text-left outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50',
         active && 'bg-accent'
       )}
     >
@@ -226,54 +230,43 @@ export function TrainRow({ v, active, onSelect }: { v: RunningTrain; active: boo
 }
 
 export function TrainRowContent({ v }: { v: RunningTrain }) {
-  const status = v.next?.realtime ? delayLabel(v.next.realtime) : null;
+  const now = useNow();
+  const { next } = v;
   const arrives = expected(v.arrives);
-  const nextIn = v.next ? relativeDeparture(expected(v.next)) : null;
-  // By time, the same way as the train view's bar; moves along with each vehicles refresh
-  const progress = journeyFraction(expectedMs(v.departs), expectedMs(v.arrives));
+  const nextIn = next ? relativeDeparture(expected(next), now) : null;
+  // By time, the same way as the train view's bar
+  const progress = journeyFraction(expectedMs(v.departs), expectedMs(v.arrives), now);
   return (
     <>
-      <RouteTile route={v.route} className="mt-0.5" />
-      <span className="flex min-w-0 flex-1 flex-col gap-1.5 leading-tight">
+      <RouteTile route={v.route} className="size-9" />
+      <span className="flex min-w-0 flex-1 flex-col leading-tight">
         <span className="flex items-baseline gap-3">
           <span className="min-w-0 flex-1 truncate text-[15px]">
-            <span className="font-heading font-bold tabular-nums">{numberOf(v)}</span>
+            <span className="font-semibold tabular-nums">{numberOf(v)}</span>
             <span className="text-muted-foreground"> to </span>
-            <span className="font-medium">{v.headsign}</span>
+            <span className="font-semibold">{v.headsign}</span>
           </span>
           {/* Arrival at its last stop (predicted when Metra has a prediction) */}
-          <span
-            className="shrink-0 font-heading text-[15px] font-semibold tabular-nums"
-            title={status ? `Arrives ${formatClock(arrives)} · ${status}` : `Arrives ${formatClock(arrives)}`}
-          >
-            {formatClock(arrives)}
-            {status && <span className="sr-only">, {status}</span>}
+          <span className="shrink-0 text-[15px] font-semibold tabular-nums" title={`Arrives ${formatClock(arrives)}`}>
+            <span className="sr-only">arrives </span>
+            {isShifted(v.arrives) && (
+              <s className="mr-1.5 text-[13px] font-normal text-muted-foreground">{formatClock(v.arrives.scheduled)}</s>
+            )}
+            <Ticker>{formatClock(arrives)}</Ticker>
           </span>
         </span>
-        <span
-          className="relative h-1 rounded-full bg-muted"
-          aria-hidden="true"
-          data-progress={Math.round(progress * 100)}
-        >
-          <span
-            className="absolute inset-y-0 left-0 rounded-full"
-            style={{ width: `${progress * 100}%`, background: `#${v.route.route_color}` }}
-          />
-          <span
-            className="absolute top-1/2 size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-foreground"
-            style={{ left: `${progress * 100}%` }}
-          />
-        </span>
-        <span className="flex items-center gap-2 text-[13px] text-muted-foreground">
-          <RouteBadge route={v.route} />
-          <span className="min-w-0 truncate">
-            {v.next && (
+        <RunBar className="mt-2 mb-1.5" fraction={progress} color={`#${v.route.route_color}`} />
+        <span className="flex items-baseline gap-3 text-[13px] text-muted-foreground">
+          <span className="min-w-0 flex-1 truncate">
+            {v.route.route_short_name}
+            {next && (
               <>
-                {v.next.isLast ? 'Arriving' : v.next.name}
-                {nextIn === 'Now' ? ' now' : ` ${nextIn}`}
+                {' · '}
+                {next.isLast ? 'Arriving' : next.name} <Ticker>{nextIn === 'Now' ? 'now' : nextIn!}</Ticker>
               </>
             )}
           </span>
+          {next?.realtime ? <StatusText realtime={next.realtime} /> : next && !next.live && <span>Scheduled</span>}
         </span>
       </span>
     </>

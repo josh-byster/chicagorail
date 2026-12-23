@@ -75,6 +75,37 @@ test.describe('Phone sheet @phone-only', () => {
     }).toPass();
   });
 
+  test('live trains show without scrolling, and the sheet comes up and down by its contents', async ({ page }) => {
+    await at(page);
+    await page.goto('/');
+    const card = page.getByRole('button', { name: /^Open BNSF 1200/ });
+    await expect(card).toBeInViewport({ ratio: 1 });
+    const touch = await page.context().newCDPSession(page);
+    const pull = async (from: number, to: number) => {
+      const at = (y: number) => [{ x: 200, y }];
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: at(from) });
+      for (let i = 1; i <= 8; i++) {
+        await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: at(from + ((to - from) * i) / 8) });
+      }
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    };
+    await pull(700, 350);
+    await expect(handle(page)).toHaveAttribute('aria-valuetext', 'Full');
+    // Pulled down from the contents' top, the sheet comes with it
+    await page.locator('.sheet > :last-child').evaluate((el) => el.scrollTo(0, 0));
+    await pull(200, 760);
+    await expect(handle(page)).not.toHaveAttribute('aria-valuetext', 'Full');
+  });
+
+  test('Back to the start brings the sheet back down to show the map', async ({ page }) => {
+    await at(page);
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Station lookup' }).click();
+    await expect(handle(page)).toHaveAttribute('aria-valuetext', 'Full');
+    await page.getByRole('button', { name: 'Back', exact: true }).click();
+    await expect(handle(page)).toHaveAttribute('aria-valuetext', 'Middle');
+  });
+
   test('the handle works from the keyboard', async ({ page }) => {
     await at(page);
     await page.goto('/');
