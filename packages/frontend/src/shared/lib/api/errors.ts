@@ -59,10 +59,11 @@ function isNetworkError(error: unknown): error is NetworkError {
  */
 export function getErrorMessage(error: unknown): string {
   if (isApiError(error)) {
+    if (error.status >= 500 || error.status === 429) return 'Chicago Rail isn’t answering right now. Try again in a moment.';
     return error.message;
   }
   if (isNetworkError(error)) {
-    return 'Unable to connect. Please check your internet connection.';
+    return 'Can’t connect. Check your internet connection and try again.';
   }
   // Anything else is a bug or an answer we couldn't read: don't show its internals
   return 'Something went wrong loading this. Try again in a moment.';

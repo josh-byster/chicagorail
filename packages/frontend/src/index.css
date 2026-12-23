@@ -309,6 +309,8 @@
 .maplibregl-map .maplibregl-ctrl.maplibregl-ctrl-attrib {
   background: var(--glass);
   color: var(--foreground);
+  /* One line on a phone, rather than two over the map */
+  font-size: 11px;
 }
 
 .maplibregl-map .maplibregl-ctrl-attrib a {
@@ -472,6 +474,10 @@
   .run-dot {
     animation: run-dot 700ms var(--ease-out);
   }
+  /* Already seen on the way in */
+  .screen[data-way='back'] :is(.run-fill, .run-dot) {
+    animation: none;
+  }
 }
 @keyframes run-fill {
   from {
@@ -495,6 +501,13 @@
     translate: var(--from, 40px) 0;
   }
 }
+/* Nothing is picked out for a finger until something is typed, when the first match is what Go opens */
+@media (pointer: coarse) {
+  [cmdk-list][data-browsing='true'] [cmdk-item][data-selected='true']:not(:active) {
+    background: none;
+  }
+}
+
 @keyframes unfold {
   from {
     opacity: 0;

@@ -18,6 +18,7 @@ import { StationBoard } from '@/components/StationBoard';
 import { ServiceAlerts } from '@/components/Alerts';
 import { LiveNow, SearchBar, WaysIn } from '@/components/EntryPoints';
 import { Footer } from '@/components/Footer';
+import { LoadError } from '@/components/LoadError';
 import { MapTools, PanelToggle, Wordmark } from '@/components/MapControls';
 import { TripTicket } from '@/components/TripTicket';
 import { Button } from '@/components/ui/button';
@@ -97,10 +98,11 @@ export function Home() {
   };
   /** Large screens: the panel can be put away to see the whole map */
   const [panelOpen, setPanelOpen] = useState(true);
-  const { vehicles } = useVehicles(
+  const liveTrains = useVehicles(
     'metra',
     mapOpen || exploring || kind === 'live' || question.entry === 'station'
   );
+  const { vehicles } = liveTrains;
   // The L's are only on the map: there are too many to list, and its riders look for a station
   const { vehicles: lTrains } = useVehicles('cta', mapOpen);
   const mapped = useMemo(() => [...vehicles, ...lTrains], [vehicles, lTrains]);
@@ -272,7 +274,7 @@ export function Home() {
   const start = (
     <div data-way={way ?? undefined} className="screen flex min-h-full flex-col">
       {!mapOpen && (
-        <header className="mx-auto flex min-h-16 w-full max-w-[1080px] items-center gap-1 px-3 sm:px-6">
+        <header className="mx-auto flex min-h-16 w-full max-w-[1080px] items-center gap-1 pr-3 pl-5 sm:px-6">
           <Wordmark className="mr-auto" />
           {mapToggle}
           <Button
@@ -349,6 +351,7 @@ export function Home() {
   // Trains in service, the live way in
   const live = (
     <LiveList
+      {...liveTrains}
       inbound={inbound}
       onInboundChange={setInbound}
       towardDowntown={towardDowntown}
@@ -387,7 +390,7 @@ export function Home() {
       onClick={goBack}
       aria-label="Back"
       title="Back (Esc)"
-      className="pressable glass flex size-11 shrink-0 items-center justify-center rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+      className="pressable flex size-11 shrink-0 items-center justify-center rounded-full bg-card outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50"
     >
       <ArrowLeft className="size-5" />
     </button>
@@ -415,7 +418,7 @@ export function Home() {
             type="button"
             onClick={goBack}
             title="Back (Esc)"
-            className="pressable -ml-1 flex h-11 shrink-0 items-center gap-2 rounded-full pr-4 pl-2.5 text-[15px] font-medium outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50"
+            className="pressable -ml-2.5 flex h-11 shrink-0 items-center gap-2 rounded-full pr-4 pl-2.5 text-[15px] font-medium outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50"
           >
             <ArrowLeft className="size-5" />
             Back
@@ -460,6 +463,7 @@ export function Home() {
                   if (asking) goBack();
                   else setEditing(null);
                 }}
+                canCancel={!asking}
               />
             ) : (
               <>
@@ -508,7 +512,7 @@ export function Home() {
       </ErrorBoundary>
       <div
         className={cn(
-          'pointer-events-none absolute top-2.5 right-0 flex justify-start px-2.5 transition-[left,opacity] duration-(--t-move) motion-reduce:transition-none beside:justify-center',
+          'pointer-events-none absolute top-2.5 right-0 flex justify-start px-2.5 transition-[left,opacity] duration-(--t-move) ease-(--ease-move) motion-reduce:transition-none beside:justify-center',
           // No room for it over the sheet on a short screen
           !large && window.innerHeight - sheetHeight < 60 && 'opacity-0'
         )}
@@ -542,7 +546,7 @@ export function Home() {
             </div>
           </div>
           <div
-            className="absolute top-2.5 z-10 transition-[left] duration-300 motion-reduce:transition-none"
+            className="absolute top-2.5 z-10 transition-[left] duration-(--t-move) ease-(--ease-move) motion-reduce:transition-none"
             style={{ left: inset.left + PANEL.gap }}
           >
             <PanelToggle open={panelOpen} onToggle={() => setPanelOpen(!panelOpen)} />
@@ -564,7 +568,7 @@ export function Home() {
   );
 }
 
-interface LiveListProps {
+interface LiveListProps extends Omit<ReturnType<typeof useVehicles>, 'vehicles'> {
   inbound: boolean;
   onInboundChange: (inbound: boolean) => void;
   towardDowntown: RunningTrain[];
@@ -573,7 +577,17 @@ interface LiveListProps {
 }
 
 /** Every train running, one direction at a time, soonest to arrive first */
-function LiveList({ inbound, onInboundChange, towardDowntown, awayFromDowntown, onOpenTrain }: LiveListProps) {
+function LiveList({
+  inbound,
+  onInboundChange,
+  towardDowntown,
+  awayFromDowntown,
+  onOpenTrain,
+  isLoading,
+  error,
+  isFetching,
+  retry,
+}: LiveListProps) {
   const [routeId, setRouteId] = useState<string>();
   const list = useFlip<HTMLUListElement>();
   const trains = inbound ? towardDowntown : awayFromDowntown;
@@ -586,7 +600,11 @@ function LiveList({ inbound, onInboundChange, towardDowntown, awayFromDowntown, 
   return (
     <section className="flex flex-col gap-4">
       <h1 className="flex items-center gap-2.5 text-[28px] leading-tight font-semibold tracking-tight">Live trains</h1>
-      {total === 0 ? (
+      {isLoading ? (
+        <LiveListLoading />
+      ) : error ? (
+        <LoadError message={error} onRetry={retry} isRetrying={isFetching} />
+      ) : total === 0 ? (
         <p className="text-sm text-muted-foreground">No live trains right now.</p>
       ) : (
         <>
@@ -608,5 +626,27 @@ function LiveList({ inbound, onInboundChange, towardDowntown, awayFromDowntown, 
         </>
       )}
     </section>
+  );
+}
+
+/** The same shape as the list: which way, which line, then the trains */
+function LiveListLoading() {
+  return (
+    <div role="status" aria-label="Finding live trains" className="trip-loading flex flex-col gap-4">
+      <div className="h-11 rounded-full bg-card" />
+      <div className="h-9 w-2/3 rounded-full bg-card" />
+      <div>
+        {[20, 26, 18, 32, 22].map((width, i) => (
+          <div key={i} className="flex h-16 items-center gap-3.5">
+            <span className="h-11 w-1 rounded-full bg-muted" />
+            <span className="flex flex-1 flex-col gap-2">
+              <span className="h-4 rounded bg-muted" style={{ width: `${width * 4}px` }} />
+              <span className="h-3 w-40 rounded bg-muted" />
+            </span>
+            <span className="h-4 w-10 mt-3 self-start rounded bg-muted" />
+          </div>
+        ))}
+      </div>
+    </div>
   );
 }

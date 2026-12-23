@@ -151,7 +151,7 @@ function TripForm({ fromStop, toStop, onClearFrom, onClearTo, onSwap, onEdit }: 
         type="button"
         onClick={onSwap}
         aria-label="Swap origin and destination"
-        className="ticket-swap absolute top-1/2 right-10 flex size-9 -translate-y-1/2 items-center justify-center rounded-full border bg-popover hover:enabled:bg-accent disabled:text-muted-foreground"
+        className="ticket-swap absolute top-1/2 right-10 flex size-9 -translate-y-1/2 items-center justify-center rounded-full border bg-popover hover:enabled:bg-accent active:enabled:bg-accent disabled:text-muted-foreground"
       >
         <ArrowUpDown className="size-4" />
       </button>
@@ -206,7 +206,7 @@ function StationField({ label, icon, stop, placeholder, onOpen, onClear, clearLa
         type="button"
         onClick={onOpen}
         className={cn(
-          'flex h-[54px] w-full items-center gap-2.5 rounded-2xl bg-foreground/[0.06] pl-4 text-left text-[15px] transition-colors hover:bg-foreground/10 focus-visible:outline-2 focus-visible:outline-ring',
+          'flex h-[54px] w-full items-center gap-2.5 rounded-2xl bg-foreground/[0.06] pl-4 text-left text-[15px] transition-colors hover:bg-foreground/10 active:bg-foreground/10 focus-visible:outline-2 focus-visible:outline-ring',
           stop ? 'pr-12' : 'pr-4'
         )}
       >
@@ -227,7 +227,7 @@ function StationField({ label, icon, stop, placeholder, onOpen, onClear, clearLa
           type="button"
           onClick={onClear}
           aria-label={clearLabel}
-          className="absolute top-1/2 right-2.5 flex size-8 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
+          className="absolute top-1/2 right-2.5 flex size-8 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent active:bg-accent hover:text-accent-foreground"
         >
           <X className="size-4" />
         </button>
@@ -269,7 +269,7 @@ function DateSegment({ selectedDate, isPreset, onDateChange }: DateSegmentProps)
           {isPreset ? 'Date' : format(selectedDate, APP_CONFIG.dateFormats.datePicker)}
         </Segment>
       </PopoverTrigger>
-      <PopoverContent className="w-auto overflow-hidden p-0" align="start">
+      <PopoverContent className="w-auto p-0" align="start">
         <Calendar
           mode="single"
           selected={selectedDate}

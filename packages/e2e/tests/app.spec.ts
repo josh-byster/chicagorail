@@ -145,7 +145,7 @@ test('plan destination first and keep the trip when toggling the map @phone', as
   await page.getByRole('option', { name: /^Deerfield/ }).click();
   await page.getByRole('combobox').fill('northb');
   await page.getByRole('option', { name: /^Northbrook/ }).click();
-  await expect(page.getByText('Train 2101')).toBeVisible();
+  await expect(page.getByText('MD-N 2101')).toBeVisible();
   const url = page.url();
   await page.getByRole('slider', { name: 'Panel height' }).or(page.getByRole('button', { name: 'Hide panel' })).focus();
   // On a phone the map's tools are out of the way until the sheet comes down
@@ -153,7 +153,7 @@ test('plan destination first and keep the trip when toggling the map @phone', as
   await page.getByRole('button', { name: 'Hide map' }).click();
   await expect(page.getByRole('region', { name: /Map of Metra/ })).toHaveCount(0);
   await expect(page).toHaveURL(url);
-  await expect(page.getByText('Train 2101')).toBeVisible();
+  await expect(page.getByText('MD-N 2101')).toBeVisible();
   await page.getByRole('button', { name: 'Show map' }).click();
   await expect(page.getByRole('region', { name: /Map of Metra/ })).toBeVisible();
   await expect(page).toHaveURL(url);
