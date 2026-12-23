@@ -338,23 +338,19 @@ export function Home() {
     }));
   }, [openTrip]);
 
-  /** Everything past the start: a back arrow, then the question and its answer */
-  const detail = (
+  /** Everything past the start: an open train, or a back arrow, then the question and its answer */
+  const detail = trainId ? (
+    <TrainView
+      key={`${trainId}-${serviceDate ?? ''}`}
+      tripId={trainId}
+      serviceDate={serviceDate ?? undefined}
+      onStationSelect={pickStation}
+      onBack={goBack}
+      actions={mapToggle}
+    />
+  ) : (
     <>
-      {trainId && openTrip && (
-        <div
-          aria-hidden="true"
-          className="train-hero pointer-events-none absolute inset-x-0 top-0 h-80"
-          style={{ ['--line' as string]: `#${openTrip.route.route_color}` }}
-        />
-      )}
-      <div
-        className={cn(
-          'sticky top-0 z-10 flex h-14 items-center gap-2 px-4',
-          // Rows fade out under the buttons, except over a train's colours
-          !trainId && 'bg-linear-to-b from-panel from-70% to-transparent'
-        )}
-      >
+      <div className="sticky top-0 z-10 flex h-14 items-center gap-2 bg-panel px-4">
         <button
           type="button"
           onClick={goBack}
@@ -368,14 +364,7 @@ export function Home() {
         {mapToggle}
       </div>
       <div key={screen.kind} className="detail-content relative flex flex-col gap-5 px-5 pt-2 pb-6">
-        {trainId ? (
-          <TrainView
-            key={`${trainId}-${serviceDate ?? ''}`}
-            tripId={trainId}
-            serviceDate={serviceDate ?? undefined}
-            onStationSelect={pickStation}
-          />
-        ) : screen.kind === 'live' ? (
+        {screen.kind === 'live' ? (
           live
         ) : (
           <>
