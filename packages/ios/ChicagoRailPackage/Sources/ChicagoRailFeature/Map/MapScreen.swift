@@ -15,11 +15,13 @@ struct MapScreen: View {
             RailMap(
                 metraTrains: rail.metraTrains.answer?.vehicles ?? [],
                 lTrains: rail.lTrains.answer?.vehicles ?? [],
+                oldTrains: oldTrains,
                 stations: rail.allStations,
                 focus: focus,
                 rider: rail.locator.coordinate,
                 locateRequests: locateRequests,
-                insets: insets(proxy)
+                insets: insets(proxy),
+                covers: covers(proxy)
             ) { navigator.open($0) }
                 .ignoresSafeArea()
             HStack(alignment: .top) {
@@ -58,15 +60,30 @@ struct MapScreen: View {
     private func insets(_ proxy: GeometryProxy) -> UIEdgeInsets {
         let top = proxy.safeAreaInsets.top
         guard panelWidth == nil else {
-            return UIEdgeInsets(top: top + 8, left: proxy.safeAreaInsets.leading + (panelWidth ?? 0), bottom: proxy.safeAreaInsets.bottom, right: 8)
+            return UIEdgeInsets(top: top + 8, left: proxy.safeAreaInsets.leading + (panelWidth ?? 0), bottom: proxy.safeAreaInsets.bottom, right: proxy.safeAreaInsets.trailing + 8)
         }
         let sheet = navigator.height == .low
             ? SheetHeight.lowPoints + proxy.safeAreaInsets.bottom : proxy.size.height * SheetHeight.halfFraction + proxy.safeAreaInsets.bottom
         return UIEdgeInsets(top: top + 40, left: 8, bottom: sheet, right: 8)
     }
 
-    /// What's open in the sheet, as places and lines on the map
-    private var focus: MapFocus {
+    private var oldTrains: [Agency] {
+        (rail.isOld(rail.metraTrains) ? [.metra] : []) + (rail.isOld(rail.lTrains) ? [.cta] : [])
+    }
+
+    /// What the wordmark and the button cover
+    private func covers(_ proxy: GeometryProxy) -> [CGRect] {
+        let edges = proxy.safeAreaInsets
+        let width = proxy.size.width + edges.leading + edges.trailing
+        return [
+            CGRect(x: edges.leading + 20 + (panelWidth ?? 0), y: edges.top + 10, width: 170, height: 30),
+            CGRect(x: width - edges.trailing - 14 - 46, y: edges.top + 4, width: 46, height: 46),
+        ]
+    }
+
+    /// What's open in the sheet, as places and lines on the map. Nil while that isn't known yet: the map stays as it is
+    /// rather than going back to all of Metra for a moment.
+    private var focus: MapFocus? {
         switch navigator.path.last {
         case .station(let id, _):
             return MapFocus(key: id, stationIDs: [id], lineIDs: rail.stations[id]?.lineIDs ?? [])
@@ -78,13 +95,13 @@ struct MapScreen: View {
                 key: navigator.shownTrip.joined(separator: " "), stationIDs: ends.map(\.id),
                 lineIDs: shared.isEmpty ? first.lineIDs : Array(shared)
             )
-        case .train(let id, _):
-            guard let run = navigator.shownTrain, run.train.tripID == id else { return .everything }
+        case .train(let id, let day):
+            guard let run = navigator.shownTrain, run.train.tripID == id, day == nil || run.day == day else { return nil }
             // The part of its run that matters: from the stop it has just left
             let ahead = run.stops.dropFirst(max(0, (run.nextIndex ?? 0) - 1))
             return MapFocus(key: id, stationIDs: ahead.map(\.station.id), lineIDs: [run.line.id], train: run.id)
         case .nearby:
-            guard let rider = rail.locator.coordinate else { return .everything }
+            guard let rider = rail.locator.area else { return .everything }
             return MapFocus(key: "near \(rider.latitude) \(rider.longitude)", rider: rider)
         case .liveTrains, .alerts, nil:
             return .everything

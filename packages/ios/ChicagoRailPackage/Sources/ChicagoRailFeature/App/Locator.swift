@@ -12,6 +12,8 @@ final class Locator {
     }
 
     private(set) var state = State.notAsked
+    /// About where they are, for what needn't start over each time the phone finds them a few steps away
+    private(set) var area: Coordinate?
     @ObservationIgnored private let fixed: Coordinate?
 
     /// `fixed`: always there, without asking, for UI tests
@@ -28,6 +30,11 @@ final class Locator {
         [.authorizedWhenInUse, .authorizedAlways].contains(CLLocationManager().authorizationStatus)
     }
 
+    private func arrive(at place: Coordinate) {
+        state = .found(place)
+        if area.map({ $0.distance(to: place) > 150 }) ?? true { area = place }
+    }
+
     /// Looks again, for when the app comes back, if the rider has allowed it
     func update() async {
         if fixed == nil, isAllowed { await find() }
@@ -36,7 +43,7 @@ final class Locator {
     /// Asks for permission if it has to, then finds the rider once
     func find() async {
         if let fixed {
-            state = .found(fixed)
+            arrive(at: fixed)
             return
         }
         let before = state
@@ -50,7 +57,7 @@ final class Locator {
                     return
                 }
                 if let place = update.location?.coordinate {
-                    state = .found(Coordinate(latitude: place.latitude, longitude: place.longitude))
+                    arrive(at: Coordinate(latitude: place.latitude, longitude: place.longitude))
                     return
                 }
             }

@@ -39,6 +39,8 @@ package.targets += [
     .testTarget(
         name: "ChicagoRailWidgetViewsTests", dependencies: ["ChicagoRailWidgetViews", "ChicagoRailKit", "ChicagoRailFixtures"]
     ),
-    .testTarget(name: "ChicagoRailFeatureTests", dependencies: ["ChicagoRailFeature", "ChicagoRailKit"]),
+    .testTarget(
+        name: "ChicagoRailFeatureTests", dependencies: ["ChicagoRailFeature", "ChicagoRailKit", "ChicagoRailFixtures"]
+    ),
 ]
 #endif

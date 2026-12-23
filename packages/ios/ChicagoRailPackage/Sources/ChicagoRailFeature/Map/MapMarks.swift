@@ -27,12 +27,15 @@ final class TrainMark: MKPointAnnotation {
         glide = (from, point, time, seconds)
     }
 
-    func step(at time: Double) {
+    /// `least`: the shortest step worth drawing, in map points
+    func step(at time: Double, least: Double) {
         guard let glide else { return }
         let t = min(1, (time - glide.start) / glide.seconds)
-        coordinate = MKMapPoint(
+        let point = MKMapPoint(
             x: glide.from.x + (glide.to.x - glide.from.x) * t, y: glide.from.y + (glide.to.y - glide.from.y) * t
-        ).coordinate
+        )
+        guard t >= 1 || point.distance(to: MKMapPoint(coordinate), scale: 1) >= least else { return }
+        coordinate = point.coordinate
         if t >= 1 { self.glide = nil }
     }
 }
@@ -146,21 +149,27 @@ final class StationMarkView: MKAnnotationView {
     /// Where its name goes, in the order they're tried
     enum Side: CaseIterable { case right, left, below, above }
 
+    struct NamePlace: Equatable {
+        let side: Side
+        /// More than it usually is from the dot
+        let gap: Double
+    }
+
     /// Nil when there's no room for it
-    var nameSide: Side? {
-        didSet { if nameSide != oldValue { placeName() } }
+    var namePlace: NamePlace? {
+        didSet { if namePlace != oldValue { placeName() } }
     }
 
     private func placeName() {
-        name.isHidden = nameSide == nil
-        if let nameSide { name.frame = nameFrame(nameSide).offsetBy(dx: bounds.midX, dy: bounds.midY) }
+        name.isHidden = namePlace == nil
+        if let namePlace { name.frame = nameFrame(namePlace).offsetBy(dx: bounds.midX, dy: bounds.midY) }
     }
 
     /// Where its name would be, around its center
-    func nameFrame(_ side: Side) -> CGRect {
+    func nameFrame(_ place: NamePlace) -> CGRect {
         let size = name.bounds.size
-        let away = dot.bounds.width / 2 + 3
-        let origin = switch side {
+        let away = dot.bounds.width / 2 + 3 + place.gap
+        let origin = switch place.side {
         case .right: CGPoint(x: away + 1, y: -size.height / 2)
         case .left: CGPoint(x: -away - 1 - size.width, y: -size.height / 2)
         case .below: CGPoint(x: -size.width / 2, y: away)

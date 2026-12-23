@@ -1,4 +1,5 @@
 @testable import ChicagoRailFeature
+import ChicagoRailFixtures
 import ChicagoRailKit
 import MapKit
 import Testing
@@ -30,6 +31,20 @@ import Testing
         #expect(shapes.nearest(to: MKMapPoint(x: 40, y: 80), reach: 10).y == 80)
     }
 
+    @Test func aTrainIsMovedOnlyWhenItCanBeSeen() async throws {
+        let vehicles = try await RailAPI(transport: FixtureTransport(), clock: Fixtures.clock).vehicles(.metra).vehicles
+        let start = MKMapPoint(x: 1000, y: 1000)
+        let mark = TrainMark(try #require(vehicles.first), at: start)
+        mark.move(to: MKMapPoint(x: 1100, y: 1000), at: 0, seconds: 10)
+        mark.step(at: 0.5, least: 10)
+        #expect(abs(MKMapPoint(mark.coordinate).x - 1000) < 0.01)
+        mark.step(at: 1.5, least: 10)
+        #expect(abs(MKMapPoint(mark.coordinate).x - 1015) < 0.01)
+        // It always gets there
+        mark.step(at: 10, least: 1000)
+        #expect(abs(MKMapPoint(mark.coordinate).x - 1100) < 0.01 && !mark.isMoving)
+    }
+
     @Test func zoomIsTheWebsites() {
         let rect = MKMapRect(origin: MKMapPoint(), size: MKMapSize(width: MKMapSize.world.width / 512, height: 1))
         #expect(abs(TrackDetail.zoom(of: rect, width: 512) - 9) < 0.001)
@@ -47,6 +62,15 @@ import Testing
         #expect(navigator.path == [.station("CUS")])
         navigator.start(.train("1", day: nil))
         #expect(navigator.path == [.train("1", day: nil)])
+    }
+
+    /// The map would set off to the last trip's before the new one says where it goes
+    @Test func theMapKnowsATripsEndsAsItOpens() {
+        let navigator = Navigator()
+        navigator.start(.trip(from: "CUS", to: "NAPERVILLE"))
+        #expect(navigator.shownTrip == ["CUS", "NAPERVILLE"])
+        navigator.open(.trip(from: "OTC", to: nil))
+        #expect(navigator.shownTrip == ["OTC"])
     }
 
     @Test func searchingTakesTheWholeSheet() {

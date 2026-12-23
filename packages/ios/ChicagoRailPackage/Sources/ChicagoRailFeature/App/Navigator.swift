@@ -51,6 +51,7 @@ final class Navigator {
     func open(_ screen: Screen) {
         isSearching = false
         if height == .low { height = .half }
+        showEnds(of: screen)
         if path.last != screen { path.append(screen) }
     }
 
@@ -58,7 +59,13 @@ final class Navigator {
     func start(_ screen: Screen) {
         isSearching = false
         height = .half
+        showEnds(of: screen)
         path = [screen]
+    }
+
+    /// Before the screen itself says so, or the map would set off to the last trip's
+    private func showEnds(of screen: Screen) {
+        if case .trip(let from, let to, _) = screen { shownTrip = [from, to].compactMap(\.self) }
     }
 }
 

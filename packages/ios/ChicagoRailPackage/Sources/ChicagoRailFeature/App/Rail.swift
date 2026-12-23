@@ -36,6 +36,12 @@ final class Rail {
         return all.first { $0.id == run }
     }
 
+    /// Nothing new has been heard for so long that its trains have moved on
+    func isOld(_ trains: Live<VehicleList>) -> Bool {
+        // Counted, so that this is looked at again each time there's no answer
+        trains.failures > 0 && trains.answer?.isStale(now: now) == true
+    }
+
     /// Keeps the trains and alerts current, for as long as the task calling it runs
     func keepCurrent() async {
         let api = api

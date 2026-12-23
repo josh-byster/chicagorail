@@ -12,6 +12,7 @@ final class MapDrawing: NSObject, MKMapViewDelegate, UIGestureRecognizerDelegate
     private var link: CADisplayLink?
     private var isDark = false
     private var insets = UIEdgeInsets.zero
+    private var covers: [CGRect] = []
     private var zoom = 0.0
     private var detail: TrackDetail?
     /// The track drawn now, by line, for keeping trains on it
@@ -25,6 +26,7 @@ final class MapDrawing: NSObject, MKMapViewDelegate, UIGestureRecognizerDelegate
     private var stations: [String: StationMark] = [:]
     private var trains: [RunID: TrainMark] = [:]
     private var vehicles: [Vehicle] = []
+    private var old: [Agency] = []
     private var focus = MapFocus.everything
     /// Set while it's yet to be framed, as before the first layout
     private var needsFraming = true
@@ -61,7 +63,8 @@ final class MapDrawing: NSObject, MKMapViewDelegate, UIGestureRecognizerDelegate
         for mark in trains.values { style(mark) }
     }
 
-    func setInsets(_ insets: UIEdgeInsets) {
+    func setInsets(_ insets: UIEdgeInsets, covers: [CGRect]) {
+        self.covers = covers
         guard insets != self.insets, let map else { return }
         self.insets = insets
         map.layoutMargins = insets
@@ -87,9 +90,10 @@ final class MapDrawing: NSObject, MKMapViewDelegate, UIGestureRecognizerDelegate
         frameIfNeeded()
     }
 
-    func setTrains(_ vehicles: [Vehicle]) {
-        guard vehicles != self.vehicles else { return }
-        self.vehicles = vehicles
+    /// `old`: whose trains haven't been heard from for a while. They stay where they were last seen, faintly.
+    func setTrains(_ vehicles: [Vehicle], old: [Agency]) {
+        guard vehicles != self.vehicles || old != self.old else { return }
+        (self.vehicles, self.old) = (vehicles, old)
         placeTrains()
     }
 
@@ -249,8 +253,20 @@ final class MapDrawing: NSObject, MKMapViewDelegate, UIGestureRecognizerDelegate
         focus.lineIDs.isEmpty || !Set(focus.lineIDs).isDisjoint(with: station.lineIDs)
     }
 
-    /// Names as many stations as fit without running into each other, the ones asked about first
+    /// Once everything that's changing now has, which can ask for it several times over
     private func nameStations() {
+        guard !isNaming else { return }
+        isNaming = true
+        Task {
+            isNaming = false
+            placeNames()
+        }
+    }
+
+    private var isNaming = false
+
+    /// Names as many stations as fit without running into each other, the ones asked about first
+    private func placeNames() {
         guard let map else { return }
         let visible = map.bounds.inset(by: UIEdgeInsets(top: 0, left: insets.left, bottom: insets.bottom, right: 0)).insetBy(dx: 4, dy: 4)
         // Off the trains too, though one can still glide under a name before it's placed again. The others are faint
@@ -261,25 +277,30 @@ final class MapDrawing: NSObject, MKMapViewDelegate, UIGestureRecognizerDelegate
             let size = map.view(for: train)?.bounds.size ?? CGSize(width: 20, height: 20)
             return CGRect(x: center.x - size.width / 2, y: center.y - size.height / 2, width: size.width, height: size.height)
         }
-        var taken = covered
+        var taken = covered + covers
         let marks = stations.values.compactMap { mark -> (mark: StationMark, view: StationMarkView, rank: Int)? in
             guard let view = map.view(for: mark) as? StationMarkView else { return nil }
             return rank(mark.station).map { (mark: mark, view: view, rank: $0) }
         }
         for item in marks.sorted(by: { ($0.rank, $0.mark.station.id) < ($1.rank, $1.mark.station.id) }) {
             let center = map.convert(item.mark.coordinate, toPointTo: map)
-            let frames = StationMarkView.Side.allCases.map { side in
-                (side: side, frame: item.view.nameFrame(side).offsetBy(dx: center.x, dy: center.y).insetBy(dx: -2, dy: -1))
+            // The end of a line often has a train standing on it: there its name can go a little farther off
+            let gaps: [Double] = item.rank <= 2 ? [0, 6, 12] : [0]
+            let frames = gaps.flatMap { gap in
+                StationMarkView.Side.allCases.map { side in
+                    let place = StationMarkView.NamePlace(side: side, gap: gap)
+                    return (place: place, frame: item.view.nameFrame(place).offsetBy(dx: center.x, dy: center.y).insetBy(dx: -2, dy: -1))
+                }
             }
             let inside = visible.contains(center) ? frames.filter { visible.contains($0.frame) } : []
             // What was asked about is named even if it covers something, other than the train that's followed
             let place = inside.first { place in !taken.contains { $0.intersects(place.frame) } }
                 ?? (item.rank == 0 ? inside.first { place in focus.train == nil || !covered.contains { $0.intersects(place.frame) } } : nil)
-            item.view.nameSide = place?.side
+            item.view.namePlace = place?.place
             if let place { taken.append(place.frame) }
         }
         for mark in stations.values where rank(mark.station) == nil {
-            (map.view(for: mark) as? StationMarkView)?.nameSide = nil
+            (map.view(for: mark) as? StationMarkView)?.namePlace = nil
         }
     }
 
@@ -331,7 +352,9 @@ final class MapDrawing: NSObject, MKMapViewDelegate, UIGestureRecognizerDelegate
     }
 
     @objc private func tick(_ link: CADisplayLink) {
-        for mark in trains.values { mark.step(at: link.timestamp) }
+        // Most are drawn too small and move too slowly for each frame to show: only a step that can be seen is taken
+        let least = TrackDetail.scale(at: zoom) / Double(map?.traitCollection.displayScale ?? 2)
+        for mark in trains.values { mark.step(at: link.timestamp, least: least) }
         link.isPaused = !trains.values.contains(where: \.isMoving)
     }
 
@@ -345,7 +368,8 @@ final class MapDrawing: NSObject, MKMapViewDelegate, UIGestureRecognizerDelegate
         let isOpen = focus.train == mark.vehicle.id
         let size = isOpen ? 28 : line.isL ? TrackDetail.width(8, 17, at: zoom).rounded() : TrackDetail.width(10, 22, at: zoom).rounded()
         view.show(line, size: size, isDark: isDark)
-        view.alpha = isOpen ? 1 : focus.train != nil ? 0.3 : isLit(line.id) ? (line.isL ? lOpacity : 1) : 0.3
+        let isBright = focus.train == nil && isLit(line.id) && !old.contains(line.agency)
+        view.alpha = isOpen ? 1 : isBright ? (line.isL ? lOpacity : 1) : 0.3
         view.zPriority = isOpen ? .max : MKAnnotationViewZPriority(rawValue: line.isL ? 550 : 600)
         view.accessibilityLabel = "\(mark.vehicle.title) to \(mark.vehicle.train.headsign)"
         view.open = { [weak self, id = mark.vehicle.id] in self?.open(.train(id)) }

@@ -59,7 +59,8 @@ struct RunBar: View {
     var body: some View {
         GeometryReader { proxy in
             let dotSize = height * 2.5
-            let at = dotSize / 2 + (proxy.size.width - dotSize) * fraction
+            // By whole points: it moves one every several seconds, and there's no use animating what can't be seen
+            let at = (dotSize / 2 + (proxy.size.width - dotSize) * fraction).rounded()
             ZStack(alignment: .leading) {
                 Capsule().fill(track).frame(height: height)
                 Capsule().fill(color).frame(width: at, height: height)
@@ -69,7 +70,7 @@ struct RunBar: View {
                     .offset(x: at - dotSize / 2 - 2)
             }
             .frame(maxHeight: .infinity)
-            .animation(reduceMotion ? nil : .linear(duration: 1), value: fraction)
+            .animation(reduceMotion ? nil : .snappy, value: at)
         }
         .frame(height: height * 2.5 + 4)
         .accessibilityHidden(true)

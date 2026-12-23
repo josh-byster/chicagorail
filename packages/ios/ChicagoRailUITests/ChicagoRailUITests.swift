@@ -126,6 +126,23 @@ final class ChicagoRailUITests: XCTestCase {
         attach("train-after-back")
     }
 
+    /// A station on the map, opened from a train, is a step further like any other
+    func testBackFromAStationOnTheMapReturnsToTheTrain() throws {
+        open("?train=BNSF_BN1251_V2_B&service_date=2026-12-23")
+        see("22 min late")
+        Thread.sleep(forTimeInterval: 2)
+        let mark = app.buttons["Aurora station"].firstMatch
+        XCTAssertTrue(mark.waitForExistence(timeout: 10))
+        XCTAssertLessThan(mark.frame.midY, app.windows.firstMatch.frame.height * 0.45, "The stops ahead are above the sheet")
+        // The map sorts out taps itself
+        mark.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        XCTAssertTrue(app.navigationBars["Aurora"].waitForExistence(timeout: 5))
+        attach("map-station")
+        app.navigationBars.buttons.firstMatch.tap()
+        see("22 min late")
+        attach("map-station-back")
+    }
+
     func testTrainsThatHaveLeftComeLast() {
         open("?from=CUS&to=NAPERVILLE")
         seeRow("Next: Train 1265")
@@ -199,6 +216,8 @@ final class ChicagoRailUITests: XCTestCase {
         open("?train=BNSF_BN1251_V2_B&service_date=2026-12-23", large)
         see("22 min late")
         attach("train")
+        app.swipeUp()
+        attach("train-scrolled")
     }
 
     // MARK: Every shape of screen. The workflow runs this one on a small iPhone and an iPad too.

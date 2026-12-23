@@ -20,7 +20,7 @@ struct NearbyScreen: View {
                     ) {
                         if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
                     }
-                case .found(let place): list(place)
+                case .found(let place): list(rail.locator.area ?? place)
                 }
             }
             .gutter()
