@@ -410,21 +410,21 @@ function UnderwayRow({ trip, now, onOpen }: UnderwayRowProps) {
 function TripsLoading() {
   return (
     <div role="status" aria-label="Finding trains" className="trip-loading pt-12">
-      <div className="flex h-[140px] flex-col justify-between rounded-2xl bg-card p-4">
+      <div className="flex h-[142px] flex-col justify-between rounded-2xl bg-card p-4">
         <div className="flex items-center gap-3">
-          <div className="size-11 rounded-xl bg-muted" />
+          <div className="h-11 w-1 rounded-full bg-muted" />
           <p className="flex-1 text-sm text-muted-foreground">Finding trains…</p>
-          <div className="h-10 w-20 rounded-lg bg-muted" />
+          <div className="h-9 w-20 rounded-lg bg-muted" />
         </div>
-        <div className="flex justify-between" aria-hidden="true">
-          <div className="h-6 w-20 rounded bg-muted" />
-          <div className="h-6 w-20 rounded bg-muted" />
+        <div className="flex items-end justify-between" aria-hidden="true">
+          <div className="h-5 w-20 rounded bg-muted" />
+          <div className="h-5 w-20 rounded bg-muted" />
         </div>
       </div>
-      <div className="mt-11" aria-hidden="true">
+      <div className="mt-12" aria-hidden="true">
         {Array.from({ length: 4 }, (_, i) => (
           <div key={i} className="flex h-16 items-center gap-3 px-4">
-            <div className="h-12 w-1 rounded-full bg-muted" />
+            <div className="h-11 w-1 rounded-full bg-muted" />
             <div className="flex flex-1 flex-col gap-2">
               <div className="h-4 w-40 rounded bg-muted" />
               <div className="h-3 w-20 rounded bg-muted" />
