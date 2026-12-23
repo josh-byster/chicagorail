@@ -27,7 +27,7 @@ Chicago Rail's website is a live map of Metra with everything else floating over
 
 - Flat land, lakes and faint roads. Town names wait until the map is closer than the whole network.
 - Metra publishes its track as straight hops, so lines are smoothed: sweeping curves for the whole network, true to the track up close (`smooth`).
-- Trains are arrows, like planes on a flight map: in their line's color, turned along the track the way they're going, with a small gap in the line around them instead of an outline (`headings`).
+- Trains are the front of a train on a tile of their line's color, the same as in the lists, always upright, with a small gap around them. Arrows were tried and read as part of the line; pointing at a train says where it's going.
 - Lines are flat: no glow, and in the dark slightly muted (`mapColor`). The outer ends of lines are named in plain text; only a station being asked about, or under the pointer, gets a pill, and it replaces the plain name. Dots are small but caught from 16px away (24px by touch), and names are clickable too (`nearest`). Names sit beside the track, never on it (`labels`). Everything on the map is set in Inter, like the page. Trains carry no label: pointing at one says its number, where it's going and how it's running.
 - The lines being asked about keep their color; the others, with their stations and trains, fall back.
 

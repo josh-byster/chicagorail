@@ -36,17 +36,3 @@ export function directionAt([lon, lat]: Point, tracks: readonly (readonly Point[
   }
   return direction;
 }
-
-/**
- * Which way a train on a line is pointing at each level of detail, in degrees clockwise from north;
- * null when it's not known which way it's going.
- */
-export function headings(at: Point, lineId: string, direction: 'inbound' | 'outbound' | null): number[] | null {
-  const drawn = LINE_SHAPES.filter(({ line }) => line.id === lineId);
-  if (direction === null || drawn.length === 0) return null;
-  return drawn.map(({ shapes }) => {
-    const [east, north] = directionAt(at, shapes) ?? [0, 1];
-    const inbound = (Math.atan2(east, north) * 180) / Math.PI;
-    return (inbound + (direction === 'inbound' ? 360 : 180)) % 360;
-  });
-}

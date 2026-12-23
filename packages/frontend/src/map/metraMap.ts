@@ -14,7 +14,6 @@ import type { RunningTrain } from '@/types/transit';
 import { isL } from './cta';
 import { addMetraLayers, ctaOpacity, mapColor, ON_CTA, ON_METRA, STYLE, trainImageId, type MapTheme } from './layers';
 import { nearest } from './nearest';
-import { DETAIL, headings } from './track';
 import { network } from './network';
 import { linesThrough, stationById } from './stations';
 
@@ -127,14 +126,6 @@ export function createMetraMap(container: HTMLElement, initialTheme: MapTheme, e
     const from = shown;
     const start = performance.now();
     const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    /** How each train's icon is turned, by level of detail; null when it's a dot */
-    const turned = new Map(
-      trains.map((train) => {
-        const { bearing } = train.position;
-        const known = bearing === null ? null : DETAIL.map(() => bearing);
-        return [keyOf(train), headings(positionOf(train), train.route.route_id, train.direction) ?? known];
-      })
-    );
     const frame = (now: number) => {
       const t = still ? 1 : Math.min(1, (now - start) / GLIDE_MS);
       const e = easeInOut(t);
@@ -155,8 +146,7 @@ export function createMetraMap(container: HTMLElement, initialTheme: MapTheme, e
             key,
             route: train.route.route_id,
             color,
-            icon: trainImageId(lineColor, turned.get(key) != null),
-            ...Object.fromEntries(DETAIL.map((_, i) => [`heading${i}`, turned.get(key)?.[i] ?? 0])),
+            icon: trainImageId(lineColor),
             active: key === openRun,
             pulse: moved && t < 1 ? t : -1,
           },

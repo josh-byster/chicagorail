@@ -1,6 +1,7 @@
 /** How the map is drawn: a basemap pared back to land and water, with Metra on top */
 
 import type { ExpressionSpecification, Map as MapLibre } from 'maplibre-gl';
+import { inkOn } from '@/lib/color';
 import { cta, isL, withoutLines } from './cta';
 import { forPill, lies, PLACEMENT } from './labels';
 import { network } from './network';
@@ -68,11 +69,10 @@ const AT_THIS_ZOOM = [
 ] as unknown as ExpressionSpecification;
 
 /**
- * A train as a rounded arrow in its line's colour, pointing north; the map turns it the way it's
- * going. Long and notched, so it can't be read as pointing any other way. When that isn't known it's a dot instead. A gap in the ground's colour sets it off from its
- * line, and from other trains.
+ * A train: the front of one on a tile of its line's colour, like the tiles in the lists. A gap in the
+ * ground's colour sets it off from its line, and from other trains.
  */
-function trainImage(fill: string, ground: string, pointing: boolean) {
+function trainImage(fill: string, ground: string) {
   const ratio = 3;
   const size = 28;
   const canvas = document.createElement('canvas');
@@ -80,17 +80,24 @@ function trainImage(fill: string, ground: string, pointing: boolean) {
   canvas.height = size * ratio;
   const ctx = canvas.getContext('2d')!;
   ctx.scale(ratio, ratio);
-  const shape = new Path2D(pointing ? 'M14 4 L20 23 L14 18.5 L8 23 Z' : 'M9.5 14 a4.5 4.5 0 1 0 9 0 a4.5 4.5 0 1 0 -9 0 Z');
-  ctx.lineJoin = 'round';
-  ctx.lineWidth = 7;
-  ctx.strokeStyle = ground;
-  ctx.stroke(shape);
-  // Stroked in its own colour too, which rounds the corners
-  ctx.lineWidth = 3;
-  ctx.strokeStyle = fill;
-  ctx.stroke(shape);
-  ctx.fillStyle = fill;
-  ctx.fill(shape);
+  const box = (color: string, x: number, y: number, width: number, height: number, radius: number) => {
+    ctx.beginPath();
+    ctx.roundRect(x, y, width, height, radius);
+    ctx.fillStyle = color;
+    ctx.fill();
+  };
+  const ink = inkOn(fill.replace('#', ''));
+  box(ground, 4, 4, 20, 20, 6.5);
+  box(fill, 5.5, 5.5, 17, 17, 5);
+  // The train, its windscreen, headlights and the track under it
+  box(ink, 9.6, 8.6, 8.8, 9, 2.4);
+  box(fill, 11, 10.2, 6, 3.2, 0.8);
+  box(fill, 10.9, 14.7, 1.6, 1.6, 0.8);
+  box(fill, 15.5, 14.7, 1.6, 1.6, 0.8);
+  ctx.lineWidth = 1.2;
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = ink;
+  ctx.stroke(new Path2D('M11.4 18.4 L10.2 20 M16.6 18.4 L17.8 20'));
   return { image: ctx.getImageData(0, 0, canvas.width, canvas.height), pixelRatio: ratio };
 }
 
@@ -196,21 +203,18 @@ export function mapColor(color: string, theme: MapTheme): string {
   return `#${rgb.map((c) => Math.round(c + (toward - c) * amount).toString(16).padStart(2, '0')).join('')}`;
 }
 
-/** Two train images per line, named by its colour: pointing somewhere, or not */
-export const trainImageId = (color: string, pointing: boolean) =>
-  `metra-train-${color.replace('#', '').toUpperCase()}${pointing ? '' : '-dot'}`;
+/** A line's train image, named by its colour */
+export const trainImageId = (color: string) => `metra-train-${color.replace('#', '').toUpperCase()}`;
 
 /** Metra's lines, stations and trains, over a freshly loaded basemap */
 export function addMetraLayers(map: MapLibre, theme: MapTheme): void {
   const ink = INK[theme];
   const ground = GROUND[theme];
   for (const color of new Set([...network.lines.map((l) => l.color), '#71717A'])) {
-    for (const pointing of [true, false]) {
-      const id = trainImageId(color, pointing);
-      if (map.hasImage(id)) map.removeImage(id);
-      const { image, pixelRatio } = trainImage(mapColor(color, theme), ground, pointing);
-      map.addImage(id, image, { pixelRatio });
-    }
+    const id = trainImageId(color);
+    if (map.hasImage(id)) map.removeImage(id);
+    const { image, pixelRatio } = trainImage(mapColor(color, theme), ground);
+    map.addImage(id, image, { pixelRatio });
   }
 
   const pill = pillImage(PILL[theme]);
@@ -495,14 +499,6 @@ export function addMetraLayers(map: MapLibre, theme: MapTheme): void {
       'icon-allow-overlap': true,
       'icon-ignore-placement': true,
       'icon-size': ['interpolate', ['linear'], ['zoom'], 8, 0.9, 13, 1.25],
-      // Along the line as it's drawn at this zoom
-      'icon-rotate': [
-        'step',
-        ['zoom'],
-        ['get', 'heading0'],
-        ...DETAIL.slice(1).flatMap(({ zoom }, i) => [zoom, ['get', `heading${i + 1}`]]),
-      ] as unknown as ExpressionSpecification,
-      'icon-rotation-alignment': 'map',
     },
   });
   // The station under the pointer: a bigger dot, and its name turned into a pill where it stood
