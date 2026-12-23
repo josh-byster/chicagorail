@@ -56,12 +56,12 @@ extension UIColor {
     }
 }
 
-/// Secondary text: gray, or on a line's color and under a tint just fainter
+/// Secondary text: gray, or under a tint just fainter. Not `.secondary`, which in a link is a fainter blue.
 private struct Quiet: ViewModifier {
     @Environment(\.look) private var look
 
     func body(content: Content) -> some View {
-        content.foregroundStyle(look == .color ? AnyShapeStyle(Color.quiet) : AnyShapeStyle(.secondary))
+        content.foregroundStyle(look == .color ? Color.quiet : .primary.opacity(0.65))
     }
 }
 

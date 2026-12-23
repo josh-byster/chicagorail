@@ -62,6 +62,13 @@ test.describe('The next train, when something is wrong', () => {
 });
 
 test.describe('The rest of the day', () => {
+  test('trains that have already left come after every one still to catch', async ({ page }) => {
+    await at(page);
+    await page.goto('/?from=CUS&to=NAPERVILLE');
+    await expect(page.getByRole('region', { name: 'Already left Chicago Union Station' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 3 })).toHaveText(['Next train', 'Later today', /^Already left/]);
+  });
+
   test('shows every later train', async ({ page }) => {
     await at(page);
     // 1303 is canceled and 1305 is next: eleven more BNSF trains, every half hour from 6:30 to 11:30

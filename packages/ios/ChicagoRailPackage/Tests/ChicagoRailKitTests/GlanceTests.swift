@@ -173,9 +173,8 @@ private func freshness(_ entry: GlanceEntry?) -> String? {
 
 @Suite struct GlanceLoaderTests {
     @Test func suggestsRecentStationsThenTheBusiest() {
-        let recents = Data(#"[{"id":"NAPERVILLE","name":"Naperville","lineIDs":[]},{"id":"CUS"},{"id":"GONE"}]"#.utf8)
-        #expect(Station.suggested(recents: recents).map(\.id).prefix(3) == ["NAPERVILLE", "CUS", "OTC"])
-        #expect(Station.suggested(recents: nil).count == 7)
+        #expect(Station.suggested(recents: ["NAPERVILLE", "CUS", "GONE"]).map(\.id).prefix(3) == ["NAPERVILLE", "CUS", "OTC"])
+        #expect(Station.suggested(recents: []).count == 7)
     }
 
     @Test func withoutAnAnswerItKeepsTheLastOne() async throws {

@@ -23,7 +23,7 @@ import { expected, expectedMs, isShifted, nextTrip, rideMinutes, tripTrouble, tr
 import { shortWait } from '@/lib/countdowns';
 import { dayBreak } from '@/lib/dayBreak';
 import { journeyFraction } from '@/lib/trainInfo';
-import { isL } from '@/map/cta';
+import { isL, withoutLines } from '@/map/cta';
 import { trainPath } from '@/lib/links';
 import { cn } from '@/lib/utils';
 import { useFlip } from '@/hooks/useFlip';
@@ -76,8 +76,11 @@ export function TripsResults({
   const openTrain = (trip: DirectTrip) =>
     go(trainPath(trip.trip_id, trip.service_date, contextSearch), { viewTransition: true });
   const onTheWay = underway.length > 0 && (
-    <section aria-label="On their way" className="flex flex-col">
-      <h3 className="px-4 pb-1 text-[13px] font-medium text-muted-foreground">Already on the way</h3>
+    // Last, under everything that can still be caught
+    <section aria-labelledby="left-trains" className="flex flex-col">
+      <h3 id="left-trains" className="px-4 pb-1 text-lg font-semibold tracking-tight">
+        Already left{fromStop && ` ${withoutLines(fromStop.stop_name)}`}
+      </h3>
       {underway.map((trip) => (
         <UnderwayRow key={keyOf(trip)} trip={trip} now={now} onOpen={() => openTrain(trip)} />
       ))}
@@ -102,7 +105,6 @@ export function TripsResults({
     return (
       <div className="flex flex-col gap-3">
         <LineAlerts alerts={alerts} />
-        {onTheWay}
         <Card className="flex flex-col items-center gap-2 px-6 py-10 text-center">
         <div className="mb-1 flex size-10 items-center justify-center rounded-full bg-muted">
           <TrainTrack className="size-5 text-muted-foreground" />
@@ -115,6 +117,7 @@ export function TripsResults({
           You may need to transfer downtown.
         </p>
         </Card>
+        {onTheWay}
       </div>
     );
   }
@@ -125,11 +128,11 @@ export function TripsResults({
     return (
       <div className="flex flex-col gap-3">
         <LineAlerts alerts={alerts} />
-        {onTheWay}
         <div role="status" className="flex flex-col items-start gap-3 text-sm">
           No direct trains on this line for the selected day.
           <Button variant="outline" onClick={() => onRouteChange(undefined)}>Show all lines</Button>
         </div>
+        {onTheWay}
       </div>
     );
   }
@@ -144,7 +147,8 @@ export function TripsResults({
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="-mb-1 flex h-9 items-center justify-between gap-3 pl-4">
+      <div className="-mb-1 flex h-9 items-center justify-between gap-3 px-4">
+        {isToday && next && <h3 className="text-lg font-semibold tracking-tight">Next train</h3>}
         {isToday ? <LiveStatus updatedAt={updatedAt} live={live} /> : <p className="text-sm text-muted-foreground">{dateLabel}</p>}
       </div>
       {lines.length > 1 && (
@@ -168,8 +172,6 @@ export function TripsResults({
         </div>
       )}
 
-      {onTheWay}
-
       {later.length > 0 && (
         <section aria-labelledby="later-trains">
           <div className="flex items-baseline justify-between gap-3 px-4 pb-1">
@@ -184,6 +186,8 @@ export function TripsResults({
           <Later key={routeId} trips={later} after={next} {...rowProps} onOpen={openTrain} />
         </section>
       )}
+
+      {onTheWay}
     </div>
   );
 }

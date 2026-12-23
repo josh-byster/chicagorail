@@ -53,14 +53,15 @@ public struct FollowedTrainTitle: View {
     }
 }
 
-/// How it's running, unless that's already the largest thing.
+/// How it's running, unless that's already the largest thing. An L train isn't called live: nothing updates this by
+/// itself, and it says when it was true.
 public struct FollowedTrainStatus: View {
     private let moment: FollowedTrainMoment
 
     public init(_ moment: FollowedTrainMoment) { self.moment = moment }
 
     public var body: some View {
-        if moment.headline != .words(moment.status.label) {
+        if moment.status != .live, moment.headline != .words(moment.status.label) {
             Text(moment.status.label)
                 .font(.footnote.weight(.bold))
                 .foregroundStyle(Color(moment.status.tone))
@@ -87,7 +88,12 @@ public struct FollowedTrainRide: View {
         VStack(alignment: .leading, spacing: 7) {
             HStack(alignment: .center, spacing: 8) {
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(moment.label).font(.subheadline.weight(.semibold)).lineLimit(2).minimumScaleFactor(0.8)
+                    // One line where it can be: the island has no room for two
+                    ViewThatFits(in: .horizontal) {
+                        Text(moment.label).lineLimit(1)
+                        CompactName(moment.label).lineLimit(size < 42 ? 1 : 2).minimumScaleFactor(0.8)
+                    }
+                    .font(.subheadline.weight(.semibold))
                     Text(moment.asOf).font(.caption.weight(.medium)).lineLimit(1).quiet()
                 }
                 Spacer(minLength: 4)
@@ -134,7 +140,11 @@ public struct FollowedTrainRide: View {
             if let replaced = timing.replacedTime {
                 Text(ChicagoTime.clockDigits(replaced)).strikethrough().fontWeight(.medium).quiet()
             }
-            Text(ChicagoTime.clock(timing.expected)).strikethrough(timing.isOff)
+            if timing.isOff {
+                Text(ChicagoTime.clock(timing.expected)).strikethrough().fontWeight(.medium).quiet()
+            } else {
+                Text(ChicagoTime.clock(timing.expected))
+            }
         }
         .fixedSize()
     }
@@ -144,6 +154,7 @@ public struct FollowedTrainRide: View {
 struct HeadlineText: View {
     let headline: FollowedTrainMoment.Headline
     let size: CGFloat
+    var alignment = Alignment.trailing
 
     var body: some View {
         Group {
@@ -151,9 +162,9 @@ struct HeadlineText: View {
             case .countdown(let date):
                 Text(timerInterval: min(Date(), date)...date, countsDown: true)
                     .monospacedDigit()
-                    .multilineTextAlignment(.trailing)
+                    .multilineTextAlignment(alignment == .center ? .center : .trailing)
                     // It would take all the width there is
-                    .frame(width: size * (date.timeIntervalSinceNow >= 3600 ? 3.7 : 2.7), alignment: .trailing)
+                    .frame(width: size * (date.timeIntervalSinceNow >= 3600 ? 3.7 : 2.7), alignment: alignment)
             case .words(let words):
                 Text(words)
             }
@@ -231,7 +242,7 @@ public struct FollowedTrainIslandWait: View {
         case .words where isAlone:
             Image(systemName: "tram.fill").font(.system(size: size, weight: .semibold))
         default:
-            HeadlineText(headline: moment.headline, size: size)
+            HeadlineText(headline: moment.headline, size: size, alignment: isAlone ? .center : .trailing)
         }
     }
 

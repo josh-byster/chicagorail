@@ -43,7 +43,7 @@ struct StationWidgetView: View {
     private func small(_ moment: GlanceMoment, _ isOffline: Bool) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 6) {
-                Text(entry.place?.name ?? "").font(.footnote.weight(.bold)).lineLimit(1).minimumScaleFactor(0.85)
+                CompactName(entry.place?.name ?? "").font(.footnote.weight(.bold)).lineLimit(1).minimumScaleFactor(0.85)
                 Spacer(minLength: 0)
                 if moment.freshness == .live { FreshnessText(freshness: .live, isOffline: isOffline, isShort: true) }
             }
@@ -53,7 +53,7 @@ struct StationWidgetView: View {
                 HStack(spacing: 10) {
                     LineBar(line: row.train.line)
                     VStack(alignment: .leading, spacing: 0) {
-                        Text(row.train.destination).font(.caption.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
+                        CompactName(row.train.destination).font(.caption.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
                         WaitText(wait: row.wait, size: 28).minimumScaleFactor(0.7).widgetAccentable()
                     }
                 }
@@ -97,7 +97,7 @@ struct StationWidgetView: View {
     private func rows(_ moment: GlanceMoment, _ count: Int) -> some View {
         VStack(spacing: 0) {
             ForEach(moment.rows.prefix(count)) { row in
-                Link(destination: row.link) { BoardRow(row: row) }
+                Link(destination: row.link) { BoardRow(row: row, isLive: moment.freshness == .live) }
                     .frame(minHeight: 34, maxHeight: family == .systemLarge ? 52 : .infinity)
             }
             if family == .systemLarge, moment.rows.count < 6 { Spacer(minLength: 0) }
@@ -108,6 +108,8 @@ struct StationWidgetView: View {
 /// One train on a board: where it goes, its line, how it's running, and how long until it's here.
 struct BoardRow: View {
     let row: GlanceRow
+    /// What the board says of its trains, so that an L train that's only scheduled says so
+    let isLive: Bool
 
     var body: some View {
         HStack(spacing: 11) {
@@ -128,11 +130,8 @@ struct BoardRow: View {
 
     @ViewBuilder private var detail: some View {
         if row.train.isL, !row.train.timing.isOff {
-            HStack(spacing: 5) {
-                if row.isLiveNow { Circle().fill(Color.good).frame(width: 6, height: 6).accessibilityLabel("Live") }
-                Text("\(row.train.line.text)  \(row.then ?? row.clock)")
-            }
-            .font(.caption.weight(.medium)).monospacedDigit().lineLimit(1).quiet()
+            Text("\(row.train.line.text)  \(row.then ?? row.clock)\(isLive && !row.isLiveNow ? "  Scheduled" : "")")
+                .font(.caption.weight(.medium)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.75).quiet()
         } else if case .clock(_, _, let day) = row.wait {
             // The time is already the largest thing
             HStack(spacing: 5) {
