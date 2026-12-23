@@ -8,15 +8,6 @@ import { queries } from '@/lib/queries';
 import { getErrorMessage } from '@/shared/lib';
 import type { Alert, BoardRow, Route } from '@/types/transit';
 
-/** The lines with a train at a station that day, whichever one is being shown */
-function useLinesAt(stopId: string, date: string): Route[] {
-  const { data } = useQuery(queries.board(stopId, date));
-  return useMemo(
-    () => Array.from(new Map((data?.rows ?? []).map((row) => [row.route.route_id, row.route])).values()),
-    [data]
-  );
-}
-
 export interface UseStationBoardResult {
   rows: BoardRow[];
   alerts: Alert[];
@@ -36,17 +27,30 @@ export function useStationBoard(
   stopId: string,
   { date, routeId }: { date: string; routeId?: string }
 ): UseStationBoardResult {
-  const query = useQuery(queries.board(stopId, date, routeId));
+  /** Every line's, for which lines there are */
+  const all = useQuery(queries.board(stopId, date));
+  const one = useQuery({ ...queries.board(stopId, date, routeId), enabled: !!routeId });
+  const query = routeId ? one : all;
+  // One line's trains are among every line's, so they're there while it's asked about by itself
+  const from = query.data ? query : all;
+  const rows = useMemo(() => {
+    const known = from.data?.rows ?? [];
+    return routeId ? known.filter(({ route }) => route.route_id === routeId) : known;
+  }, [from.data, routeId]);
+  const lines = useMemo(
+    () => Array.from(new Map((all.data?.rows ?? []).map((row) => [row.route.route_id, row.route])).values()),
+    [all.data]
+  );
   return {
-    rows: query.data?.rows ?? [],
-    alerts: query.data?.alerts ?? [],
-    lines: useLinesAt(stopId, date),
-    isLoading: query.isLoading,
+    rows,
+    alerts: from.data?.alerts ?? [],
+    lines,
+    isLoading: query.isLoading && rows.length === 0,
     isFetching: query.isFetching,
     isError: query.isError,
     error: query.error ? getErrorMessage(query.error) : null,
-    updatedAt: query.dataUpdatedAt,
-    live: query.data?.realtimeAvailable ?? false,
+    updatedAt: from.dataUpdatedAt,
+    live: from.data?.realtimeAvailable ?? false,
     refetch: query.refetch,
   };
 }
