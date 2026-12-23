@@ -27,7 +27,7 @@ struct StationScreen: View {
                     if isToday { Freshness(answer: board.answer) }
                     Spacer()
                     // With several, the filter names them
-                    if let lines = station?.lineIDs, lines.count == 1 { LinePills(lineIDs: lines) }
+                    if let lines = station?.lineIDs, lines.count == 1 { LineBars(lineIDs: lines) }
                 }
                 choices
                 if let board = board.answer {

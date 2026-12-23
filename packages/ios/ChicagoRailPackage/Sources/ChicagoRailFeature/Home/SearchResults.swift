@@ -73,7 +73,7 @@ struct StationRow: View {
                     if let alias = station.matchedAlias(query) {
                         Text(alias).font(.footnote).foregroundStyle(Palette.quiet)
                     }
-                    LinePills(lineIDs: station.lineIDs)
+                    LineBars(lineIDs: station.lineIDs)
                 }
                 .multilineTextAlignment(.leading)
                 Spacer(minLength: 0)

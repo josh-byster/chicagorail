@@ -10,54 +10,19 @@ struct LineBar: View {
     }
 }
 
-/// The lines at a station, each by name on its color
-struct LinePills: View {
+/// The lines at a station: a small bar of each one's color, then their names
+struct LineBars: View {
     let lineIDs: [String]
-    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
-        Wrapped(spacing: 4) {
-            ForEach(lineIDs.compactMap(Line.bundled(_:))) { line in
-                Text(line.badge)
-                    .font(.caption2.weight(.semibold))
-                    .lineLimit(1)
-                    .padding(.horizontal, 7)
-                    .padding(.vertical, 2.5)
-                    .foregroundStyle(line.color.onGround(scheme).ink.color)
-                    .background(Color(line.color), in: .capsule)
-                    .accessibilityLabel(line.name)
+        let lines = lineIDs.compactMap(Line.bundled(_:))
+        HStack(spacing: 8) {
+            HStack(spacing: 3) {
+                ForEach(lines) { Capsule().fill(Color($0.color)).frame(width: 16, height: 5) }
             }
+            Text(lines.map(\.badge).joined(separator: ", ")).font(.footnote).foregroundStyle(Palette.quiet).lineLimit(2)
         }
-    }
-}
-
-/// Side by side, onto another row when one is full
-private struct Wrapped: Layout {
-    let spacing: Double
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let places = places(subviews, within: proposal.width ?? .infinity)
-        return CGSize(width: places.map(\.maxX).max() ?? 0, height: places.map(\.maxY).max() ?? 0)
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        for (subview, place) in zip(subviews, places(subviews, within: bounds.width)) {
-            subview.place(at: CGPoint(x: bounds.minX + place.minX, y: bounds.minY + place.minY), proposal: .unspecified)
-        }
-    }
-
-    private func places(_ subviews: Subviews, within width: CGFloat) -> [CGRect] {
-        var places: [CGRect] = []
-        for subview in subviews {
-            let size = subview.sizeThatFits(.unspecified)
-            var origin = CGPoint(x: 0, y: 0)
-            if let last = places.last {
-                let fits = last.maxX + spacing + size.width <= width + 0.5
-                origin = fits ? CGPoint(x: last.maxX + spacing, y: last.minY) : CGPoint(x: 0, y: last.maxY + spacing)
-            }
-            places.append(CGRect(origin: origin, size: size))
-        }
-        return places
+        .accessibilityElement(children: .combine)
     }
 }
 

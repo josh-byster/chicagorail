@@ -58,7 +58,7 @@ private struct StationNextRow: View {
         return HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 5) {
                 Text(station.name).font(.callout.weight(.semibold)).lineLimit(2)
-                LinePills(lineIDs: station.lineIDs)
+                LineBars(lineIDs: station.lineIDs)
                 Text(detail(next)).font(.footnote).foregroundStyle(Palette.quiet).lineLimit(1)
             }
             .multilineTextAlignment(.leading)
