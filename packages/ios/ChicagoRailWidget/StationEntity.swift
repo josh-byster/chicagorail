@@ -24,8 +24,8 @@ struct StationQuery: EntityStringQuery {
     }
 
     func suggestedEntities() async throws -> [StationEntity] {
-        let recents = UserDefaults(suiteName: "group.com.chicagorail.app")?.data(forKey: Station.recentsKey)
-        return Station.suggested(recents: recents).map(StationEntity.init)
+        let recents = UserDefaults(suiteName: "group.com.chicagorail.app")?.stringArray(forKey: Station.recentsKey)
+        return Station.suggested(recents: recents ?? []).map(StationEntity.init)
     }
 }
 
