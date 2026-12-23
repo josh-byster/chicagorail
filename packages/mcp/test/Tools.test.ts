@@ -37,7 +37,7 @@ const client = McpTest.makeClient(registrations, {
 type Structured = Record<string, unknown> & {
   readonly trips?: ReadonlyArray<Record<string, unknown>>
   readonly stops?: ReadonlyArray<Record<string, unknown>>
-  readonly candidates?: ReadonlyArray<{ readonly station_id: string }>
+  readonly candidates?: ReadonlyArray<{ readonly station_id: string; readonly lines: ReadonlyArray<string> }>
 }
 
 const call = (name: string, args: Record<string, unknown>) =>
@@ -90,6 +90,8 @@ describe("MCP tools", () => {
       assert.isTrue(isError)
       assert.strictEqual(body["error"], "ambiguous_station")
       assert.isAbove(body.candidates?.length ?? 0, 1)
+      // Names alone don't always tell stations apart
+      assert.deepStrictEqual(body.candidates?.find((c) => c.station_id === "A")?.lines, ["R1", "R2"])
     }).pipe(Effect.scoped))
 
   it.effect("reports an unknown station as an error the model can act on", () =>

@@ -19,7 +19,12 @@ type Wire<S extends { readonly Type: unknown }> = S["Type"]
 export const ToolError = Schema.Struct({
   error: Schema.Literals(["station_not_found", "ambiguous_station", "line_not_found", "trip_not_found", "invalid_request", "unavailable"]),
   message: Schema.String,
-  candidates: Schema.optionalKey(Schema.Array(Schema.Struct({ station_id: Schema.String, name: Schema.String })))
+  candidates: Schema.optionalKey(Schema.Array(Schema.Struct({
+    station_id: Schema.String,
+    name: Schema.String,
+    // Some stations differ only by their line: two are called Lake Forest
+    lines: Schema.Array(Schema.String)
+  })))
 }).annotate({ identifier: "ToolError" })
 type ToolError = typeof ToolError.Type
 
@@ -254,7 +259,7 @@ const toToolError = (e: { readonly _tag: string; readonly message?: string }): T
     case "RouteNotFound":
       return { error: "line_not_found", message: "No Metra line with that id; use list_lines" }
     case "TripNotFound":
-      return { error: "trip_not_found", message: "No Metra train with that trip_id" }
+      return { error: "trip_not_found", message: "No Metra train with that trip_id; get one from next_departures or plan_direct_trip (it isn't the train number)" }
     case "TripNotRunning":
       return { error: "trip_not_found", message: "That train does not run on that service date" }
     case "InvalidRequest":
@@ -286,7 +291,7 @@ export const RailToolkitLayer = RailToolkit.toLayer(Effect.gen(function*() {
     const { stops } = yield* call(rail.schedule.listStops({ query: { q: trimmed, limit: 10 } }))
     const resolved = StationNames.resolve(stops, trimmed, (s) => ({ id: s.stop_id, name: s.name, aliases: s.also_known_as }))
     if (resolved._tag === "One") return resolved.station
-    const candidates = stops.map((s) => ({ station_id: s.stop_id, name: s.name }))
+    const candidates = stops.map((s) => ({ station_id: s.stop_id, name: s.name, lines: s.route_ids }))
     return yield* candidates.length === 0
       ? fail("station_not_found", `No Metra station matches "${input}"; try find_stations with a shorter name`)
       : fail("ambiguous_station", `"${input}" matches several stations; pick one and pass its station_id`, { candidates })
