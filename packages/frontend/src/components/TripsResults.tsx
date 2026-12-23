@@ -227,7 +227,7 @@ function NextTrain({ trip, now, onOpen }: NextTrainProps) {
             {wait ? (
               <span>
                 {wait !== 'Now' && <span className="sr-only">in </span>}
-                <Wait className="text-[40px]">{wait}</Wait>
+                <Wait className="text-[30px]">{wait}</Wait>
               </span>
             ) : (
               <Ticker className="text-lg font-semibold tracking-tight whitespace-nowrap tabular-nums">

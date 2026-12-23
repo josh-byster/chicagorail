@@ -4,7 +4,7 @@ Chicago Rail's website is a live map of Metra and the L with everything else flo
 
 ## Principles
 
-- **The answer is the biggest thing on the screen.** Usually that's a wait ("4 min") or a time. Forms shrink to a line once they've been answered.
+- **The answer is the first thing seen.** Usually that's a wait ("4 min") or a time: semibold, at the right, a step larger than what's around it (30px on the next train, 22px on the rest), never a billboard. Forms shrink to a line once they've been answered.
 - **Flat.** No blur, translucency, gradients, glows or drop shadows to show depth. Surfaces are told apart by their fill and a hairline; the hierarchy comes from size, weight and space.
 - **Line color is an accent, never a fill.** It says which train: a thin bar down the side of a row, a short upright bar beside a line's name, a small bar for each line at a station in a search with their names in plain text after, a progress bar, the stop diagram. No tiles or headings in it; big blocks of it shout, above all in the dark. Only a train marker is filled, on the map and on the stop diagram.
 - **Motion explains a change.** Something moved, arrived, or was touched. Nothing loops except the live dot.
@@ -36,7 +36,7 @@ A plain, heavy C with round ends, like a line on the map: the color of the text 
 - A search opens in place: its box stands where the start's was, beside Back, and only the results come in. Before anything is typed: the stations nearest the rider, once they press for it (where they are never leaves the browser), then recent ones, then all by name. By touch no result looks picked until something is typed.
 - Trips: the next train a rider can actually catch is the one filled card. Canceled trains are quiet rows above it, later ones compact rows. Trains that have already left are one quiet line at the top with how many, which opens to slim progress rows. Any row opens its train. The card is a larger row, not a layout of its own: "5:29 → 5:35 PM", the line and number in gray, and the wait. Only a train off its schedule says so; the time shown is already the live one, so nothing is struck out.
 - A run's progress bar never shows how late it is: the status and the crossed-out time do.
-- Train: the train, where it's going, the next stop and, biggest of all, the wait, with its progress in the line's color. A slim version stays while scrolling. Below it the stops are a line diagram, with the train between the stops it's between. A stop has one time, when the train will really be there.
+- Train: the train, where it's going, the next stop and the wait, with its progress in the line's color. A slim version stays while scrolling. Below it the stops are a line diagram, with the train between the stops it's between. A stop has one time, when the train will really be there.
 
 - While something loads, what stands in for it is exactly as tall, and whatever the last screen already said (which train, where to) shows at once.
 - Line filters are one row to swipe by touch, and wrap only where there's a mouse.

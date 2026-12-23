@@ -155,7 +155,7 @@ export function TrainView({ tripId, serviceDate, onStationSelect, onBack, action
         <dl ref={answer} className="flex flex-col gap-3 pt-1">
           {trip.canceled ? (
             <div role="alert" className="flex flex-col gap-1.5">
-              <dt className="text-[44px] leading-none font-semibold tracking-[-0.045em]">Canceled</dt>
+              <dt className="text-[32px] leading-none font-semibold tracking-tight">Canceled</dt>
               <dd className="text-[15px]">{onL ? 'CTA' : 'Metra'} has canceled this train.</dd>
             </div>
           ) : (
@@ -279,7 +279,7 @@ function SlimAnswer({ main, shown }: { main: Headline; shown: boolean }) {
   );
 }
 
-/** What happens next: the station, and how long until then as the biggest thing on the screen */
+/** What happens next: the station, and how long until then */
 function Answer({ main, children }: { main: Headline; children?: ReactNode }) {
   const name = main.stop ? withoutLines(main.stop.stop.stop_name) : '';
   return (
@@ -292,8 +292,8 @@ function Answer({ main, children }: { main: Headline; children?: ReactNode }) {
         {children}
       </div>
       <dd className="flex shrink-0 items-baseline gap-1.5 leading-none font-semibold tabular-nums">
-        <Ticker className={cn('tracking-[-0.05em]', main.unit === 'min' ? 'text-[72px]' : 'text-[52px]')}>{main.value}</Ticker>
-        {main.unit && <span className="text-xl tracking-tight text-muted-foreground">{main.unit}</span>}
+        <Ticker className="text-[36px] tracking-[-0.04em]">{main.value}</Ticker>
+        {main.unit && <span className="text-base tracking-tight text-muted-foreground">{main.unit}</span>}
       </dd>
     </div>
   );
