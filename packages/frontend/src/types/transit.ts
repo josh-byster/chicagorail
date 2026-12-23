@@ -62,6 +62,8 @@ export interface BoardRow {
   place: string;
   /** About this train, e.g. that it isn't running its whole route */
   alerts: Alert[];
+  /** Which way along its line; on the L, where a train turning short of the end goes the same way as the rest */
+  direction?: 0 | 1 | null;
   /** Toward downtown; when given for both directions, the board splits by it */
   inbound?: boolean;
 }

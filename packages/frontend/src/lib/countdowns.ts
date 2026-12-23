@@ -9,6 +9,9 @@ const MORE = 2;
 /** This far off, a clock time says more than a wait, as on the train's own page */
 const SOON_MINUTES = 60;
 
+/** Around it and back out is one trip, in one direction */
+const LOOP = 'Loop';
+
 const minutesUntil = (time: string, now: number) => Math.floor((Date.parse(time) - now) / 60_000);
 
 /** "Now" / "4 min" for a train soon enough to count down to, else null */
@@ -35,7 +38,11 @@ export function countdowns(rows: readonly BoardRow[], now: number): Countdown[] 
     groups.set(key, [...(groups.get(key) ?? []), row]);
   }
   const minutes = (row: BoardRow) => minutesUntil(expected(row.call), now);
+  // A few trains a day turn short of the end. One hours off is no use beside the next train the same way.
+  const way = (row: BoardRow) => `${row.route.route_id}|${row.direction}|${row.place === LOOP}`;
+  const soonWays = new Set([...groups.values()].filter(([next]) => minutes(next) < SOON_MINUTES).map(([next]) => way(next)));
   return [...groups]
+    .filter(([, [next]]) => minutes(next) < SOON_MINUTES || !soonWays.has(way(next)))
     .map(([key, [next, ...later]]) => {
       const first = minutes(next);
       const soon = later.slice(0, MORE).map(minutes).filter((m) => m < SOON_MINUTES);
@@ -51,12 +58,11 @@ export function countdowns(rows: readonly BoardRow[], now: number): Countdown[] 
 }
 
 /** The same rows with each line's together, as one sign per line */
-export function byLine(board: readonly Countdown[]): { row: Countdown; first: boolean; last: boolean; size: number }[] {
+export function byLine(board: readonly Countdown[]): { row: Countdown; first: boolean; last: boolean }[] {
   const line = (row: Countdown | undefined) => row?.next.route.route_id;
   return board.map((row, i) => ({
     row,
     first: line(board[i - 1]) !== line(row),
     last: line(board[i + 1]) !== line(row),
-    size: board.filter((other) => line(other) === line(row)).length,
   }));
 }
