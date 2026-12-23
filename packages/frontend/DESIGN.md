@@ -25,7 +25,7 @@ A plain, heavy C with round ends, like a line on the map: the color of the text 
 - Start: a search bar (stations, trains and lines), Live trains, Plan a trip, and alerts, quietly. On a phone that's the search bar and then one plain line each (Plan a trip, Live trains with how many, alerts), no cards, forms or carousels: the map above already shows the trains. Hide Live trains when nothing is running.
 - The live list is a screen in the same panel, over the same map. Deeper screens come in from the right, and Back from the left.
 - Plan a trip: From and To, the service day, Find trains. Default to today in Chicago. Show results as soon as both ends are set. The branching lines are decorative and draw once.
-- Once answered, the question is one line beside Back ("Clark/Lake → Anywhere"), each part a button that changes it, with a slim day control under it.
+- Once answered, the question is one line under Back, the full width of what follows ("Clark/Lake → Anywhere"), each part a button that changes it, with a slim day control under it.
 - Station: its name, line filters, then the trains. The big figure is the wait within an hour and the clock time after that; how it's running sits under the destination. The next train gets a larger gray tile.
 - L station: one gray card per line, its color in a bar down the side, with each destination and its wait, "then 11, 19 min" below. A green dot marks a wait counted from where the train really is; without one it's the timetable's.
 - Lists show every train; nothing hides behind "Show more". A round dot only ever means live.
