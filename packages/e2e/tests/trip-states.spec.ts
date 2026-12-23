@@ -62,16 +62,13 @@ test.describe('The next train, when something is wrong', () => {
 });
 
 test.describe('The rest of the day', () => {
-  test('shows five later trains, then all of them on request', async ({ page }) => {
+  test('shows every later train', async ({ page }) => {
     await at(page);
     // 1303 is canceled and 1305 is next: eleven more BNSF trains, every half hour from 6:30 to 11:30
     await page.goto('/?from=CUS&to=AURORA');
     await expect(page.getByText('Last train 11:30 PM')).toBeVisible();
-    await expect(later(page)).toHaveCount(5);
-    await page.getByRole('button', { name: 'Show all 11' }).click();
     await expect(later(page)).toHaveCount(11);
     await expect(later(page).last()).toContainText('11:30 PM');
-    await expect(page.getByRole('button', { name: /^Show all/ })).toHaveCount(0);
   });
 
   test('a later train opens with all its stops, and Back returns to the trip', async ({ page }) => {

@@ -1,51 +1,32 @@
-import { Route as RouteIcon, Search } from 'lucide-react';
+import { ChevronRight, Search } from 'lucide-react';
 import { useNow } from '@/hooks/useNow';
 import type { EntryPoint } from '@/lib/links';
 import { delayLabel, expected, expectedMs } from '@/lib/liveTime';
 import { formatTime, relativeDeparture } from '@/lib/time';
 import { journeyFraction } from '@/lib/trainInfo';
 import { numberOf } from '@/lib/vehicles';
-import type { RunningTrain } from '@/types/transit';
+import type { LiveCall, RunningTrain } from '@/types/transit';
 import { RouteBadge } from './RouteBadge';
 import { RunBar } from './RunBar';
 import { Ticker } from './Ticker';
 import { TrainRow } from './TripPlanner';
-import { Running, SeeAll } from './UpNext';
+import { StatusText } from './Realtime';
 
 /** More than a glance's worth is what "View all" is for */
 const CARDS = 8;
 
-interface SearchBarProps {
-  onEnter: (entry: EntryPoint) => void;
-  /** A way straight to planning, for when the planner itself is further down */
-  planner: boolean;
-}
-
 /** Looks like the search it opens */
-export function SearchBar({ onEnter, planner }: SearchBarProps) {
+export function SearchBar({ onEnter }: { onEnter: (entry: EntryPoint) => void }) {
   return (
-    <div className="flex gap-2">
-      <button
-        type="button"
-        onClick={() => onEnter('station')}
-        aria-label="Station lookup: find a station, or search by train or line"
-        className="pressable flex h-13 min-w-0 flex-1 items-center gap-3 rounded-full bg-card pr-4 pl-4.5 text-left outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50"
-      >
-        <Search className="size-5 shrink-0" />
-        <span className="truncate text-base text-muted-foreground">Station, train or line</span>
-      </button>
-      {planner && (
-        <button
-          type="button"
-          onClick={() => onEnter('trip')}
-          aria-label="Plan a trip"
-          title="Plan a trip"
-          className="pressable flex size-13 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
-        >
-          <RouteIcon className="size-5" />
-        </button>
-      )}
-    </div>
+    <button
+      type="button"
+      onClick={() => onEnter('station')}
+      aria-label="Station lookup: find a station, or search by train or line"
+      className="pressable flex h-13 w-full items-center gap-3 rounded-full bg-card pr-4 pl-4.5 text-left outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50"
+    >
+      <Search className="size-5 shrink-0" />
+      <span className="truncate text-base text-muted-foreground">Station, train or line</span>
+    </button>
   );
 }
 
@@ -71,7 +52,10 @@ export function LiveNow({ trains, rows, onEnter, onOpenTrain }: LiveNowProps) {
         <span aria-hidden="true" className="size-2 animate-livepulse rounded-full bg-success" />
         <span className="text-lg font-semibold tracking-tight">Live trains</span>
         <span className="text-sm font-medium text-muted-foreground tabular-nums">{trains.length}</span>
-        <SeeAll>View all</SeeAll>
+        <span aria-hidden="true" className="ml-auto flex items-center gap-0.5 text-sm font-medium text-muted-foreground">
+          View all
+          <ChevronRight className="size-4 transition-[translate] duration-(--t-quick) group-hover:translate-x-0.5 motion-reduce:transition-none" />
+        </span>
       </button>
       {rows === undefined ? (
         <ul className="no-scrollbar -mx-5 flex snap-x scroll-px-5 gap-2.5 overflow-x-auto px-5">
@@ -122,5 +106,16 @@ function LiveCard({ train, onOpen }: { train: RunningTrain; onOpen: () => void }
         <Ticker className="shrink-0 font-semibold">{wait ?? formatTime(expected(train.arrives))}</Ticker>
       </span>
     </button>
+  );
+}
+
+/** How a train is running: Metra's word, that an L train is really on its way, or only the timetable */
+function Running({ call }: { call: LiveCall }) {
+  if (call.realtime) return <StatusText realtime={call.realtime} className="leading-tight" />;
+  return (
+    <span className="flex items-center gap-1.5 text-[13px] leading-tight text-muted-foreground">
+      {call.live && <span className="size-1.5 rounded-full bg-success" aria-hidden="true" />}
+      {call.live ? 'Live' : 'Scheduled'}
+    </span>
   );
 }

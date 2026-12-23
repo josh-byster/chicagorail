@@ -9,9 +9,9 @@ import { format } from 'date-fns';
 import { Calendar } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { StatusText } from '@/components/Realtime';
-import { RouteDot } from '@/components/RouteBadge';
+import { RouteMark } from '@/components/RouteBadge';
 import { RunBar } from '@/components/RunBar';
-import { StationDots } from '@/components/StationDots';
+import { LineBars } from '@/components/LineBars';
 import { Ticker } from '@/components/Ticker';
 import { useNow } from '@/hooks/useNow';
 import { useStationPicker, type StationField } from '@/hooks/useStationPicker';
@@ -137,7 +137,7 @@ function TripForm({ fromStop, toStop, onClearFrom, onClearTo, onSwap, onEdit }: 
         onOpen={() => openPicker('from')}
         onClear={onClearFrom}
         clearLabel="Clear origin"
-        trailing={fromStop && <span className="hidden @sm:block"><StationDots stopId={fromStop.stop_id} /></span>}
+        trailing={fromStop && <span className="hidden @sm:block"><LineBars stopId={fromStop.stop_id} /></span>}
       />
       <StationField
         label="To"
@@ -332,7 +332,7 @@ export function TrainRowContent({ v }: { v: RunningTrain }) {
         <RunBar className="mt-2 mb-1.5" fraction={progress} color={`#${v.route.route_color}`} />
         <span className="flex items-baseline gap-3 text-[13px] text-muted-foreground">
           <span className="min-w-0 flex-1 truncate">
-            <RouteDot route={v.route} className="mr-1.5 mb-px inline-block" />
+            <RouteMark route={v.route} className="mr-1.5 inline-block align-[-1.5px]" />
             {v.route.route_short_name}
             {next && (
               <>

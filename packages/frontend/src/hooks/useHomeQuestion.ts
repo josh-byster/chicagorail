@@ -6,29 +6,26 @@
  */
 
 import { useCallback, useMemo } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import * as serviceDay from '@/lib/serviceDay';
 import { asking, pathAfter, read, replacesHistory, screen, type HomeEvent, type StationField } from '@/lib/homeQuestion';
 import { chicagoToday } from '@/lib/time';
 import { useRecentStops } from '@/hooks/useRecent';
-import type { NavigationState } from '@/hooks/useScreenMotion';
+import { useSteps } from '@/hooks/useSteps';
 import type { Stop } from '@/types/transit';
 
 export function useHomeQuestion() {
   const [searchParams] = useSearchParams();
-  const navigate = useNavigate();
+  const { go, goBack } = useSteps();
   const { addRecentStop } = useRecentStops();
   const today = chicagoToday();
   const question = useMemo(() => read(searchParams, today), [searchParams, today]);
 
-  // A path rather than just its query, so it's the home page's answer from Saved too
+  // A path rather than just its query, so it's the home page's answer from anywhere
   const dispatch = useCallback(
     (event: HomeEvent) =>
-      navigate(pathAfter(searchParams, event, chicagoToday()), {
-        replace: replacesHistory(event),
-        state: { back: event.type === 'back' || event.type === 'clear' } satisfies NavigationState,
-      }),
-    [navigate, searchParams]
+      go(pathAfter(searchParams, event, chicagoToday()), { replace: replacesHistory(event), back: event.type === 'clear' }),
+    [go, searchParams]
   );
 
   /** A station picked from a search: remembered as recent too */
@@ -51,6 +48,8 @@ export function useHomeQuestion() {
     /** Which station a way in is waiting for */
     asking: asking(question),
     dispatch,
+    /** To where the rider was before this */
+    goBack,
     choose,
     /** The service day, for the calendar */
     selectedDate: useMemo(() => serviceDay.calendarDate(question.date), [question.date]),

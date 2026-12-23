@@ -134,7 +134,6 @@ test.describe('Phone sheet @phone-only', () => {
     await page.goto('/?from=CUS');
     await expect(page.getByRole('list', { name: 'Destination' }).getByRole('listitem').first()).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight)).toBeLessThanOrEqual(0);
-    await page.getByRole('button', { name: 'Show more' }).click();
     await expect(page.getByRole('list', { name: 'Destination' }).getByRole('listitem')).toHaveCount(16);
   });
 });

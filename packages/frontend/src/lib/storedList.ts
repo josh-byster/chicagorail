@@ -1,5 +1,5 @@
 /**
- * A short list kept in this browser, newest first: recent stations, saved trips.
+ * A short list kept in this browser, newest first: recent stations.
  *
  * localStorage is the only copy, so everything showing the list, in this tab
  * or another, shows the same one. Whatever can't be read is left out.

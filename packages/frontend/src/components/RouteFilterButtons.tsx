@@ -1,7 +1,7 @@
 import type { Route } from '@/types/transit';
 import { inkOn } from '@/lib/color';
 import { Chip } from './Chip';
-import { RouteDot } from './RouteBadge';
+import { RouteMark } from './RouteBadge';
 
 interface RouteFilterButtonsProps {
   routes: Route[];
@@ -41,7 +41,7 @@ export function RouteFilterButtons({
               : undefined
           }
         >
-          {selectedRoute !== route.route_id && <RouteDot route={route} />}
+          {selectedRoute !== route.route_id && <RouteMark route={route} />}
           {route.route_short_name}
         </Chip>
       ))}

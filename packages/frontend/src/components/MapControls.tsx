@@ -1,7 +1,6 @@
 /** What floats over the map besides the panel: the name, the tool rail, and the button that puts the panel away */
 
-import { NavLink } from 'react-router-dom';
-import { Bookmark, ChevronLeft, ChevronRight, Map as MapIcon, Moon, Sun } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Map as MapIcon, Moon, Sun } from 'lucide-react';
 import { setDark, useDark } from '@/lib/theme';
 import { cn } from '@/lib/utils';
 import { Logo } from './Logo';
@@ -14,9 +13,6 @@ export function MapTools({ onHideMap, className }: { onHideMap: () => void; clas
   const theme = dark ? 'Light mode' : 'Dark mode';
   return (
     <div className={cn('glass flex flex-col divide-y divide-border overflow-hidden rounded-full [&_svg]:size-[18px]', className)}>
-      <NavLink to="/saved" aria-label="Saved trips" title="Saved trips" className={cn(tool, 'group')}>
-        <Bookmark className="group-aria-[current=page]:fill-current" />
-      </NavLink>
       <button type="button" onClick={() => setDark(!dark)} aria-label={theme} title={theme} className={tool}>
         {dark ? <Sun /> : <Moon />}
       </button>
