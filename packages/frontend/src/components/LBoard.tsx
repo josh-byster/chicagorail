@@ -31,7 +31,7 @@ export function LBoard({ rows, contextSearch }: { rows: BoardRow[]; contextSearc
         <li
           key={key}
           data-flip={key}
-          className={cn('relative flex bg-card transition-colors hover:bg-accent', ROW, first && 'mt-2.5 rounded-t-2xl first:mt-0', last && 'rounded-b-2xl')}
+          className={cn('relative flex bg-card transition-colors hover:bg-accent active:bg-accent', ROW, first && 'mt-2.5 rounded-t-2xl first:mt-0', last && 'rounded-b-2xl')}
         >
           <span
             aria-hidden="true"

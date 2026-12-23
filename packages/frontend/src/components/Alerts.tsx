@@ -36,7 +36,7 @@ export function LineAlerts({ alerts }: { alerts: Alert[] }) {
   return (
     <Card className="gap-0 overflow-hidden p-0">
       <details className="group">
-        <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2.5 rounded-2xl px-4 text-sm font-medium outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden">
+        <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2.5 rounded-2xl px-4 text-sm font-medium outline-none hover:bg-accent active:bg-accent focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden">
           <TriangleAlert className="size-4 text-muted-foreground" aria-hidden="true" />
           {alerts.length} {alerts.length === 1 ? 'alert' : 'alerts'}
           <ChevronDown className="ml-auto size-4 text-muted-foreground transition-[rotate] duration-(--t-quick) group-open:rotate-180 motion-reduce:transition-none" />
@@ -71,7 +71,7 @@ export function ServiceAlerts({ agency, plain = false }: { agency: 'metra' | 'ct
       <details className="group">
         <summary
           className={cn(
-            'flex cursor-pointer list-none items-center rounded-2xl font-medium outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden',
+            'flex cursor-pointer list-none items-center rounded-2xl font-medium outline-none transition-colors hover:bg-accent active:bg-accent focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden',
             plain ? 'min-h-14 gap-3.5 px-2 text-base' : 'min-h-12 gap-2.5 px-4 text-sm'
           )}
         >
@@ -88,7 +88,7 @@ export function ServiceAlerts({ agency, plain = false }: { agency: 'metra' | 'ct
         </summary>
         <ul className="unfold divide-y border-t">
           {alerts.map((alert) => (
-            <li key={alert.id} className="flex flex-col gap-1.5 px-4 py-3.5 text-sm">
+            <li key={alert.id} className={cn('flex flex-col gap-1.5 py-3.5 text-sm', plain ? 'px-2' : 'px-4')}>
               {(alert.aboutTrain || (alert.routes.length > 0 && alert.routes.length <= FEW_LINES)) && (
                 <span className="flex flex-wrap items-center gap-1.5">
                   {alert.routes.length <= FEW_LINES &&

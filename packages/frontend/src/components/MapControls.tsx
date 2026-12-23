@@ -6,7 +6,7 @@ import { cn } from '@/lib/utils';
 import { Logo } from './Logo';
 
 const tool =
-  'flex size-11 items-center justify-center outline-none transition-colors hover:bg-foreground/10 focus-visible:bg-foreground/15';
+  'flex size-11 items-center justify-center outline-none transition-colors hover:bg-foreground/10 active:bg-foreground/15 focus-visible:bg-foreground/15';
 
 export function MapTools({ onHideMap, className }: { onHideMap: () => void; className?: string }) {
   const dark = useDark();
