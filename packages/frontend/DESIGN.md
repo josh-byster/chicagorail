@@ -29,6 +29,7 @@ A plain, heavy C with round ends, like a line on the map: the color of the text 
 - Station: its name, line filters, then the trains. The big figure is the wait within an hour and the clock time after that; how it's running sits under the destination. The next train gets a larger gray tile.
 - L station: one gray card per line, its color in a bar down the side, with each destination and its wait, "then 11, 19 min" below. A green dot marks a wait counted from where the train really is; without one it's the timetable's.
 - Lists show every train; nothing hides behind "Show more". A round dot only ever means live.
+- What couldn't be fetched says so where it would have been, in plain words on a gray tile with Try again (`LoadError`): never a status code, never red.
 - The URL says what's on screen, and Back is the browser's own history (`useSteps`): it goes to the screen the rider was on, past any search that got its answer. Picking a date or line, or swapping a trip, takes the screen's place instead of adding one.
 - A search opens in place: its box stands where the start's was, beside Back, and only the results come in.
 - Trips: the next train a rider can actually catch is the one filled card. Canceled trains are quiet rows above it, trains that have already left slim progress rows under everything that can still be caught, later ones compact rows. Any row opens its train.

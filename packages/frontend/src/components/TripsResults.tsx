@@ -16,6 +16,7 @@ import { DayDivider } from './DayDivider';
 import { Card } from './ui/card';
 import { Button } from './ui/button';
 import { AlertMark, LineAlerts, TrainAlerts } from './Alerts';
+import { LoadError } from './LoadError';
 import { LiveStatus } from './LiveStatus';
 import { useSteps } from '@/hooks/useSteps';
 import { useDirectTrips, useTripsUnderway } from '@/hooks/useTrips';
@@ -91,14 +92,7 @@ export function TripsResults({
 
   // A failed refresh keeps the last answer (and says how old it is); only no answer is an error
   if (!trips && error) {
-    return (
-      <Card className="border border-destructive/40 p-4 text-sm text-destructive" role="alert">
-        <p>{error}</p>
-        <Button className="mt-3" variant="outline" disabled={isFetching} onClick={() => retry()}>
-          {isFetching ? 'Retrying…' : 'Try again'}
-        </Button>
-      </Card>
-    );
+    return <LoadError message={error} onRetry={retry} isRetrying={isFetching} />;
   }
 
   if (!trips) return <TripsLoading />;

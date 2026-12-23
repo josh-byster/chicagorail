@@ -90,6 +90,8 @@ export function StationBoard({
           isLoading={board.isLoading}
           isError={board.isError}
           error={board.error}
+          onRetry={board.refetch}
+          isRetrying={board.isFetching}
           emptyMessage={
             isToday ? 'No more departures from this station today' : 'No departures from this station that day'
           }

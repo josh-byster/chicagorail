@@ -14,6 +14,7 @@ import { ArrowLeft, ChevronDown } from 'lucide-react';
 import type { GetTripDetailsResponse, RealtimePrediction, TripStop } from '@/types/transit';
 import { LineAlerts, TrainAlerts } from '@/components/Alerts';
 import { JourneyBar } from '@/components/JourneyBar';
+import { LoadError } from '@/components/LoadError';
 import { LineBar, TrainMarker } from '@/components/RouteBadge';
 import { Ticker } from '@/components/Ticker';
 import { useFlip } from '@/hooks/useFlip';
@@ -47,7 +48,7 @@ const DRAW_MS = 420;
 export function TrainView({ tripId, serviceDate, onStationSelect, onBack, actions }: TrainViewProps) {
   const now = useNow();
 
-  const { data: trip, isLoading, error, notFound } = useTripDetails(tripId, serviceDate);
+  const { data: trip, isLoading, error, notFound, retry, isFetching } = useTripDetails(tripId, serviceDate);
 
   const number = trip?.train_number;
 
@@ -89,9 +90,13 @@ export function TrainView({ tripId, serviceDate, onStationSelect, onBack, action
             {notFound ? 'Train not found' : 'Can’t show this train'}
           </span>
         }>
-        <p role="alert" className="px-5 pt-6 text-[15px] leading-relaxed text-ink-subtle">
-          {notFound || !error ? 'That train is not in the current schedule. Timetables change, so an old link can stop working.' : error}
-        </p>
+        <div className="px-5 pt-2">
+          {notFound || !error ? (
+            <LoadError message="That train is not in the current schedule. Timetables change, so an old link can stop working." />
+          ) : (
+            <LoadError message={error} onRetry={retry} isRetrying={isFetching} />
+          )}
+        </div>
       </Screen>
     );
   }
