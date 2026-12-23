@@ -26,7 +26,7 @@ describe("trainNumbersIn", () => {
 describe("alerts", () => {
   const t1: Trip = { ...feed.tripsById.get(trip("T1"))!, shortName: "365" }
   const named = alert({ title: "R1 #365 - Will Not Operate", text: "Train #369 will accommodate customers." })
-  const ids = (s: R.Snapshot, day = "2026-11-27", t = t1) => A.forTrain(feed, s, t, date(day)).map((a) => a.id)
+  const ids = (s: R.Snapshot, day = "2026-11-27", t = t1) => A.forTrains(feed, s)(t, date(day)).map((a) => a.id)
 
   it("are about the train in the headline, not the one to take instead", () => {
     assert.deepStrictEqual(ids(snapshot([named])), ["1"])

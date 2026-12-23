@@ -91,7 +91,7 @@ describe("matching trains to trips", () => {
 
 describe("the L's snapshot", () => {
   const board = (snapshot: ReturnType<typeof Cta.snapshotOf>, station: string, clock: string) =>
-    Timetable.stopEvents({ feed, snapshot }, stop(station), "arrival", {
+    Timetable.stopEvents({ feed, snapshot, now: at(DAY, clock) }, stop(station), "arrival", {
       window: { from: at(DAY, clock), to: at(DAY, "18:10") },
       routeId: RouteId.make("Red"),
       limit: 20
@@ -103,7 +103,7 @@ describe("the L's snapshot", () => {
       [trip("9002"), "late", at(DAY, "17:58")],
       [trip("9004"), "scheduled", at(DAY, "18:05")]
     ])
-    const [running] = Timetable.runningTrains({ feed, snapshot })
+    const [running] = Timetable.runningTrains({ feed, snapshot, now: NOW })
     assert.strictEqual(running?.next?.index, 1)
     assert.strictEqual(running?.next?.time.prediction.state, "late")
   })
@@ -111,7 +111,7 @@ describe("the L's snapshot", () => {
   it("leaves out a trip that should be well under way with no train making it, where trains are tracked", () => {
     const list = (snapshot: ReturnType<typeof Cta.snapshotOf>, clock: string) => {
       const now = at(DAY, clock)
-      return Timetable.stopEvents({ feed, snapshot, notRunning: Cta.unseen(feed, snapshot, now) }, stop("41320"), "departure", {
+      return Timetable.stopEvents({ feed, now, snapshot, notRunning: Cta.unseen(feed, snapshot, now) }, stop("41320"), "departure", {
         window: { from: now, to: at("2026-11-28", "02:00") },
         limit: 20
       }).map((e) => e.trip.id)

@@ -1,43 +1,42 @@
 /**
  * Metra's GTFS-realtime feeds (trip updates, vehicle positions and alerts).
  *
- * Fetched on demand and cached for 30 seconds, one fetch at a time. A request
- * that finds the cache stale starts a fetch in the background and waits at
- * most two seconds for it, then answers with what it has: Metra sometimes
- * takes many seconds to answer, and that must not hold up our responses (a
- * fetch that blocked requests timed out the uptime check). Failures
- * back off (15 minutes after an auth rejection, since retrying won't fix
- * credentials). A snapshot older than five minutes is not used: stale
- * predictions are worse than none. Requests never fail because of realtime;
- * they fall back to the schedule and say so in `realtime.available`.
+ * Fetched in the background every 30 seconds, one fetch at a time, so no
+ * request waits for Metra, which often takes seconds to answer. Only just
+ * after startup, before the first fetch is done, does a request wait for it,
+ * and then at most two seconds. Failures back off (15 minutes after an auth
+ * rejection, since retrying won't fix credentials). A snapshot older than five
+ * minutes is not used: stale predictions are worse than none. Requests never
+ * fail because of realtime; they fall back to the schedule and say so in
+ * `realtime.available`.
  */
 import { Realtime, Time } from "@chicagorail/transit"
 import {
+  Cause,
   Clock,
   Config,
   Context,
+  Deferred,
   Duration,
   Effect,
-  Fiber,
   Layer,
   Option,
+  Predicate,
   Redacted,
   Ref,
   Schedule,
-  Schema,
-  Scope,
-  Semaphore
+  Schema
 } from "effect"
 import { HttpClient, HttpClientError, HttpClientRequest } from "effect/http"
 import * as GtfsRt from "./GtfsRt.ts"
 
-const CACHE_TTL = Duration.seconds(30)
+const FETCH_EVERY = Duration.seconds(30)
 const MAX_AGE = Duration.minutes(5)
 const FAILURE_BACKOFF = Duration.minutes(1)
 const AUTH_FAILURE_BACKOFF = Duration.minutes(15)
 const FETCH_TIMEOUT = Duration.seconds(10)
-/** How long a request waits for a fetch it triggered before answering without it */
-const REFRESH_WAIT = Duration.seconds(2)
+/** How long a request waits for the first fetch before answering without it */
+const FIRST_FETCH_WAIT = Duration.seconds(2)
 
 export const RealtimeConfig = Config.all({
   baseUrl: Config.String("METRA_RT_URL").pipe(Config.withDefault("https://gtfspublic.metrarr.com/gtfs/public")),
@@ -68,11 +67,6 @@ export class RealtimeFetchError extends Schema.TaggedError<RealtimeFetchError>()
   status: Schema.optionalKey(Schema.Int)
 }) {}
 
-interface State {
-  readonly snapshot: Option.Option<Realtime.Snapshot>
-  readonly retryAfter: number
-}
-
 export class RealtimeFeed extends Context.Service<RealtimeFeed, {
   readonly configured: boolean
   /** A recent snapshot, or none when unconfigured, failing, or stale */
@@ -95,10 +89,8 @@ export class RealtimeFeed extends Context.Service<RealtimeFeed, {
           "user-agent": "chicagorail-api/1.0 (+https://chicagorail.app)"
         }))
       )
-      const state = yield* Ref.make<State>({ snapshot: Option.none(), retryAfter: 0 })
-      const lock = yield* Semaphore.make(1)
-      // Fetches run in the layer's scope, so they outlive the request that started them
-      const scope = yield* Scope.Scope
+      const latest = yield* Ref.make(Option.none<Realtime.Snapshot>())
+      const fetchedOnce = yield* Deferred.make<void>()
 
       const baseUrl = config.baseUrl.replace(/\/$/, "")
       const fetchFeed = Effect.fnUntraced(
@@ -119,7 +111,8 @@ export class RealtimeFeed extends Context.Service<RealtimeFeed, {
         })
       )
 
-      const refresh = Effect.gen(function*() {
+      /** Fetch once, and say how long to wait before the next */
+      const refresh: Effect.Effect<Duration.Duration> = Effect.gen(function*() {
         // Trip updates are required; the others are extra, so their failure drops only them
         const extra = <A, E extends { readonly message: string }>(what: string, effect: Effect.Effect<A, E>, without: A) =>
           Effect.catch(effect, (e) =>
@@ -141,45 +134,37 @@ export class RealtimeFeed extends Context.Service<RealtimeFeed, {
           vehicles,
           alerts
         }
-        yield* Ref.set(state, { snapshot: Option.some(snapshot), retryAfter: 0 })
+        yield* Ref.set(latest, Option.some(snapshot))
+        return FETCH_EVERY
       }).pipe(
-        Effect.catch((error) =>
-          Effect.gen(function*() {
-            const now = yield* Clock.currentTimeMillis
-            const isAuth = error._tag === "RealtimeFetchError" && (error.status === 401 || error.status === 403)
-            yield* Ref.update(state, (s) => ({
-              ...s,
-              retryAfter: now + Duration.toMillis(isAuth ? AUTH_FAILURE_BACKOFF : FAILURE_BACKOFF)
-            }))
-            yield* Effect.logWarning(
+        // Whatever goes wrong, even in decoding, the next fetch still comes
+        Effect.catchCause((cause) => {
+          const error = Cause.squash(cause)
+          const isAuth = Schema.is(RealtimeFetchError)(error) && (error.status === 401 || error.status === 403)
+          return Effect.as(
+            Effect.logWarning(
               isAuth
                 ? "Metra realtime rejected the credentials; check GTFS_TOKEN / GTFS_AUTH_SCHEME"
                 : "Realtime refresh failed; serving scheduled times",
-              { error: error.message }
-            )
-          })
-        ),
+              { error: Predicate.isError(error) ? error.message : String(error) }
+            ),
+            isAuth ? AUTH_FAILURE_BACKOFF : FAILURE_BACKOFF
+          )
+        }),
         Effect.withSpan("RealtimeFeed.refresh")
       )
 
-      const isFresh = (s: State, now: number) =>
-        Option.exists(s.snapshot, (snap) => now - snap.fetchedAt < Duration.toMillis(CACHE_TTL))
+      yield* refresh.pipe(
+        Effect.tap(Deferred.succeed(fetchedOnce, undefined)),
+        Effect.flatMap(Effect.sleep),
+        Effect.forever,
+        Effect.forkScoped
+      )
 
       const snapshot = Effect.gen(function*() {
+        yield* Effect.timeoutOption(Deferred.await(fetchedOnce), FIRST_FETCH_WAIT)
         const now = yield* Clock.currentTimeMillis
-        const before = yield* Ref.get(state)
-        if (!isFresh(before, now) && now >= before.retryAfter) {
-          const fetching = yield* lock.withPermit(
-            Effect.gen(function*() {
-              // Another fetch may have finished while this one waited for the lock
-              const current = yield* Ref.get(state)
-              if (!isFresh(current, now) && now >= current.retryAfter) yield* refresh
-            })
-          ).pipe(Effect.forkIn(scope))
-          yield* Effect.timeoutOption(Fiber.join(fetching), REFRESH_WAIT)
-        }
-        const after = yield* Ref.get(state)
-        return Option.filter(after.snapshot, (snap) => now - snap.fetchedAt <= Duration.toMillis(MAX_AGE))
+        return Option.filter(yield* Ref.get(latest), (snap) => now - snap.fetchedAt <= Duration.toMillis(MAX_AGE))
       })
 
       return RealtimeFeed.of({ configured: true, snapshot })

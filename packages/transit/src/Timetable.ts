@@ -18,6 +18,8 @@ import type { Instant, ServiceDate } from "./Time.ts"
 
 export interface Timetable {
   readonly feed: Feed
+  /** The moment it's asked about */
+  readonly now: Instant
   /** Empty when realtime is unavailable, so everything comes out "scheduled" */
   readonly snapshot: Realtime.Snapshot
   /** Trips to leave out of lists of trains to catch, because no train is making them */
@@ -41,19 +43,26 @@ export interface LiveCall {
 /** When it is expected: its prediction if there is one, otherwise its schedule */
 export const expected = (time: LiveTime): Instant => Realtime.expectedAt(time.prediction, time.scheduled)
 
-const callAt = (
-  { feed, snapshot }: Timetable,
+/**
+ * The calls of one train on one day, each with how it is running. The stop it
+ * says it's at or heading to goes by that too, so every list and the train
+ * itself give the same time there.
+ */
+const callsOf = (
+  { feed, now, snapshot }: Timetable,
   trip: Trip,
   serviceDate: ServiceDate,
-  index: number,
-  kind: Kind
-): LiveCall => {
+  vehicle = Positions.vehicleFor(feed, snapshot, trip, serviceDate)
+) =>
+(index: number, kind: Kind): LiveCall => {
   const stopTime = trip.stopTimes[index] as StopTime
   return {
     stopTime,
     time: {
       scheduled: Time.instantOf(serviceDate, stopTime[kind], feed.timeZone),
-      prediction: Realtime.predict(feed, snapshot, trip, serviceDate, index, kind)
+      prediction: vehicle !== undefined && index === vehicle.stopIndex
+        ? Realtime.predictWhereItIs(feed, snapshot, trip, serviceDate, index, kind, { now, seenAt: vehicle.vehicle.timestamp })
+        : Realtime.predict(feed, snapshot, trip, serviceDate, index, kind)
     }
   }
 }
@@ -134,13 +143,14 @@ export const stopEvents = (
     routeId: query.routeId,
     limit: Number.POSITIVE_INFINITY
   })
+  const alertsOf = Alerts.forTrains(timetable.feed, timetable.snapshot)
   return asExpected(
     timetable,
     scheduled.map(({ index, serviceDate, trip }) => ({
       trip,
       serviceDate,
-      alerts: Alerts.forTrain(timetable.feed, timetable.snapshot, trip, serviceDate),
-      ...callAt(timetable, trip, serviceDate, index, kind)
+      alerts: alertsOf(trip, serviceDate),
+      ...callsOf(timetable, trip, serviceDate)(index, kind)
     })),
     (e) => e.time,
     query
@@ -162,23 +172,28 @@ export const directTrips = (
   origin: StopId,
   destination: StopId,
   query: When & { readonly limit: number }
-): ReadonlyArray<DirectTrip> =>
-  asExpected(
+): ReadonlyArray<DirectTrip> => {
+  const alertsOf = Alerts.forTrains(timetable.feed, timetable.snapshot)
+  return asExpected(
     timetable,
     Queries.directTrips(timetable.feed, origin, destination, {
       window: widen(query.window),
       limit: Number.POSITIVE_INFINITY
-    }).map(({ fromIndex, serviceDate, toIndex, trip }) => ({
-      trip,
-      serviceDate,
-      departure: callAt(timetable, trip, serviceDate, fromIndex, "departure"),
-      arrival: callAt(timetable, trip, serviceDate, toIndex, "arrival"),
-      stopsBetween: toIndex - fromIndex - 1,
-      alerts: Alerts.forTrain(timetable.feed, timetable.snapshot, trip, serviceDate)
-    })),
+    }).map(({ fromIndex, serviceDate, toIndex, trip }) => {
+      const callAt = callsOf(timetable, trip, serviceDate)
+      return {
+        trip,
+        serviceDate,
+        departure: callAt(fromIndex, "departure"),
+        arrival: callAt(toIndex, "arrival"),
+        stopsBetween: toIndex - fromIndex - 1,
+        alerts: alertsOf(trip, serviceDate)
+      }
+    }),
     (t) => t.departure.time,
     query
   )
+}
 
 /** One stop of a train run */
 export interface RunCall {
@@ -241,26 +256,26 @@ export interface TrainRun {
 export const trainRun = (
   timetable: Timetable,
   tripId: TripId,
-  serviceDate: ServiceDate,
-  at: Instant
+  serviceDate: ServiceDate
 ): Result.Result<TrainRun, Queries.TripNotFound | Queries.TripNotRunning> => {
-  const { feed, snapshot } = timetable
+  const { feed, now, snapshot } = timetable
   return Result.map(Queries.tripInstance(feed, tripId, serviceDate), ({ calls: stops, trip }) => {
     const canceled = Realtime.updateFor(feed, snapshot, trip, serviceDate)?.canceled === true
+    const vehicle = Positions.vehicleFor(feed, snapshot, trip, serviceDate)
+    const callAt = callsOf(timetable, trip, serviceDate, vehicle)
     const calls = stops.map(({ index, stopTime }): RunCall => {
-      const arrival = callAt(timetable, trip, serviceDate, index, "arrival").time
-      const departure = callAt(timetable, trip, serviceDate, index, "departure").time
+      const arrival = callAt(index, "arrival").time
+      const departure = callAt(index, "departure").time
       return { stopTime, arrival, departure, time: index === 0 ? departure : arrival }
     })
-    const vehicle = Positions.vehicleFor(feed, snapshot, trip, serviceDate)
     return {
       trip,
       serviceDate,
       canceled,
       calls,
       vehicle,
-      progress: progressOf(canceled, calls, vehicle, at),
-      alerts: Alerts.forTrain(feed, snapshot, trip, serviceDate),
+      progress: progressOf(canceled, calls, vehicle, now),
+      alerts: Alerts.forTrains(feed, snapshot)(trip, serviceDate),
       lineAlerts: Alerts.forLines(
         feed,
         snapshot,
@@ -289,18 +304,17 @@ export const lineAlerts = (
  */
 export const currentTrainRun = (
   timetable: Timetable,
-  tripId: TripId,
-  at: Instant
+  tripId: TripId
 ): Result.Result<TrainRun, Queries.TripNotFound | Queries.TripNotRunning> => {
-  const { feed } = timetable
-  const today = Time.localDateOf(at, feed.timeZone)
+  const { feed, now } = timetable
+  const today = Time.localDateOf(now, feed.timeZone)
   const yesterday = Time.addDays(today, -1)
   const trip = feed.tripsById.get(tripId)
   const ranYesterday = trip !== undefined && runsOn(feed, trip, yesterday)
   const runsToday = trip !== undefined && runsOn(feed, trip, today)
   const stillOut = ranYesterday &&
-    expected(callAt(timetable, trip, yesterday, trip.stopTimes.length - 1, "arrival").time) >= at
-  return trainRun(timetable, tripId, stillOut || (ranYesterday && !runsToday) ? yesterday : today, at)
+    expected(callsOf(timetable, trip, yesterday)(trip.stopTimes.length - 1, "arrival").time) >= now
+  return trainRun(timetable, tripId, stillOut || (ranYesterday && !runsToday) ? yesterday : today)
 }
 
 /** A train reporting its position right now */
@@ -315,13 +329,15 @@ export interface RunningTrain {
 }
 
 export const runningTrains = (timetable: Timetable): ReadonlyArray<RunningTrain> =>
-  Positions.vehiclesInService(timetable.feed, timetable.snapshot).map(({ serviceDate, stopIndex, trip, vehicle }) => ({
-    trip,
-    serviceDate,
-    vehicle,
-    next: stopIndex === undefined
-      ? undefined
-      : { index: stopIndex, ...callAt(timetable, trip, serviceDate, stopIndex, "arrival") },
-    origin: callAt(timetable, trip, serviceDate, 0, "departure"),
-    destination: callAt(timetable, trip, serviceDate, trip.stopTimes.length - 1, "arrival")
-  }))
+  Positions.vehiclesInService(timetable.feed, timetable.snapshot).map((running) => {
+    const { serviceDate, stopIndex, trip, vehicle } = running
+    const callAt = callsOf(timetable, trip, serviceDate, running)
+    return {
+      trip,
+      serviceDate,
+      vehicle,
+      next: stopIndex === undefined ? undefined : { index: stopIndex, ...callAt(stopIndex, "arrival") },
+      origin: callAt(0, "departure"),
+      destination: callAt(trip.stopTimes.length - 1, "arrival")
+    }
+  })
