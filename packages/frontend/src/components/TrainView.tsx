@@ -8,6 +8,7 @@
  * schedule and says so.
  */
 
+import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { ArrowLeft, ChevronDown } from 'lucide-react';
 import type { GetTripDetailsResponse, RealtimePrediction, TripStop } from '@/types/transit';
@@ -22,6 +23,7 @@ import { useTripDetails } from '@/hooks/useTripDetails';
 import { inkOn } from '@/lib/color';
 import { StatusText } from '@/components/Realtime';
 import { expected, isOff, isShifted } from '@/lib/liveTime';
+import { knownTrain, type KnownTrain } from '@/lib/knownTrain';
 import * as serviceDay from '@/lib/serviceDay';
 import { formatTime, relativeDeparture } from '@/lib/time';
 import { foldedStops, headline, placeBetween, type Headline, type Place } from '@/lib/trainInfo';
@@ -66,13 +68,16 @@ export function TrainView({ tripId, serviceDate, onStationSelect, onBack, action
   const answer = useRef<HTMLDListElement>(null);
   const scrolled = useScrolledPast(answer, !!trip);
 
-  const color = trip ? `#${trip.route.route_color}` : 'var(--muted)';
+  const client = useQueryClient();
+  const known = isLoading ? knownTrain(client, tripId) : null;
+  const route = trip?.route ?? known?.route;
+  const color = route ? `#${route.route_color}` : 'var(--muted)';
   const frame = { style: { '--line': color } as CSSProperties, onBack, actions };
 
   if (isLoading) {
     return (
-      <Screen {...frame}>
-        <LoadingTrain />
+      <Screen {...frame} title={known && <KnownTitle train={known} />}>
+        <LoadingTrain goingTo={known?.goingTo} />
       </Screen>
     );
   }
@@ -482,31 +487,52 @@ function StopDot({ isMain, quiet, color }: { isMain: boolean; quiet: boolean; co
 }
 
 /** The same shape as a train, still, until there is one */
-function LoadingTrain() {
+/** The bar at the top, from what the list this was opened from said */
+function KnownTitle({ train: { route, number } }: { train: KnownTrain }) {
+  const onL = cta.lineById.has(route.route_id);
   return (
-    <div role="status" aria-label="Loading train" className="trip-loading flex flex-col [--muted:color-mix(in_oklab,var(--card),var(--foreground)_9%)]">
+    <>
+      <LineBar route={route} className="h-9" />
+      <span className="flex min-w-0 flex-1 flex-col leading-tight">
+        <span className="truncate text-[17px] font-semibold tracking-tight tabular-nums">
+          {number ? `Train ${number}` : onL ? route.route_long_name : <Bar className="trip-loading my-0.5 h-[17px] w-24" />}
+        </span>
+        {!onL && <span className="truncate text-[13px] text-muted-foreground">{route.route_long_name}</span>}
+      </span>
+    </>
+  );
+}
+
+/** As tall as what it stands in for, so nothing moves when that comes */
+function LoadingTrain({ goingTo }: { goingTo?: string }) {
+  return (
+    <div role="status" aria-label="Loading train" className="flex flex-col">
       <div className="flex flex-col gap-5 px-5 pt-2">
-        <div className="flex flex-col gap-2.5">
-          <Bar className="h-7 w-40" />
-          <Bar className="h-3.5 w-52" />
+        <div className="flex flex-col gap-1">
+          {goingTo ? (
+            <h1 className="text-[28px] leading-8 font-semibold tracking-[-0.025em] text-balance break-words">{goingTo}</h1>
+          ) : (
+            <Bar className="trip-loading h-8 w-40" />
+          )}
+          <Bar className="trip-loading my-1 h-3.5 w-36" />
         </div>
-        <div className="flex items-end justify-between pt-1">
+        <div className="trip-loading flex h-[82px] items-end justify-between pt-1">
           <div className="flex flex-col gap-2.5 pb-1">
             <Bar className="h-3.5 w-16" />
-            <Bar className="h-6 w-32" />
-            <Bar className="h-4 w-20" />
+            <Bar className="h-5 w-32" />
+            <Bar className="h-3.5 w-20" />
           </div>
-          <Bar className="h-16 w-28 rounded-2xl" />
+          <Bar className="h-12 w-24" />
         </div>
-        <div className="flex flex-col gap-3 pb-0.5">
-          <Bar className="h-2 rounded-full" />
+        <div className="trip-loading flex flex-col gap-3 pt-0.5">
+          <Bar className="h-1.5 rounded-full" />
           <div className="flex justify-between">
             <Bar className="h-3.5 w-16" />
             <Bar className="h-3.5 w-16" />
           </div>
         </div>
       </div>
-      <div className="relative flex flex-col px-5 pt-5">
+      <div className="trip-loading relative flex flex-col px-5 pt-5">
         <span className="absolute top-11 bottom-6 left-[29px] w-2.5 bg-muted" />
         {[36, 24, 32, 20, 28].map((width, i) => (
           <div key={i} className="flex h-12 items-center justify-between pr-3 pl-12">
@@ -519,7 +545,7 @@ function LoadingTrain() {
   );
 }
 
-const Bar = ({ className }: { className: string }) => <span className={cn('block rounded-md bg-(--muted)', className)} />;
+const Bar = ({ className }: { className: string }) => <span className={cn('block rounded-md bg-muted', className)} />;
 
 /** Whether an element has gone up under the bar at the top of whatever scrolls it */
 function useScrolledPast(ref: React.RefObject<HTMLElement | null>, ready: boolean): boolean {
