@@ -53,13 +53,14 @@ extension Countdown {
 }
 
 extension Trip {
-    /// "Train 1265, leaves 5:12 PM, in 3 minutes, 2 minutes late, arrives 5:53 PM"
+    /// "Train 1265, departs 5:12 PM, in 3 minutes, 2 minutes late, scheduled 5:10 PM, arrives 5:53 PM"
     public func spoken(now: Date?) -> String {
         sentence(
             train.title(on: line),
-            "leaves \(ChicagoTime.clock(departure.expected))",
+            "departs \(ChicagoTime.clock(departure.expected))",
             trouble == nil ? now.map { departure.wait(now: $0).spoken } : nil,
             status.spoken,
+            trouble == nil ? departure.replacedTime.map { "scheduled \(ChicagoTime.clock($0))" } : nil,
             trouble == nil ? "arrives \(ChicagoTime.clock(arrival.expected))" : nil
         )
     }
@@ -69,13 +70,14 @@ extension Trip {
 }
 
 extension Vehicle {
-    /// "Train 1251 to Aurora, next stop Western Springs in 2 minutes, 22 minutes late"
+    /// "Train 1251 to Aurora, next stop Western Springs in 1 minute, arrives 5:57 PM, 22 minutes late"
     public func spoken(now: Date) -> String {
         sentence(
             "\(title) to \(train.headsign)",
             nextStop.map { stop in
                 "next stop \(stop.shortName)" + (nextTiming.map { " \($0.wait(now: now).spoken)" } ?? "")
             },
+            "arrives \(ChicagoTime.clock(arrives.expected))",
             status.spoken
         )
     }

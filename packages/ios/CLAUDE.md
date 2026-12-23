@@ -9,6 +9,7 @@ Read `README.md` for the layout, the root `CLAUDE.md` for the correctness rules 
 - An L train is coming or scheduled, never late or on time.
 - Trains open by `RunID`.
 - On a trip, the trains that have left are one folded line at the top, then the next train, then later ones.
+- A row about a train is quiet: its line's color only in its `LineBar`, one time, and how it's running only when it's off schedule. A progress bar is for a train's own screen and the ones already on the way.
 - Lists of trains show every train. A round dot only ever means live; a line is a small bar: `LineBar` beside what's about one, `LineBars` for a station's.
 - Flat: colors from `Palette`, no gradients, materials, blur or shadows. A line's color is only ever a thin accent (`LineBar`, `LineBars`, `RunBar`, the stop diagram): never a filled block, badge or header, and never behind text. Only a train's marker on a line is a small tile. How a train is running is colored text, not a pill.
 - The start page is search and a line for each other way in. Going somewhere from a screen, the map included, adds to the path so that Back returns; only a link starts over.

@@ -38,7 +38,7 @@ final class ChicagoRailUITests: XCTestCase {
         attach("station-l")
 
         open("?from=CUS&to=NAPERVILLE", look)
-        seeRow("Next: Train 1265, leaves 5:12 PM, in 3 minutes, 2 minutes late")
+        seeRow("Next: Train 1265, departs 5:12 PM, in 3 minutes, 2 minutes late")
         attach("trip")
 
         open("?train=BNSF_BN1251_V2_B&service_date=2026-12-23", look)

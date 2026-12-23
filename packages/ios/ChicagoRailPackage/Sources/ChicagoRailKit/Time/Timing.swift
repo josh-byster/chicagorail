@@ -82,6 +82,10 @@ public enum RunningStatus: Hashable, Codable, Sendable {
     /// From live word of the train, rather than its timetable
     public var isLive: Bool { self != .scheduled }
 
+    public var isLate: Bool {
+        if case .late = self { true } else { false }
+    }
+
     /// Worth saying on a crowded board, where a train running as planned needs no comment
     public var isNews: Bool {
         switch self {

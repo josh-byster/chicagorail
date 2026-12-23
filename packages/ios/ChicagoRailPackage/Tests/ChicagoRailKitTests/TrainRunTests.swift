@@ -114,6 +114,40 @@ import Testing
         #expect(try await api.vehicles(onLine: "BNSF").vehicles.allSatisfy { $0.line.id == "BNSF" })
     }
 
+    @Test func aRowSaysWhereATrainIsNow() async throws {
+        let list = try await api.vehicles(.metra).vehicles
+        let train = try #require(list.first { $0.train.number == "1251" })
+        #expect(train.details(now: Fixtures.now) == "BNSF 1251 · Western Springs in 1 min")
+        #expect(train.details(now: Fixtures.now.adding(minutes: 1)) == "BNSF 1251 · Western Springs now")
+        #expect(train.spoken(now: Fixtures.now) == "Train 1251 to Aurora, next stop Western Springs in 1 minute, arrives 5:57 PM, 22 minutes late")
+        let ending = try #require(list.first { $0.train.number == "1257" })
+        #expect(ending.details(now: Fixtures.now) == "BNSF 1257 · Arriving in 1 min")
+    }
+
+    /// The minutes late are beside the time it gets in, so they're about that
+    @Test func howItRunsIsAboutWhereItEnds() throws {
+        func vehicle(next: String, last: String) throws -> Vehicle {
+            func call(_ minutes: Int, _ realtime: String) -> String {
+                #"{"stop_sequence": 1, "scheduled": "2026-12-23T17:\#(minutes):00-06:00", "realtime": \#(realtime)}"#
+            }
+            let json = #"""
+            {"trip": {"trip_id": "T", "route_id": "BNSF", "short_name": "1", "headsign": "Aurora", "direction": "outbound",
+              "origin": {"stop_id": "CUS", "name": "Chicago Union Station"}, "destination": {"stop_id": "AURORA", "name": "Aurora"}},
+             "route": {"route_id": "BNSF", "name": "Burlington Northern", "short_name": "BNSF", "long_name": "Burlington Northern", "color": "29C233", "text_color": "000000"},
+             "service_date": "2026-12-23",
+             "position": {"lat": 41.8, "lon": -88, "bearing": null, "current_status": "in_transit_to", "measured_at": "2026-12-23T17:08:00-06:00"},
+             "stop": {"stop_id": "LISLE", "name": "Lisle"}, "stop_arrival": \#(call(20, next)),
+             "origin_departure": \#(call(10, last)), "destination_arrival": \#(call(40, last))}
+            """#
+            return try JSONDecoder.rail.decode(Vehicle.self, from: Data(json.utf8))
+        }
+        let late = #"{"state": "late", "delay_seconds": 240, "predicted": "2026-12-23T17:24:00-06:00"}"#
+        let onTime = #"{"state": "on_time", "delay_seconds": 0, "predicted": "2026-12-23T17:40:00-06:00"}"#
+        let unknown = #"{"state": "scheduled", "delay_seconds": null, "predicted": null}"#
+        #expect(try vehicle(next: late, last: onTime).status == .onTime)
+        #expect(try vehicle(next: late, last: unknown).status == .late(minutes: 4))
+    }
+
     @Test func theLOnlySaysWhenTheyAreComing() async throws {
         let list = try await api.vehicles(.cta)
         #expect(!list.vehicles.isEmpty)

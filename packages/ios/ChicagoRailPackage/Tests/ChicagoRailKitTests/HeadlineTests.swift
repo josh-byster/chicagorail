@@ -35,8 +35,8 @@ import Testing
             $0.spoken(now: Fixtures.now) == "Train 1251 to Aurora, BNSF, 5:40 PM, in 31 minutes, 22 minutes late"
         })
         let trips = try await api.trips(from: "CUS", to: "NAPERVILLE")
-        #expect(trips.trips[0].spoken(now: Fixtures.now).hasPrefix("Train 1265, leaves 5:12 PM, in 3 minutes, 2 minutes late, arrives"))
-        #expect(trips.trips[1].spoken(now: Fixtures.now) == "Train 1267, leaves 5:20 PM, canceled")
+        #expect(trips.trips[0].spoken(now: Fixtures.now).hasPrefix("Train 1265, departs 5:12 PM, in 3 minutes, 2 minutes late, scheduled 5:10 PM, arrives"))
+        #expect(trips.trips[1].spoken(now: Fixtures.now) == "Train 1267, departs 5:20 PM, canceled")
         #expect(Wait(until: Fixtures.now.adding(minutes: 61), now: Fixtures.now).spoken == "in 1 hour 1 minute")
         // The L is never said to be late, or on time
         let l = try await api.board(at: Fixtures.clarkLake)

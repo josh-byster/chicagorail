@@ -22,8 +22,17 @@ public struct Vehicle: Hashable, Sendable, Identifiable {
     public var journey: Journey { Journey(departs: departs, arrives: arrives) }
     public var nextIsLast: Bool { nextStop?.id == train.destination.id }
 
-    /// How it's running at its next stop; `.scheduled` when that isn't known
-    public var status: RunningStatus { nextTiming?.status ?? .scheduled }
+    /// How it's running where it ends, whose time is beside it; at its next stop when there's no live word of that
+    public var status: RunningStatus { arrives.status.isLive ? arrives.status : nextTiming?.status ?? .scheduled }
+
+    /// "BNSF 1251 · Western Springs in 2 min", or "BNSF 1251 · Arriving in 1 min" when only its last stop is left
+    public func details(now: Date) -> String {
+        let name = train.label(on: line)
+        guard let nextStop else { return name }
+        let place = nextIsLast ? "Arriving" : nextStop.shortName
+        guard let wait = nextTiming?.wait(now: now) else { return nextIsLast ? name : "\(name) · \(place)" }
+        return "\(name) · \(place) \(wait.isNow ? "now" : wait.phrase)"
+    }
 
     /// "Train 1251", or "Red Line" on the L
     public var title: String { train.title(on: line) }

@@ -62,7 +62,7 @@ struct LiveTrains: View {
     }
 }
 
-/// A train under way: where it's going and how far along it is
+/// A train under way: where it's going, when it gets there and where it is now
 struct LiveTrainRow: View {
     let vehicle: Vehicle
 
@@ -77,36 +77,26 @@ struct LiveTrainRow: View {
     private func content(_ now: Date) -> some View {
         HStack(spacing: 14) {
             LineBar(line: vehicle.line)
-            VStack(alignment: .leading, spacing: 5) {
+            VStack(alignment: .leading, spacing: 3) {
                 Sides(alignment: .firstTextBaseline) {
-                    title.font(.callout.weight(.semibold)).lineLimit(1)
+                    Text(vehicle.train.headsign).lineLimit(1)
                 } trailing: {
-                    Ticking(ChicagoTime.clock(vehicle.arrives.expected)).font(.callout.weight(.semibold))
+                    Ticking(ChicagoTime.clockDigits(vehicle.arrives.expected))
                 }
-                RunBar(fraction: vehicle.journey.fraction(now: now), color: Color(vehicle.line.color))
-                Sides {
-                    Text(next(now)).foregroundStyle(Palette.quiet).lineLimit(1)
+                .font(.callout.weight(.semibold))
+                Sides(alignment: .firstTextBaseline) {
+                    Text(vehicle.details(now: now)).foregroundStyle(Palette.quiet).lineLimit(2)
                 } trailing: {
-                    StatusText(status: vehicle.status)
+                    if vehicle.status.isLate { StatusText(status: vehicle.status) }
                 }
                 .font(.footnote)
             }
+            .multilineTextAlignment(.leading)
         }
         .fixedSize(horizontal: false, vertical: true)
-        .padding(.vertical, 10)
+        .padding(.vertical, 11)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(vehicle.spoken(now: now))
-    }
-
-    private var title: Text {
-        guard let number = vehicle.train.number else { return Text("\(vehicle.line.badge) to \(vehicle.train.headsign)") }
-        return Text(number) + Text(" to ").fontWeight(.regular).foregroundStyle(Palette.quiet) + Text(vehicle.train.headsign)
-    }
-
-    private func next(_ now: Date) -> String {
-        guard let stop = vehicle.nextStop else { return vehicle.line.badge }
-        let wait = vehicle.nextTiming.map { $0.wait(now: now) }
-        return "\(vehicle.line.badge) · \(stop.shortName)" + (wait.map { $0.isNow ? " now" : " \($0.phrase)" } ?? "")
     }
 }
 
