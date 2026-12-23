@@ -7,8 +7,10 @@
  * on screen.
  */
 
-import { queryOptions } from '@tanstack/react-query';
+import { queryOptions, replaceEqualDeep } from '@tanstack/react-query';
+import type { GetTripDetailsResponse } from '@/types/transit';
 import { api } from './api';
+import { withLastWord } from './trainInfo';
 
 const SCHEDULE = { staleTime: 5 * 60_000 };
 const LIVE = { staleTime: 10_000, refetchInterval: 30_000 };
@@ -76,6 +78,11 @@ export const queries = {
       ...LIVE,
       queryKey: ['train', tripId, serviceDate],
       queryFn: ({ signal }) => api.getTripDetails(tripId, serviceDate, { signal }),
+      structuralSharing: (before, trip) =>
+        replaceEqualDeep(
+          before,
+          withLastWord(before as GetTripDetailsResponse | undefined, trip as GetTripDetailsResponse, Date.now())
+        ),
       enabled: !!tripId,
     }),
 

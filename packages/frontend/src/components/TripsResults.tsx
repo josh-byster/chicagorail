@@ -63,7 +63,7 @@ export function TripsResults({
   contextSearch,
 }: TripsResultsProps) {
   const { go } = useSteps();
-  const { trips, alerts, error, updatedAt, live, retry, isFetching } = useDirectTrips(from, to, date);
+  const { trips, alerts, error, refused, updatedAt, live, retry, isFetching } = useDirectTrips(from, to, date);
   const now = useNow();
   const next = trips
     ? nextTrip(trips.filter((t) => !routeId || t.route.route_id === routeId), isToday ? now : -Infinity)
@@ -85,9 +85,11 @@ export function TripsResults({
     return (
       <Card className="border border-destructive/40 p-4 text-sm text-destructive" role="alert">
         <p>{error}</p>
-        <Button className="mt-3" variant="outline" disabled={isFetching} onClick={() => retry()}>
-          {isFetching ? 'Retrying…' : 'Try again'}
-        </Button>
+        {!refused && (
+          <Button className="mt-3" variant="outline" disabled={isFetching} onClick={() => retry()}>
+            {isFetching ? 'Retrying…' : 'Try again'}
+          </Button>
+        )}
       </Card>
     );
   }
@@ -108,7 +110,7 @@ export function TripsResults({
         <p className="max-w-sm text-sm text-muted-foreground">
           {isToday
             ? 'No more trains run straight through between these stations today.'
-            : `Nothing runs straight through between these stations ${dateLabel.toLowerCase()}.`}{' '}
+            : `Nothing runs straight through between these stations ${dateLabel === 'Tomorrow' ? 'tomorrow' : `on ${dateLabel}`}.`}{' '}
           You may need to transfer downtown.
         </p>
         </Card>
@@ -135,7 +137,7 @@ export function TripsResults({
   const at = next ? shown.indexOf(next) : shown.length;
   const missed = shown.slice(0, at).filter((t) => tripTrouble(t) !== null);
   const later = shown.slice(at + 1);
-  const lastTrip = shown[shown.length - 1];
+  const lastTrip = shown.filter((trip) => tripTrouble(trip) === null).pop();
   const places = { origin: fromStop?.stop_name, destination: toStop?.stop_name };
   const rowProps = { oneLine: lines.length === 1, now: isToday ? now : null, places };
 
@@ -165,6 +167,10 @@ export function TripsResults({
           )}
           {next && <NextTrain key={keyOf(next)} trip={next} now={isToday ? now : null} onOpen={() => openTrain(next)} />}
         </div>
+      )}
+
+      {!next && missed.length === 0 && (
+        <Card className="px-6 py-10 text-center text-sm text-muted-foreground">No more trains between these stations today</Card>
       )}
 
       {later.length > 0 && (

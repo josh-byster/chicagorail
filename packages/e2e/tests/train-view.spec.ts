@@ -3,7 +3,8 @@
  * station, the way back, and the map following the train.
  */
 import type { Page } from '@playwright/test';
-import { at, expect, test, chicago } from './support.ts';
+import { FRIDAY_5PM } from '../src/scenarios.ts';
+import { at, expect, switchTo, test, chicago } from './support.ts';
 
 const open = (page: Page, trip: string) => page.goto(`/?train=${trip}&service_date=2026-11-27`);
 /** The train's stop list: an ordered list of buttons, each opening that station */
@@ -231,5 +232,37 @@ test.describe('The line diagram', () => {
     await expect(slim).toHaveCSS('opacity', '1');
     await expect(slim).toBeInViewport();
     await expect(page.getByText('Train 1299')).toBeInViewport();
+  });
+});
+
+test.describe('A train getting in', () => {
+  // 1200 is due at 5:21, six minutes late. Metra takes back its prediction at the last stop as the train reaches it
+  const arrive = async (page: Page, minutes: number) => {
+    const now = FRIDAY_5PM + minutes * 60_000;
+    await switchTo('arrived', now);
+    await page.clock.pauseAt(now);
+    await page.clock.runFor(35_000);
+  };
+
+  test('watched until it’s in, it has arrived, as late as Metra last said @phone', async ({ page }) => {
+    await at(page, FRIDAY_5PM + 26 * 60_000);
+    await open(page, 'BNSF_BN1200_V1_A');
+    const main = page.locator('main dl');
+    await expect(main).toContainText(/Arriving\s*Chicago Union Station\s*6 min late|6 min late\s*1\s*min/);
+    const due = await stop(page, 'Chicago Union Station').innerText();
+    const refreshed = page.waitForResponse(/BNSF_BN1200_V1_A/);
+    await arrive(page, 28);
+    await refreshed;
+    await expect(main).toContainText(/Arrived\s*Chicago Union Station\s*6 min late/);
+    expect(await stop(page, 'Chicago Union Station').innerText()).toBe(due);
+    // The stops it folded away stay so
+    await expect(stops(page).getByRole('listitem')).toHaveCount(2);
+  });
+
+  test('opened once it’s in, it’s only said when it was due', async ({ page }) => {
+    await at(page, FRIDAY_5PM + 28 * 60_000, 'arrived');
+    await open(page, 'BNSF_BN1200_V1_A');
+    await expect(page.locator('main dl')).toContainText(/Was due\s*Chicago Union Station\s*Scheduled/);
+    await expect(stops(page).getByRole('listitem')).toHaveCount(6);
   });
 });

@@ -21,7 +21,7 @@ import { cn } from '@/lib/utils';
 import { numberOf } from '@/lib/vehicles';
 import { calendarDate, tomorrow } from '@/lib/serviceDay';
 import { chicagoToday, formatClock, relativeDeparture } from '@/lib/time';
-import { expected, expectedMs, isShifted } from '@/lib/liveTime';
+import { expected, expectedMs, isOverdue, isShifted } from '@/lib/liveTime';
 import { journeyFraction } from '@/lib/trainInfo';
 import type { RunningTrain, Stop } from '@/types/transit';
 
@@ -308,7 +308,10 @@ export function TrainRowContent({ v }: { v: RunningTrain }) {
   const now = useNow();
   const { next } = v;
   const arrives = expected(v.arrives);
-  const nextIn = next ? relativeDeparture(expected(next), now) : null;
+  const overdue = next && isOverdue(next, now);
+  const nextIn = next && (overdue ? `due ${formatClock(expected(next))}` : relativeDeparture(expected(next), now));
+  // Metra often says nothing more about a stop once its time has gone, but still does about the ones after
+  const running = next?.realtime ?? v.arrives.realtime;
   // By time, the same way as the train view's bar
   const progress = journeyFraction(expectedMs(v.departs), expectedMs(v.arrives), now);
   return (
@@ -337,11 +340,12 @@ export function TrainRowContent({ v }: { v: RunningTrain }) {
             {next && (
               <>
                 {' · '}
-                {next.isLast ? 'Arriving' : next.name} <Ticker>{nextIn === 'Now' ? 'now' : nextIn!}</Ticker>
+                {next.isLast ? (overdue ? 'Arrival' : 'Arriving') : next.name}
+                {overdue && !next.isLast && ','} <Ticker>{nextIn === 'Now' ? 'now' : nextIn!}</Ticker>
               </>
             )}
           </span>
-          {next?.realtime ? <StatusText realtime={next.realtime} /> : next && !next.live && <span>Scheduled</span>}
+          {running ? <StatusText realtime={running} /> : next && !next.live && <span>Scheduled</span>}
         </span>
       </span>
     </>

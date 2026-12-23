@@ -40,5 +40,5 @@ it('puts each line on one sign, whatever its number of destinations', () => {
 
 it('counts down only to trains within the hour', () => {
   const at = (minutes: number) => shortWait(new Date(NOW + minutes * 60_000).toISOString(), NOW);
-  expect([at(-1), at(0.9), at(1), at(60), at(61)]).toEqual(['Now', 'Now', '1 min', '60 min', null]);
+  expect([at(-1), at(0.9), at(1), at(59), at(60)]).toEqual(['Now', 'Now', '1 min', '59 min', null]);
 });

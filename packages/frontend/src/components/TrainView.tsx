@@ -13,6 +13,7 @@ import { ArrowLeft, ChevronDown } from 'lucide-react';
 import type { GetTripDetailsResponse, RealtimePrediction, TripStop } from '@/types/transit';
 import { LineAlerts, TrainAlerts } from '@/components/Alerts';
 import { JourneyBar } from '@/components/JourneyBar';
+import { LiveStatus } from '@/components/LiveStatus';
 import { LineBar, TrainMarker } from '@/components/RouteBadge';
 import { Ticker } from '@/components/Ticker';
 import { useFlip } from '@/hooks/useFlip';
@@ -45,7 +46,7 @@ const DRAW_MS = 420;
 export function TrainView({ tripId, serviceDate, onStationSelect, onBack, actions }: TrainViewProps) {
   const now = useNow();
 
-  const { data: trip, isLoading, error, notFound } = useTripDetails(tripId, serviceDate);
+  const { data: trip, isLoading, error, notFound, updatedAt } = useTripDetails(tripId, serviceDate);
 
   const number = trip?.train_number;
 
@@ -85,7 +86,7 @@ export function TrainView({ tripId, serviceDate, onStationSelect, onBack, action
           </span>
         }>
         <p role="alert" className="px-5 pt-6 text-[15px] leading-relaxed text-ink-subtle">
-          {notFound || !error ? 'That train is not in the current schedule. Timetables change, so an old link can stop working.' : error}
+          {notFound ? 'That train is not in the current schedule. Timetables change, so an old link can stop working.' : error}
         </p>
       </Screen>
     );
@@ -141,6 +142,7 @@ export function TrainView({ tripId, serviceDate, onStationSelect, onBack, action
             from {withoutLines(origin.stop.stop_name)}
             {!report && !trip.canceled && !serviceDay.isToday(trip.service_date) && ` · ${serviceDay.dayLabel(trip.service_date)}`}
           </p>
+          <LiveStatus updatedAt={updatedAt} live={isRunning} onlyWhenStale />
         </div>
 
         <dl ref={answer} className="flex flex-col gap-3 pt-1">
@@ -292,7 +294,10 @@ interface LineDiagramProps {
 function LineDiagram({ trip, nextIndex, place, onSelect }: LineDiagramProps) {
   const { stops } = trip;
   const [open, setOpen] = useState(false);
-  const folded = place ? foldedStops(nextIndex) : 0;
+  // A train that gets in while it's watched keeps its stops folded as they were
+  const [watched, setWatched] = useState(false);
+  if (place && !watched) setWatched(true);
+  const folded = place || watched ? foldedStops(Math.min(nextIndex, stops.length - 1)) : 0;
   const from = open ? 0 : folded;
   const list = useFlip<HTMLOListElement>();
 

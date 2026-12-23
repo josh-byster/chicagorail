@@ -17,6 +17,7 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  type HTMLAttributes,
   type ReactNode,
 } from 'react';
 import { releaseSpeed, rubberBand, settle, settleMs, type Sample } from '@/lib/sheet';
@@ -46,6 +47,8 @@ interface BottomSheetProps {
   contentKey?: string;
   /** The element that scrolls */
   scroller?: (element: HTMLDivElement | null) => void;
+  /** More for that element, which the page treats as its pane */
+  pane?: HTMLAttributes<HTMLDivElement>;
 }
 
 interface Drag {
@@ -57,7 +60,7 @@ interface Drag {
 const still = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 export const BottomSheet = forwardRef<BottomSheetHandle, BottomSheetProps>(function BottomSheet(
-  { children, onHeightChange, initial = 1, contentKey, scroller },
+  { children, onHeightChange, initial = 1, contentKey, scroller, pane },
   ref
 ) {
   const [viewport, setViewport] = useState(() => window.innerHeight);
@@ -277,7 +280,8 @@ export const BottomSheet = forwardRef<BottomSheetHandle, BottomSheetProps>(funct
       <div
         key={contentKey}
         ref={setContent}
-        className="no-scrollbar shrink-0 overflow-y-auto overscroll-contain pb-[env(safe-area-inset-bottom,0px)]"
+        {...pane}
+        className="no-scrollbar shrink-0 overflow-y-auto outline-none overscroll-contain pb-[env(safe-area-inset-bottom,0px)]"
         style={{ height: (moving ? full : settled) - HANDLE }}
       >
         {children}

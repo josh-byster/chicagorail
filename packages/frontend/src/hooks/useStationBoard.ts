@@ -5,7 +5,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import { queries } from '@/lib/queries';
-import { getErrorMessage } from '@/shared/lib';
+import { ApiError, getErrorMessage } from '@/shared/lib';
 import type { Alert, BoardRow, Route } from '@/types/transit';
 
 /** The lines with a train at a station that day, whichever one is being shown */
@@ -25,6 +25,8 @@ export interface UseStationBoardResult {
   isFetching: boolean;
   isError: boolean;
   error: string | null;
+  /** The answer was that there's no such station */
+  notFound: boolean;
   /** Epoch ms of the last successful fetch */
   updatedAt: number;
   /** The last answer was fed by Metra's realtime */
@@ -45,6 +47,7 @@ export function useStationBoard(
     isFetching: query.isFetching,
     isError: query.isError,
     error: query.error ? getErrorMessage(query.error) : null,
+    notFound: query.error instanceof ApiError && query.error.code === 'stop-not-found',
     updatedAt: query.dataUpdatedAt,
     live: query.data?.realtimeAvailable ?? false,
     refetch: query.refetch,

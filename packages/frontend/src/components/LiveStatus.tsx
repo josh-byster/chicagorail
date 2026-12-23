@@ -30,15 +30,12 @@ export function LiveStatus({ updatedAt, live, onlyWhenStale = false }: LiveStatu
   return (
     <div className="flex items-center gap-2 text-sm text-muted-foreground tabular-nums">
       <span
-        className={cn('size-2 rounded-full', live ? 'animate-livepulse bg-success' : 'bg-muted-foreground/50')}
+        className={cn('size-2 rounded-full', live && !stale ? 'animate-livepulse bg-success' : 'bg-muted-foreground/50')}
         aria-hidden="true"
       />
       <span>
-        {live ? 'Live' : 'Scheduled'}
-        {/* Only worth saying when it has gone stale */}
-        {stale && (
-          <> &middot; updated {formatAgo(age)}</>
-        )}
+        {/* An old answer isn't live, however it was made */}
+        {stale ? `Last updated ${formatAgo(age)}` : live ? 'Live' : 'Scheduled'}
       </span>
     </div>
   );

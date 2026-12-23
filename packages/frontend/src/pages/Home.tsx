@@ -29,13 +29,14 @@ import type { RunningTrain, Stop } from '@/types/transit';
 import type { EntryPoint } from '@/lib/links';
 import { bySoonestArrival, defaultInbound, runKey } from '@/lib/vehicles';
 import { TrainView } from '@/components/TrainView';
+import { hasPassed } from '@/lib/trainInfo';
 import { useTripDetails } from '@/hooks/useTripDetails';
 import { useVehicles } from '@/hooks/useVehicles';
 import { TripsResults } from '@/components/TripsResults';
 import { BottomSheet, type BottomSheetHandle } from '@/components/BottomSheet';
 import { useStop } from '@/hooks/useStop';
 import { useHomeQuestion } from '@/hooks/useHomeQuestion';
-import type { StationField } from '@/lib/homeQuestion';
+import type { Screen, StationField } from '@/lib/homeQuestion';
 import { dayOf } from '@/lib/serviceDay';
 import { useSEO } from '@/hooks/useSEO';
 import { useFlip } from '@/hooks/useFlip';
@@ -51,6 +52,16 @@ function useMediaQuery(query: string) {
   }, [query]);
   return matches;
 }
+
+/** What a screen reader calls each screen as it opens */
+const PANE_NAMES: Record<Screen['kind'], string> = {
+  start: 'Start page',
+  live: 'Live trains',
+  asking: 'Station search',
+  board: 'Station trains',
+  trip: 'Trip',
+  train: 'Train details',
+};
 
 const LiveMap = lazy(() => import('@/components/LiveMap'));
 
@@ -119,6 +130,7 @@ export function Home() {
   const railroad = isL(fromId) ? 'CTA L' : 'Metra';
   useSEO(
     useMemo(() => {
+      if (trainId) return null;
       if (showTrips && fromStop && toStop) {
         return {
           title: `${fromStop.stop_name} to ${toStop.stop_name} - ${railroad} Schedule`,
@@ -132,7 +144,7 @@ export function Home() {
         };
       }
       return {};
-    }, [showTrips, showBoard, fromStop, toStop, railroad])
+    }, [trainId, showTrips, showBoard, fromStop, toStop, railroad])
   );
 
   const goBackRef = useRef(goBack);
@@ -153,6 +165,16 @@ export function Home() {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [exploring]);
+
+  // What was tapped went with its screen: put focus on the new one, so the keyboard and a screen reader go on from there
+  const focusedOn = useRef(kind);
+  useEffect(() => {
+    if (focusedOn.current === kind) return;
+    focusedOn.current = kind;
+    if (document.activeElement && document.activeElement !== document.body) return;
+    document.querySelector<HTMLElement>('[data-pane]')?.focus({ preventScroll: true });
+  }, [kind]);
+  const paneProps = { 'data-pane': true, tabIndex: -1, role: 'group', 'aria-label': PANE_NAMES[kind] };
 
   // Back at the start with the sheet still up from an answer: down to where it shows the map again
   const settledAt = useRef(kind);
@@ -339,10 +361,9 @@ export function Home() {
   const { data: openTrip } = useTripDetails(trainId, serviceDate ?? undefined);
   const tripStops = useMemo(() => {
     if (!openTrip) return [];
-    const { state, stop_index } = openTrip.progress;
     return openTrip.stops.map((stop, index) => ({
       id: stop.stop.stop_id,
-      passed: state === 'running' && stop_index !== null && index < stop_index,
+      passed: hasPassed(openTrip.progress, index),
     }));
   }, [openTrip]);
 
@@ -460,7 +481,7 @@ export function Home() {
 
   if (!mapOpen) {
     return (
-      <div key={kind} ref={scroller} data-pane className="h-dvh overflow-x-hidden overflow-y-auto bg-background">
+      <div key={kind} ref={scroller} {...paneProps} className="h-dvh overflow-x-hidden overflow-y-auto bg-background outline-none">
         <div className={cn('relative', exploring ? 'h-full' : 'mx-auto max-w-2xl pb-10')}>{pane}</div>
       </div>
     );
@@ -514,8 +535,8 @@ export function Home() {
             <div
               key={kind}
               ref={scroller}
-              data-pane
-              className="no-scrollbar relative h-full overflow-x-hidden overflow-y-auto rounded-[inherit]"
+              {...paneProps}
+              className="no-scrollbar relative h-full overflow-x-hidden overflow-y-auto rounded-[inherit] outline-none"
             >
               {pane}
             </div>
@@ -534,6 +555,7 @@ export function Home() {
           initial={exploring ? 1 : 2}
           contentKey={kind}
           scroller={scroller}
+          pane={paneProps}
         >
           <div className={cn('relative', exploring && 'h-full')}>{pane}</div>
         </BottomSheet>

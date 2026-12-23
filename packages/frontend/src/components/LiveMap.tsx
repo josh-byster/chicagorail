@@ -160,6 +160,7 @@ export default function LiveMap({
 
 function TrainTip({ train }: { train: RunningTrain }) {
   const { next, route } = train;
+  const running = next?.realtime ?? train.arrives.realtime;
   return (
     <>
       <p className="flex items-center gap-2 text-sm font-semibold tracking-tight">
@@ -176,7 +177,7 @@ function TrainTip({ train }: { train: RunningTrain }) {
           <span className="min-w-0 truncate">
             {next.name} {(next.live || next.realtime) && relativeDeparture(expected(next)).toLowerCase()}
           </span>
-          {next.realtime && <StatusText realtime={next.realtime} className="shrink-0 text-xs" />}
+          {running && <StatusText realtime={running} className="shrink-0 text-xs" />}
         </p>
       )}
     </>
