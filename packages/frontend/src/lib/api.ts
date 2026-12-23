@@ -125,14 +125,24 @@ export function toPrediction(rt: Schemas['Realtime']): RealtimePrediction | unde
   }
 }
 
-const toCall = (c: Pick<Schemas['TimedCall'], 'scheduled' | 'realtime'>): LiveCall => ({ scheduled: c.scheduled, realtime: toPrediction(c.realtime) });
+type TimedCall = Pick<Schemas['TimedCall'], 'scheduled' | 'realtime'>;
+
+/**
+ * An L train's time is when it's really coming, but not how late that is: which
+ * trip it's making is worked out from where it is, and could be the one before.
+ */
+const toLCall = (c: TimedCall): LiveCall =>
+  c.realtime.predicted === null ? { scheduled: c.scheduled } : { scheduled: c.realtime.predicted, live: true };
+
+const toCall = (c: TimedCall, route: Schemas['RouteRef']): LiveCall =>
+  cta.lineById.has(route.route_id) ? toLCall(c) : { scheduled: c.scheduled, realtime: toPrediction(c.realtime) };
 
 const toAlerts = (alerts: readonly Schemas['Alert'][]): Alert[] => alerts.map(({ id, title, text }) => ({ id, title, text }));
 
 const toBoardRow = (e: Schemas['StopEvent']): BoardRow => ({
   tripId: e.trip.trip_id,
   serviceDate: e.service_date,
-  call: toCall(e),
+  call: toCall(e, e.route),
   route: toRoute(e.route),
   place: e.trip.headsign,
   alerts: toAlerts(e.alerts),
@@ -149,10 +159,10 @@ const toRunningTrain = (v: Schemas['VehicleInService']): RunningTrain => ({
   position: { lat: v.position.lat, lon: v.position.lon, bearing: v.position.bearing },
   next:
     v.stop && v.stop_arrival
-      ? { ...toCall(v.stop_arrival), name: v.stop.name, isLast: v.stop.stop_id === v.trip.destination.stop_id }
+      ? { ...toCall(v.stop_arrival, v.route), name: v.stop.name, isLast: v.stop.stop_id === v.trip.destination.stop_id }
       : null,
-  departs: toCall(v.origin_departure),
-  arrives: toCall(v.destination_arrival),
+  departs: toCall(v.origin_departure, v.route),
+  arrives: toCall(v.destination_arrival, v.route),
 });
 
 // ---------------------------------------------------------------------------
@@ -257,8 +267,8 @@ class ApiClient {
         train_number: t.trip.short_name,
         trip_headsign: t.trip.headsign,
         service_date: t.service_date,
-        departure: toCall(t.departure),
-        arrival: toCall(t.arrival),
+        departure: toCall(t.departure, t.route),
+        arrival: toCall(t.arrival, t.route),
         alerts: toAlerts(t.alerts),
         duration_minutes: Math.round(t.scheduled_duration_seconds / 60),
       })),
@@ -285,9 +295,9 @@ class ApiClient {
     }));
   }
 
-  /** Every train Metra is reporting a position for right now */
-  async getVehicles(options?: RequestOptions): Promise<RunningTrain[]> {
-    const data = await call(() => client.GET('/v1/vehicles', { signal: options?.signal }));
+  /** Every train Metra, or CTA on the L, is reporting a position for right now */
+  async getVehicles(agency: Schemas['Agency'], options?: RequestOptions): Promise<RunningTrain[]> {
+    const data = await call(() => client.GET('/v1/vehicles', { params: { query: { agency } }, signal: options?.signal }));
     return data.vehicles.map(toRunningTrain);
   }
 
@@ -322,7 +332,7 @@ class ApiClient {
       stops: data.calls.map((c) => ({
         stop: refToStop(c.stop),
         stop_sequence: c.stop_sequence,
-        call: toCall(c.time),
+        call: toCall(c.time, data.route),
       })),
       progress: data.progress,
     };

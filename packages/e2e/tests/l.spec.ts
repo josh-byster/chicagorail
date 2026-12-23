@@ -1,4 +1,4 @@
-/** The L beside Metra: its boards, its trips and its trains, all from the timetable */
+/** The L beside Metra: its boards, its trips and its trains, from where they are when CTA says, else the timetable */
 import { at, expect, test } from './support.ts';
 
 const BELMONT = '41320';
@@ -27,6 +27,25 @@ test.describe('The L @phone', () => {
     await expect(train.getByRole('listitem')).toHaveCount(5);
     await expect(train.getByText('CTA L · scheduled times')).toBeVisible();
     await expect(train.getByText('Next stop')).toHaveCount(0);
+  });
+
+  test('a train CTA is tracking counts down to when it’s really coming, and opens where it is', async ({ page }) => {
+    await at(page, undefined, 'l');
+    await page.goto(`/?from=${BELMONT}`);
+    const board = page.getByRole('region', { name: 'Departures' });
+    await expect(board.getByText('Live', { exact: true })).toBeVisible();
+    const rows = board.getByRole('list', { name: 'Destination' }).getByRole('listitem');
+    // Two minutes behind, and still so when it comes back for Kimball
+    await expect(rows).toHaveText([/Kimball.*(41|42) min/, /Loop.*(11|12) min/, /95th\/Dan Ryan.*(14|15) min/, /Howard.*(29|30) min/]);
+    await expect(rows.nth(1).getByRole('img', { name: 'Live' })).toBeVisible();
+    await expect(rows.nth(2).getByRole('img', { name: 'Live' })).toHaveCount(0);
+
+    await rows.nth(1).getByRole('button').click();
+    const train = page.getByRole('region', { name: 'Train' });
+    await expect(train.getByText('CTA L · live times')).toBeVisible();
+    await expect(train.locator('dl')).toContainText(/Next stop.*Belmont.*Last stop.*Kimball/);
+    // Which trip it's making is worked out, so how late it is isn't known
+    await expect(train.getByText(/late|early|on time/i)).toHaveCount(0);
   });
 
   test('another day is a timetable, with a train that calls twice listed twice', async ({ page }) => {

@@ -20,6 +20,8 @@ export interface Timetable {
   readonly feed: Feed
   /** Empty when realtime is unavailable, so everything comes out "scheduled" */
   readonly snapshot: Realtime.Snapshot
+  /** Trips to leave out of lists of trains to catch, because no train is making them */
+  readonly notRunning?: ((trip: Trip, serviceDate: ServiceDate) => boolean) | undefined
 }
 
 type Kind = "arrival" | "departure"
@@ -95,7 +97,8 @@ const widen = (window: Queries.Window): Queries.Window => ({
 })
 
 /** What is expected inside the window, in the order it will actually happen */
-const asExpected = <A extends { readonly serviceDate: ServiceDate }>(
+const asExpected = <A extends { readonly trip: Trip; readonly serviceDate: ServiceDate }>(
+  { notRunning }: Timetable,
   items: ReadonlyArray<A>,
   timeOf: (a: A) => LiveTime,
   query: When & { readonly limit: number }
@@ -103,7 +106,7 @@ const asExpected = <A extends { readonly serviceDate: ServiceDate }>(
   items
     .filter((item) => query.through === undefined || item.serviceDate <= query.through)
     .map((item) => ({ item, at: expected(timeOf(item)), scheduled: timeOf(item).scheduled }))
-    .filter(({ at }) => Queries.inWindow(query.window, at))
+    .filter(({ at, item }) => Queries.inWindow(query.window, at) && notRunning?.(item.trip, item.serviceDate) !== true)
     .sort((a, b) => a.at - b.at || a.scheduled - b.scheduled)
     .slice(0, query.limit)
     .map(({ item }) => item)
@@ -132,6 +135,7 @@ export const stopEvents = (
     limit: Number.POSITIVE_INFINITY
   })
   return asExpected(
+    timetable,
     scheduled.map(({ index, serviceDate, trip }) => ({
       trip,
       serviceDate,
@@ -160,6 +164,7 @@ export const directTrips = (
   query: When & { readonly limit: number }
 ): ReadonlyArray<DirectTrip> =>
   asExpected(
+    timetable,
     Queries.directTrips(timetable.feed, origin, destination, {
       window: widen(query.window),
       limit: Number.POSITIVE_INFINITY

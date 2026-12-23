@@ -1,5 +1,5 @@
 /**
- * CTA's L beside Metra: its schedule and its service alerts.
+ * CTA's L beside Metra: its schedule, where its trains are, and its service alerts.
  *
  * Kept apart from Metra's feeds so nothing wrong with CTA's can touch Metra. If
  * its schedule can't be loaded the API runs without the L, and says so in the
@@ -7,9 +7,11 @@
  * bus stop time too, far more than this server can read), rebuilt with
  * `scripts/build-cta-schedule.ts`.
  *
- * There are no live trains: that takes a Train Tracker key. Alerts need none.
- * They are fetched every minute in the background, so no request waits for
- * them, and dropped once they are 15 minutes old.
+ * Live trains come from Train Tracker and take a key (`CTA_TRAIN_TRACKER_KEY`);
+ * without one the L runs on its schedule. Alerts need none. Both are fetched in
+ * the background, so no request waits for them, and dropped once they are old.
+ * All the lines' trains come in one request, so every 30 seconds is about 2,900
+ * of the 100,000 a day CTA allows.
  */
 import { Cta, Feed, Gtfs, Realtime, RouteId, StopId, Time } from "@chicagorail/transit"
 import {
@@ -23,21 +25,31 @@ import {
   Layer,
   Option,
   Path,
+  Redacted,
   Ref,
   Result,
   Schedule,
   Schema
 } from "effect"
-import { HttpClient, HttpClientResponse } from "effect/http"
+import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http"
 
 const ALERTS_EVERY = Duration.minutes(1)
 const ALERTS_MAX_AGE = Duration.minutes(15)
+const TRAINS_EVERY = Duration.seconds(30)
+/** Predictions are only for each train's next stop, so they go off quickly */
+const TRAINS_MAX_AGE = Duration.minutes(3)
 const FETCH_TIMEOUT = Duration.seconds(10)
 
 export const CtaConfig = Config.all({
   dir: Config.String("CTA_SCHEDULE_DIR").pipe(Config.withDefault("schedule-cta")),
   alertsUrl: Config.String("CTA_ALERTS_URL").pipe(
     Config.withDefault("https://lapi.transitchicago.com/api/1.0/alerts.aspx?activeonly=true&outputType=JSON")
+  ),
+  trainsUrl: Config.String("CTA_TRAINS_URL").pipe(
+    Config.withDefault("https://lapi.transitchicago.com/api/1.0/ttpositions.aspx")
+  ),
+  trainTrackerKey: Config.option(Config.Redacted("CTA_TRAIN_TRACKER_KEY")).pipe(
+    Config.map(Option.filter((key) => Redacted.value(key).trim() !== ""))
   )
 })
 
@@ -131,11 +143,79 @@ export const railAlerts = (feed: Feed.Feed, body: typeof AlertsBody.Type): Reado
     }]
   })
 
+/** Train Tracker's names for the lines, and the schedule's */
+const LINES: ReadonlyMap<string, RouteId> = new Map(
+  ["Red", "Blue", "Brn", "G", "Org", "P", "Pink", "Y"].map((id) => [id.toLowerCase(), RouteId.make(id)])
+)
+
+const TrackerTrain = Schema.Struct({
+  /** Run number */
+  rn: Schema.String,
+  destNm: Schema.String,
+  nextStaId: StopId,
+  nextStpId: StopId,
+  prdt: LocalTime,
+  arrT: LocalTime,
+  isApp: Schema.String,
+  lat: Schema.FiniteFromString,
+  lon: Schema.FiniteFromString,
+  heading: Schema.NullOr(Schema.FiniteFromString)
+})
+const decodeTrain = Schema.decodeUnknownOption(TrackerTrain)
+
+export const TrainsBody = Schema.Struct({
+  ctatt: Schema.Struct({
+    errCd: Schema.String,
+    errNm: Schema.NullOr(Schema.String),
+    route: Schema.optionalKey(Schema.NullOr(listOf(Schema.Struct({
+      "@name": Schema.String,
+      train: Schema.optionalKey(Schema.Unknown)
+    }))))
+  })
+})
+
+/** The trains CTA reports. One with no position or no next stop (just in or out of service) is left out. */
+export const liveTrains = (feed: Feed.Feed, body: typeof TrainsBody.Type): ReadonlyArray<Cta.LiveTrain> =>
+  toList(body.ctatt.route).flatMap((line) => {
+    const routeId = LINES.get(line["@name"].toLowerCase())
+    if (routeId === undefined) return []
+    return toList(line.train).flatMap((raw) => {
+      const train = Option.getOrUndefined(decodeTrain(raw))
+      const arrivesAt = instantOf(train?.arrT ?? null, feed.timeZone, false)
+      const measuredAt = instantOf(train?.prdt ?? null, feed.timeZone, false)
+      if (train === undefined || arrivesAt === undefined || measuredAt === undefined) return []
+      return [{
+        run: train.rn,
+        routeId,
+        stationId: train.nextStaId,
+        platformId: train.nextStpId,
+        destination: train.destNm,
+        arrivesAt,
+        measuredAt,
+        approaching: train.isApp === "1",
+        latitude: train.lat,
+        longitude: train.lon,
+        bearing: train.heading ?? undefined
+      }]
+    })
+  })
+
+interface LatestTrains {
+  readonly fetchedAt: Time.Instant
+  readonly matches: ReadonlyArray<Cta.Match>
+}
+
 export class CtaFeed extends Context.Service<CtaFeed, {
   /** The L's schedule, or none when it couldn't be loaded */
   readonly feed: Option.Option<Feed.Feed>
   /** CTA's alerts about the L, with no trains in it; none while they can't be had */
   readonly alerts: Effect.Effect<Option.Option<Realtime.Snapshot>>
+  readonly trains: {
+    /** Whether there's a Train Tracker key */
+    readonly configured: boolean
+    /** How the L is running, with no alerts in it; none while that can't be had */
+    readonly snapshot: Effect.Effect<Option.Option<Realtime.Snapshot>>
+  }
 }>()("@chicagorail/api/CtaFeed") {
   static readonly layer = Layer.effect(
     CtaFeed,
@@ -154,7 +234,9 @@ export class CtaFeed extends Context.Service<CtaFeed, {
         Effect.asSome,
         Effect.catch((e) => Effect.as(Effect.logError("Running without the L", { error: e.message }), Option.none<Feed.Feed>()))
       )
-      if (Option.isNone(feed)) return CtaFeed.of({ feed, alerts: Effect.succeedNone })
+      if (Option.isNone(feed)) {
+        return CtaFeed.of({ feed, alerts: Effect.succeedNone, trains: { configured: false, snapshot: Effect.succeedNone } })
+      }
 
       const latest = yield* Ref.make(Option.none<Realtime.Snapshot>())
       const refresh = Effect.gen(function*() {
@@ -178,13 +260,68 @@ export class CtaFeed extends Context.Service<CtaFeed, {
         const now = yield* Clock.currentTimeMillis
         return Option.filter(yield* Ref.get(latest), (s) => now - s.fetchedAt <= Duration.toMillis(ALERTS_MAX_AGE))
       })
-      return CtaFeed.of({ feed, alerts })
+
+      if (Option.isNone(config.trainTrackerKey)) {
+        yield* Effect.logInfo("No Train Tracker key (CTA_TRAIN_TRACKER_KEY); the L runs on its schedule")
+        return CtaFeed.of({ feed, alerts, trains: { configured: false, snapshot: Effect.succeedNone } })
+      }
+      // As parameters, never in the URL itself: those are left out of error messages
+      const trainsRequest = HttpClientRequest.get(config.trainsUrl).pipe(
+        HttpClientRequest.setUrlParams({
+          key: Redacted.value(config.trainTrackerKey.value).trim(),
+          rt: [...LINES.keys()].join(","),
+          outputType: "JSON"
+        })
+      )
+      const latestTrains = yield* Ref.make(Option.none<LatestTrains>())
+      const refreshTrains = Effect.gen(function*() {
+        const response = yield* client.execute(trainsRequest)
+        const { ctatt } = yield* HttpClientResponse.schemaBodyJson(TrainsBody)(response)
+        if (ctatt.errCd !== "0") {
+          return yield* new CtaLoadError({ message: `CTA said ${ctatt.errCd}: ${ctatt.errNm ?? ""}` })
+        }
+        const fetchedAt = Time.instantFromMillis(yield* Clock.currentTimeMillis)
+        yield* Ref.update(latestTrains, (before) =>
+          Option.some({
+            fetchedAt,
+            matches: Cta.matchTrains(
+              feed.value,
+              liveTrains(feed.value, { ctatt }),
+              fetchedAt,
+              Option.match(before, { onNone: () => [], onSome: (b) => b.matches })
+            )
+          }))
+      }).pipe(
+        Effect.timeout(FETCH_TIMEOUT),
+        Effect.catch((e) => Effect.logWarning("CTA trains unavailable", { error: e.message })),
+        // Its span would carry the request's parameters, and the key is one
+        Effect.withTracerEnabled(false)
+      )
+      yield* refreshTrains.pipe(Effect.repeat(Schedule.spaced(TRAINS_EVERY)), Effect.forkScoped)
+
+      const trains = Effect.gen(function*() {
+        const now = Time.instantFromMillis(yield* Clock.currentTimeMillis)
+        return Option.map(
+          Option.filter(yield* Ref.get(latestTrains), (t) => now - t.fetchedAt <= Duration.toMillis(TRAINS_MAX_AGE)),
+          (t) => Cta.snapshotOf(t.matches, t.fetchedAt, now)
+        )
+      })
+      return CtaFeed.of({ feed, alerts, trains: { configured: true, snapshot: trains } })
     })
   )
 
-  /** A fixed schedule and alerts, or neither, for tests */
+  /** A fixed schedule, alerts and trains, or none of them, for tests */
   static readonly layerStatic = (
     feed: Option.Option<Feed.Feed> = Option.none(),
-    alerts: Option.Option<Realtime.Snapshot> = Option.none()
-  ) => Layer.succeed(CtaFeed, CtaFeed.of({ feed, alerts: Effect.succeed(alerts) }))
+    alerts: Option.Option<Realtime.Snapshot> = Option.none(),
+    trains: Option.Option<Realtime.Snapshot> = Option.none()
+  ) =>
+    Layer.succeed(
+      CtaFeed,
+      CtaFeed.of({
+        feed,
+        alerts: Effect.succeed(alerts),
+        trains: { configured: Option.isSome(trains), snapshot: Effect.succeed(trains) }
+      })
+    )
 }

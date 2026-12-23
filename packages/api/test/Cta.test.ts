@@ -1,12 +1,12 @@
 import { NodeServices } from "@effect/platform-node"
 import { assert, describe, it, layer } from "@effect/vitest"
-import { Realtime, RouteId } from "@chicagorail/transit"
-import { ConfigProvider, Effect, Layer, Option, Result, Schema } from "effect"
+import { Cta, Realtime, RouteId } from "@chicagorail/transit"
+import { ConfigProvider, Duration, Effect, Layer, Logger, Option, Ref, Result, Schema } from "effect"
 import { HttpClient, HttpClientResponse, HttpServer } from "effect/http"
 import { HttpApiMiddleware, HttpApiTest } from "effect/http-api"
 import { TestClock } from "effect/testing"
 import { Api } from "../src/Api.ts"
-import { AlertsBody, buildFeed, CtaFeed, railAlerts } from "../src/CtaFeed.ts"
+import { AlertsBody, buildFeed, CtaFeed, liveTrains, railAlerts, TrainsBody } from "../src/CtaFeed.ts"
 import { HandlersLayer } from "../src/Handlers.ts"
 import { RealtimeFeed } from "../src/RealtimeFeed.ts"
 import { ScheduleFeed } from "../src/ScheduleFeed.ts"
@@ -127,6 +127,132 @@ layer(services(CtaFeed.layerStatic()))("without the L", (it) => {
       assert.deepStrictEqual((yield* api.service.listAlerts({ query: { agency: "cta" } })).alerts, [])
       assert.strictEqual((yield* Effect.flip(api.schedule.getStop({ params: { stop_id: BELMONT } })))._tag, "StopNotFound")
     }))
+})
+
+/** What Train Tracker says of one Brown Line train, two minutes late to Belmont on its way to the Loop */
+const tracked = (more: object = {}) => ({
+  rn: "401",
+  destSt: "0",
+  destNm: "Loop",
+  trDr: "5",
+  nextStaId: "41320",
+  nextStpId: "30255",
+  nextStaNm: "Belmont",
+  prdt: "2026-11-27T17:09:30",
+  arrT: "2026-11-27T17:12:00",
+  isApp: "0",
+  isDly: "0",
+  flags: null,
+  lat: "41.94",
+  lon: "-87.66",
+  heading: "178",
+  ...more
+})
+const trainsJson = (train: unknown) => ({
+  ctatt: { tmst: "2026-11-27T17:10:00", errCd: "0", errNm: null, route: [{ "@name": "brn", train }, { "@name": "y" }] }
+})
+const parseTrains = (train: unknown) => liveTrains(cta, Schema.decodeUnknownSync(TrainsBody)(trainsJson(train)))
+const FRIDAY_510PM = at("2026-11-27", "17:10")
+const trains = Cta.snapshotOf(Cta.matchTrains(cta, parseTrains(tracked()), FRIDAY_510PM), FRIDAY_510PM, FRIDAY_510PM)
+
+layer(services(CtaFeed.layerStatic(Option.some(cta), Option.some(snapshot), Option.some(trains))))("the L, live", (it) => {
+  it.effect("boards count down to when trains are really coming, with CTA's alerts still there", () =>
+    Effect.gen(function*() {
+      yield* TestClock.setTime(FRIDAY_510PM)
+      const api = yield* client
+      const res = yield* api.service.departures({ params: { stop_id: BELMONT }, query: {} })
+      assert.deepStrictEqual(res.events.slice(0, 2).map((e) => [e.trip.trip_id, e.realtime.state, e.realtime.predicted]), [
+        [trip("9001"), "late", "2026-11-27T17:12:00-06:00"],
+        [trip("9002"), "scheduled", null]
+      ])
+      assert.deepStrictEqual(res.realtime, { configured: true, available: true, fetched_at: "2026-11-27T17:10:00-06:00" })
+      assert.deepStrictEqual(res.alerts.map((a) => a.id), ["cta-1"])
+    }))
+
+  it.effect("lists the L's trains when asked for them, by agency or by line", () =>
+    Effect.gen(function*() {
+      yield* TestClock.setTime(FRIDAY_510PM)
+      const api = yield* client
+      const list = (query: { agency?: "metra" | "cta"; route_id?: RouteId }) =>
+        Effect.map(api.service.listVehicles({ query }), (r) =>
+          r.vehicles.map((v) => [v.trip.trip_id, v.trip.headsign, v.stop?.name, v.realtime.state]))
+      const train = [trip("9001"), "Loop", "Belmont (Red/Brown/Purple)", "late"]
+      assert.deepStrictEqual(yield* list({}), [])
+      assert.deepStrictEqual(yield* list({ agency: "cta" }), [train])
+      assert.deepStrictEqual(yield* list({ route_id: RouteId.make("Brn") }), [train])
+      assert.deepStrictEqual(yield* list({ route_id: RouteId.make("Red") }), [])
+    }))
+})
+
+describe("Train Tracker", () => {
+  it("reads a line's trains however many there are, leaving out any it can't place", () => {
+    assert.deepStrictEqual(parseTrains(tracked()).map((t) => [t.run, t.arrivesAt]), [["401", at("2026-11-27", "17:12")]])
+    assert.deepStrictEqual(parseTrains([tracked(), tracked({ rn: "402", lat: null })]).map((t) => t.run), ["401"])
+    assert.deepStrictEqual(parseTrains(undefined), [])
+  })
+
+  const KEY = "not-a-real-key"
+  /** The L with a key, and a CTA that answers trains with `answer`; also what was logged */
+  const running = <A, E>(answer: () => Response, use: (l: CtaFeed["Service"]) => Effect.Effect<A, E>) =>
+    Effect.gen(function*() {
+      const logged = yield* Ref.make("")
+      const requested = yield* Ref.make<ReadonlyArray<URL>>([])
+      const logger = Logger.make((entry) => {
+        Effect.runSync(Ref.update(logged, (l) => `${l}\n${Logger.formatJson.log(entry)}`))
+      })
+      const result = yield* Effect.flatMap(CtaFeed, use).pipe(
+        Effect.provide(CtaFeed.layer.pipe(
+          Layer.provide([
+            NodeServices.layer,
+            Layer.succeed(HttpClient.HttpClient, HttpClient.make((request, url) =>
+              Effect.as(
+                url.pathname.endsWith("ttpositions.aspx") ? Ref.update(requested, (rs) => [...rs, url]) : Effect.void,
+                HttpClientResponse.fromWeb(request, url.pathname.endsWith("ttpositions.aspx") ? answer() : new Response("", { status: 503 }))
+              ))),
+            ConfigProvider.layer(ConfigProvider.fromUnknown({ CTA_SCHEDULE_DIR: "../../schedule-cta", CTA_TRAIN_TRACKER_KEY: KEY })),
+            Logger.layer([logger])
+          ])
+        ))
+      )
+      return { result, logged: yield* Ref.get(logged), requested: yield* Ref.get(requested) }
+    })
+
+  it.effect("asks for every line at once with the key, and forgets trains once they're old", () =>
+    Effect.gen(function*() {
+      yield* TestClock.setTime(FRIDAY_510PM)
+      let up = true
+      const { requested, result } = yield* running(
+        () => up ? Response.json(trainsJson(tracked())) : new Response("down", { status: 503 }),
+        (l) =>
+          Effect.gen(function*() {
+            yield* TestClock.adjust(Duration.seconds(1))
+            const first = yield* l.trains.snapshot
+            up = false
+            yield* TestClock.adjust(Duration.minutes(2))
+            const stale = yield* l.trains.snapshot
+            yield* TestClock.adjust(Duration.minutes(2))
+            return [l.trains.configured, Option.isSome(first), Option.isSome(stale), Option.isSome(yield* l.trains.snapshot)]
+          })
+      )
+      assert.deepStrictEqual(result, [true, true, true, false])
+      assert.strictEqual(requested[0]?.searchParams.get("key"), KEY)
+      assert.strictEqual(requested[0]?.searchParams.get("rt"), "red,blue,brn,g,org,p,pink,y")
+    }), 20_000)
+
+  for (const [what, answer] of [
+    ["CTA is down", () => new Response("down", { status: 503 })],
+    ["the key is refused", () => Response.json({ ctatt: { errCd: "101", errNm: "Invalid API key" } })],
+    ["the answer makes no sense", () => Response.json({ surprise: true })]
+  ] as const) {
+    it.effect(`says so in the log when ${what}, without the key`, () =>
+      Effect.gen(function*() {
+        const { logged, result } = yield* running(answer, (l) =>
+          Effect.andThen(TestClock.adjust(Duration.seconds(1)), l.trains.snapshot))
+        assert.isTrue(Option.isNone(result))
+        assert.include(logged, "CTA trains unavailable")
+        assert.notInclude(logged, KEY)
+      }), 20_000)
+  }
 })
 
 describe("CTA's alerts", () => {

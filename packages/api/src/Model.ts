@@ -198,7 +198,7 @@ export const VehicleInService = Schema.Struct({
   service_date: ServiceDate,
   position: VehiclePosition,
   stop: nullable(StopRef).annotate({
-    description: "The stop the train is at or heading to: as Metra reports it, else worked out from its position along the trip"
+    description: "The stop the train is at or heading to: as the railroad reports it, else worked out from its position along the trip"
   }),
   realtime: Realtime.annotate({ description: "How the train is running at `stop`" }),
   stop_arrival: nullable(TimedCall).annotate({ description: "When the train reaches `stop`, scheduled and predicted" }),
@@ -228,7 +228,7 @@ export const Progress = Schema.Struct({
     description: "While running: which of `calls` the train is at or heading to, from 0. Never a stop it is skipping"
   }),
   source: nullable(Schema.Literals(["reported", "schedule"])).annotate({
-    description: "While running: reported when Metra says where the train is, schedule when it's worked out from the clock"
+    description: "While running: reported when the railroad says where the train is, schedule when it's worked out from the clock"
   })
 }).annotate({
   identifier: "Progress",

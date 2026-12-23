@@ -62,6 +62,33 @@ describe('api', () => {
     expect(res.rows[0]?.call.realtime).toBeUndefined();
   });
 
+  it('gives an L train the time it is really coming, and never how late that is', async () => {
+    const event = (id: string, realtime: Schemas['Realtime']) => ({
+      ...wireEvent(id, '2026-11-27T17:10:00-06:00'),
+      route: wireRoute('Brn', 'Brown Line'),
+      realtime,
+    });
+    server.use(
+      http.get(`${base}/stops/:stopId/departures`, () =>
+        HttpResponse.json<Schemas['StopEventsResponse']>({
+          stop: wireStop('41320', 'Belmont'),
+          events: [
+            event('1', { state: 'late', delay_seconds: 120, predicted: '2026-11-27T17:12:00-06:00' }),
+            event('2', { state: 'scheduled', delay_seconds: null, predicted: null }),
+          ],
+          alerts: [],
+          window: { after: '2026-11-27T00:00:00-06:00', before: '2026-11-28T00:00:00-06:00' },
+          realtime: { configured: true, available: true, fetched_at: null },
+          generated_at: '2026-11-27T17:00:00-06:00',
+        })
+      )
+    );
+    expect((await api.getBoard('41320')).rows.map((r) => r.call)).toEqual([
+      { scheduled: '2026-11-27T17:12:00-06:00', live: true },
+      { scheduled: '2026-11-27T17:10:00-06:00' },
+    ]);
+  });
+
   it('asks for one whole service day, today unless told otherwise', async () => {
     const seen: Array<[string | null, string | null]> = [];
     server.use(

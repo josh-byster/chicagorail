@@ -3,7 +3,7 @@
   "info": {
     "title": "Chicago Rail API",
     "version": "1.0.0",
-    "description": "Metra schedules and live train predictions, and schedules for CTA's L. A stop, route or trip id says which railroad it belongs to; lists are Metra's unless `agency=cta`. Not affiliated with Metra or CTA. Times are ISO 8601 with the America/Chicago offset; service dates are the agency's calendar days. Errors are RFC 9457 problems (application/problem+json)."
+    "description": "Schedules and live train predictions for Metra and CTA's L. A stop, route or trip id says which railroad it belongs to; lists are Metra's unless `agency=cta`. Not affiliated with Metra or CTA. Times are ISO 8601 with the America/Chicago offset; service dates are the agency's calendar days. Errors are RFC 9457 problems (application/problem+json)."
   },
   "paths": {
     "/v1/routes": {
@@ -482,7 +482,7 @@
             }
           }
         },
-        "description": "Ordered by when they are expected to leave. Excludes trains ending here and stops where pickup is not allowed. Includes trains of the previous service day that run past midnight. With `service_date` instead of `after` and `before`: that whole service day (what's still to come, if it's today), through its trains after midnight, with no limit unless `limit` is given.",
+        "description": "Ordered by when they are expected to leave. Excludes trains ending here and stops where pickup is not allowed. Includes trains of the previous service day that run past midnight. While CTA is tracking an L line's trains, trips on it that should be well under way with no train making them are left out. With `service_date` instead of `after` and `before`: that whole service day (what's still to come, if it's today), through its trains after midnight, with no limit unless `limit` is given.",
         "summary": "Trains a rider can board at a stop"
       }
     },
@@ -604,7 +604,7 @@
             }
           }
         },
-        "description": "Ordered by when they are expected to arrive. Excludes trains starting here and stops where drop off is not allowed. With `service_date` instead of `after` and `before`: that whole service day (what's still to come, if it's today), through its trains after midnight, with no limit unless `limit` is given.",
+        "description": "Ordered by when they are expected to arrive. Excludes trains starting here and stops where drop off is not allowed. While CTA is tracking an L line's trains, trips on it that should be well under way with no train making them are left out. With `service_date` instead of `after` and `before`: that whole service day (what's still to come, if it's today), through its trains after midnight, with no limit unless `limit` is given.",
         "summary": "Trains a rider can get off at a stop"
       }
     },
@@ -719,7 +719,7 @@
             }
           }
         },
-        "description": "One train, no transfers, departing the origin within the window, ordered by when they are expected to leave. With `service_date` instead of `after` and `before`: that whole service day (what's still to come, if it's today), through its trains after midnight, with no limit unless `limit` is given.",
+        "description": "One train, no transfers, departing the origin within the window, ordered by when they are expected to leave. While CTA is tracking an L line's trains, trips on it that should be well under way with no train making them are left out. With `service_date` instead of `after` and `before`: that whole service day (what's still to come, if it's today), through its trains after midnight, with no limit unless `limit` is given.",
         "summary": "Direct trains between two stops"
       }
     },
@@ -884,6 +884,14 @@
               "$ref": "#/components/schemas/RouteId"
             },
             "required": false
+          },
+          {
+            "name": "agency",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/Agency"
+            },
+            "required": false
           }
         ],
         "security": [],
@@ -929,8 +937,8 @@
             }
           }
         },
-        "description": "Every train with a position from Metra's realtime feed in the last 15 minutes, with the stop it is at or heading to and how it is running there. Empty when realtime is unavailable; check `realtime.available`.",
-        "summary": "Trains in service right now, where Metra reports their position"
+        "description": "Every train with a position from the railroad's realtime feed in the last 15 minutes, with the stop it is at or heading to and how it is running there. Metra's unless `agency=cta` or `route_id` is one of the L's. CTA doesn't say which trip an L train is making: that is worked out from where it is and when. Empty when realtime is unavailable; check `realtime.available`.",
+        "summary": "Trains in service right now, where Metra or CTA reports their position"
       }
     },
     "/v1/alerts": {
@@ -1529,7 +1537,7 @@
                 "type": "null"
               }
             ],
-            "description": "The stop the train is at or heading to: as Metra reports it, else worked out from its position along the trip"
+            "description": "The stop the train is at or heading to: as the railroad reports it, else worked out from its position along the trip"
           },
           "realtime": {
             "$ref": "#/components/schemas/Realtime_1"
@@ -2124,7 +2132,7 @@
                 "type": "null"
               }
             ],
-            "description": "While running: reported when Metra says where the train is, schedule when it's worked out from the clock"
+            "description": "While running: reported when the railroad says where the train is, schedule when it's worked out from the clock"
           }
         },
         "required": [

@@ -1,6 +1,6 @@
 # The map is the page
 
-Chicago Rail's website is a live map of Metra with everything else floating over it. The look takes after FlightDeck's flight map: a near-black ground, one rounded panel, pill controls, and color only where it means something.
+Chicago Rail's website is a live map of Metra and the L with everything else floating over it. The look takes after FlightDeck's flight map: a near-black ground, one rounded panel, pill controls, and color only where it means something.
 
 ## Layout
 
@@ -14,6 +14,7 @@ Chicago Rail's website is a live map of Metra with everything else floating over
 - Start: Find a station (also trains and lines) and Plan a trip as cards of equal weight, each with a title and a bright button, Metra's alerts folded into one row (how many trains they change is said outside, in amber), then Live trains as a row of cards. Hide Live trains when nothing is running.
 - Plan a trip: From and To, the service day, Find trains. Default to today in Chicago. Show results as soon as both ends are set. The branching lines are decorative and draw once.
 - Station: its name large, line filters, then one row per train: line tile, destination, time, and how it's running under the time.
+- L station: where each line goes and how long until its next trains. A green dot marks a wait counted from where the train really is; without one it's the timetable's.
 - Train: a quiet wash of the line's color sits behind the train's number and its two ends. Then the journey bar, the next stop and how it's running, and every stop.
 
 ## Surfaces, type and color
@@ -27,7 +28,7 @@ Chicago Rail's website is a live map of Metra with everything else floating over
 
 - Flat land, lakes and faint roads. Town names wait until the map is closer than the whole network.
 - Metra publishes its track as straight hops, so lines are smoothed: sweeping curves for the whole network, true to the track up close (`smooth`).
-- Trains are the front of a train on a tile of their line's color, the same as in the lists, always upright, with a small gap around them. Arrows were tried and read as part of the line; pointing at a train says where it's going.
+- Trains are the front of a train on a tile of their line's color, the same as in the lists, always upright, with a small gap around them. Arrows were tried and read as part of the line; pointing at a train says where it's going. The L's are smaller, under Metra's, and come in with its lines.
 - Lines are flat: no glow, and in the dark slightly muted (`mapColor`). The outer ends of lines are named in plain text; only a station being asked about, or under the pointer, gets a pill, and it replaces the plain name. Dots are small but caught from 16px away (24px by touch), and names are clickable too (`nearest`). Names sit beside the track, never on it (`labels`). Everything on the map is set in Inter, like the page. Trains carry no label: pointing at one says its number, where it's going and how it's running.
 - The lines being asked about keep their color; the others, with their stations and trains, fall back.
 

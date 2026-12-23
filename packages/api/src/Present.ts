@@ -185,7 +185,8 @@ export const trainRun = (
 })
 
 export const runningTrain = (feed: F.Feed, t: Timetable.RunningTrain): Wire<typeof Model.VehicleInService> => ({
-  ...train(feed, t),
+  // A train that goes out and back says where it's going from here
+  ...train(feed, t, t.next?.stopTime),
   position: position(feed, t.vehicle),
   stop: t.next === undefined ? null : stopRefById(feed, t.next.stopTime.stopId),
   realtime: realtime(t.next?.time.prediction ?? { state: "scheduled" }, feed),

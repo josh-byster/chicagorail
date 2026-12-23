@@ -4,7 +4,7 @@
  * and presents the result. "Now" comes only from Clock, so tests control it.
  */
 import type { RouteId, StopId, TripId } from "@chicagorail/transit"
-import { Alerts, Feed as F, Queries, Realtime, Time, Timetable } from "@chicagorail/transit"
+import { Alerts, Cta, Feed as F, Queries, Realtime, Time, Timetable } from "@chicagorail/transit"
 import { Clock, Effect, Layer, Option, Result } from "effect"
 import { HttpApiBuilder } from "effect/http-api"
 import { metraAliases } from "./Aliases.ts"
@@ -175,15 +175,20 @@ export const ServiceHandlers = HttpApiBuilder.group(
 
     const contextOf = Effect.fnUntraced(function*(feed: F.Feed) {
       const isCta = schedules.isCta(feed)
-      const snapshot = yield* (isCta ? cta.alerts : realtime.snapshot)
+      const live = isCta ? cta.trains : realtime
+      const snapshot = yield* live.snapshot
+      // CTA's alerts come apart from its trains, and either can be missing
+      const alerts = isCta ? yield* cta.alerts : Option.none()
+      const now = Time.instantFromMillis(yield* Clock.currentTimeMillis)
       const timetable: Timetable.Timetable = {
         feed,
-        snapshot: Option.getOrElse(snapshot, () => Realtime.emptySnapshot(Time.instantFromMillis(0)))
+        notRunning: isCta && Option.isSome(snapshot) ? Cta.unseen(feed, snapshot.value, now) : undefined,
+        snapshot: Option.match(alerts, {
+          onNone: () => Option.getOrElse(snapshot, () => Realtime.emptySnapshot(Time.instantFromMillis(0))),
+          onSome: (a) => ({ ...Option.getOrElse(snapshot, () => a), alerts: a.alerts })
+        })
       }
-      // CTA's snapshot is only its alerts: it says nothing about how trains are running
-      const status = isCta
-        ? Present.realtimeStatus(feed, false, Option.none())
-        : Present.realtimeStatus(feed, realtime.configured, Option.map(snapshot, (s) => s.fetchedAt))
+      const status = Present.realtimeStatus(feed, live.configured, Option.map(snapshot, (s) => s.fetchedAt))
       return { feed, timetable, status }
     })
 
@@ -259,7 +264,19 @@ export const ServiceHandlers = HttpApiBuilder.group(
 
       listVehicles: ({ query }) =>
         Effect.gen(function*() {
-          const { feed, status, timetable } = yield* Effect.flatMap(metra, contextOf)
+          // A line says whose trains are meant, unless `agency` does
+          const found = query.agency === undefined && query.route_id !== undefined
+            ? Option.some(yield* schedules.withRoute(query.route_id))
+            : yield* schedules.of(query.agency)
+          if (Option.isNone(found)) {
+            const metraFeed = yield* metra
+            return {
+              vehicles: [],
+              realtime: Present.realtimeStatus(metraFeed, cta.trains.configured, Option.none()),
+              generated_at: yield* generatedAt(metraFeed)
+            }
+          }
+          const { feed, status, timetable } = yield* contextOf(found.value)
           if (query.route_id !== undefined) yield* findRoute(feed, query.route_id)
           const vehicles = Timetable.runningTrains(timetable)
             .filter((v) => query.route_id === undefined || v.trip.routeId === query.route_id)

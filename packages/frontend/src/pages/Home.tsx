@@ -71,8 +71,12 @@ export function Home() {
   /** Large screens: the panel can be put away to see the whole map */
   const [panelOpen, setPanelOpen] = useState(true);
   const { vehicles } = useVehicles(
+    'metra',
     mapOpen || screen.kind === 'start' || screen.kind === 'live' || question.entry === 'station'
   );
+  // The L's are only on the map: there are too many to list, and its riders look for a station
+  const { vehicles: lTrains } = useVehicles('cta', mapOpen);
+  const mapped = useMemo(() => [...vehicles, ...lTrains], [vehicles, lTrains]);
   /** Phones: the sheet over the map, and how tall it has settled */
   const sheet = useRef<BottomSheetHandle>(null);
   const [sheetHeight, setSheetHeight] = useState(0);
@@ -277,8 +281,8 @@ export function Home() {
         <LiveNow trains={running} onEnter={onEnter} onOpenTrain={openTrain} />
       </nav>
       <p className="mx-auto mt-auto max-w-xl px-5 pt-2 pb-5 text-xs leading-relaxed text-muted-foreground">
-        Times come from Metra’s and CTA’s GTFS feeds and can change; the L’s are scheduled, not live. Not affiliated with
-        Metra or CTA.
+        Times come from Metra’s and CTA’s GTFS feeds and CTA’s Train Tracker, and can change. Not affiliated with Metra or
+        CTA.
       </p>
     </div>
   );
@@ -444,7 +448,7 @@ export function Home() {
       <ErrorBoundary fallback={null}>
         <Suspense fallback={null}>
           <LiveMap
-            vehicles={vehicles}
+            vehicles={mapped}
             selected={selected}
             activeTrain={trainId}
             activeDate={serviceDate ?? openTrip?.service_date ?? null}

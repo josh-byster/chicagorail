@@ -31,7 +31,7 @@ VITE_API_ORIGIN=http://localhost:3000 pnpm frontend:dev
 pnpm openapi                     # regenerate the website's API types after an API change
 ```
 
-Live train data needs a Metra GTFS-realtime token in `GTFS_TOKEN`. Without one the API serves the schedule and reports realtime as unavailable.
+Live train data needs a Metra GTFS-realtime token in `GTFS_TOKEN`. Without one the API serves the schedule and reports realtime as unavailable. The L's live trains need a CTA Train Tracker key in `CTA_TRAIN_TRACKER_KEY`; without it the L runs on its timetable. Never commit either.
 
 ## API
 
@@ -46,6 +46,7 @@ All times are ISO 8601 with their Chicago offset. Every train event has `schedul
 | `GET /v1/stops/{stop_id}/reachable?role=&service_date=` | Stations reachable by a direct train |
 | `GET /v1/trips?origin=&destination=` | Direct trains between two stations |
 | `GET /v1/trips/{trip_id}/{service_date}` | One train's run, with every stop and its position |
+| `GET /v1/vehicles?agency=&route_id=` | Trains reporting where they are |
 | `GET /v1/feed` | Loaded schedule version and realtime status |
 
 ## Deploys

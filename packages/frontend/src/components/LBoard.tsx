@@ -1,7 +1,8 @@
 /**
  * An L station's trains. They come every few minutes and nobody rides "the
  * 5:12", so instead of a timetable: where each line goes from here, and how long
- * until its next few trains.
+ * until its next few trains. A dot marks a wait counted from where the train
+ * really is; the rest are the timetable's.
  */
 
 import { useNavigate } from 'react-router-dom';
@@ -29,7 +30,10 @@ export function LBoard({ rows, contextSearch }: { rows: BoardRow[]; contextSearc
               <span className="truncate text-[13px] text-muted-foreground">{next.route.route_long_name}</span>
             </span>
             <span className="flex flex-col items-end gap-0.5 whitespace-nowrap tabular-nums">
-              <span className="font-heading text-base font-semibold">{wait}</span>
+              <span className="flex items-center gap-1.5 font-heading text-base font-semibold">
+                {next.call.live && <span className="size-2 rounded-full bg-success" role="img" aria-label="Live" title="Live" />}
+                {wait}
+              </span>
               {then && <span className="text-[13px] text-muted-foreground">{then}</span>}
             </span>
           </button>

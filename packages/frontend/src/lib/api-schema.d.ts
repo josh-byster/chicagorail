@@ -101,7 +101,7 @@ export interface paths {
         };
         /**
          * Trains a rider can board at a stop
-         * @description Ordered by when they are expected to leave. Excludes trains ending here and stops where pickup is not allowed. Includes trains of the previous service day that run past midnight. With `service_date` instead of `after` and `before`: that whole service day (what's still to come, if it's today), through its trains after midnight, with no limit unless `limit` is given.
+         * @description Ordered by when they are expected to leave. Excludes trains ending here and stops where pickup is not allowed. Includes trains of the previous service day that run past midnight. While CTA is tracking an L line's trains, trips on it that should be well under way with no train making them are left out. With `service_date` instead of `after` and `before`: that whole service day (what's still to come, if it's today), through its trains after midnight, with no limit unless `limit` is given.
          */
         get: operations["service.departures"];
         put?: never;
@@ -121,7 +121,7 @@ export interface paths {
         };
         /**
          * Trains a rider can get off at a stop
-         * @description Ordered by when they are expected to arrive. Excludes trains starting here and stops where drop off is not allowed. With `service_date` instead of `after` and `before`: that whole service day (what's still to come, if it's today), through its trains after midnight, with no limit unless `limit` is given.
+         * @description Ordered by when they are expected to arrive. Excludes trains starting here and stops where drop off is not allowed. While CTA is tracking an L line's trains, trips on it that should be well under way with no train making them are left out. With `service_date` instead of `after` and `before`: that whole service day (what's still to come, if it's today), through its trains after midnight, with no limit unless `limit` is given.
          */
         get: operations["service.arrivals"];
         put?: never;
@@ -141,7 +141,7 @@ export interface paths {
         };
         /**
          * Direct trains between two stops
-         * @description One train, no transfers, departing the origin within the window, ordered by when they are expected to leave. With `service_date` instead of `after` and `before`: that whole service day (what's still to come, if it's today), through its trains after midnight, with no limit unless `limit` is given.
+         * @description One train, no transfers, departing the origin within the window, ordered by when they are expected to leave. While CTA is tracking an L line's trains, trips on it that should be well under way with no train making them are left out. With `service_date` instead of `after` and `before`: that whole service day (what's still to come, if it's today), through its trains after midnight, with no limit unless `limit` is given.
          */
         get: operations["service.directTrips"];
         put?: never;
@@ -197,8 +197,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Trains in service right now, where Metra reports their position
-         * @description Every train with a position from Metra's realtime feed in the last 15 minutes, with the stop it is at or heading to and how it is running there. Empty when realtime is unavailable; check `realtime.available`.
+         * Trains in service right now, where Metra or CTA reports their position
+         * @description Every train with a position from the railroad's realtime feed in the last 15 minutes, with the stop it is at or heading to and how it is running there. Metra's unless `agency=cta` or `route_id` is one of the L's. CTA doesn't say which trip an L train is making: that is worked out from where it is and when. Empty when realtime is unavailable; check `realtime.available`.
          */
         get: operations["service.listVehicles"];
         put?: never;
@@ -384,7 +384,7 @@ export interface components {
             route: components["schemas"]["RouteRef"];
             service_date: components["schemas"]["ServiceDate_1"];
             position: components["schemas"]["VehiclePosition"];
-            /** @description The stop the train is at or heading to: as Metra reports it, else worked out from its position along the trip */
+            /** @description The stop the train is at or heading to: as the railroad reports it, else worked out from its position along the trip */
             stop: components["schemas"]["StopRef"] | null;
             realtime: components["schemas"]["Realtime_1"];
             /** @description When the train reaches `stop`, scheduled and predicted */
@@ -532,7 +532,7 @@ export interface components {
             state: "not_started" | "running" | "finished" | "canceled";
             /** @description While running: which of `calls` the train is at or heading to, from 0. Never a stop it is skipping */
             stop_index: number | null;
-            /** @description While running: reported when Metra says where the train is, schedule when it's worked out from the clock */
+            /** @description While running: reported when the railroad says where the train is, schedule when it's worked out from the clock */
             source: ("reported" | "schedule") | null;
         };
         TripCall: {
@@ -1270,6 +1270,7 @@ export interface operations {
         parameters: {
             query?: {
                 route_id?: components["schemas"]["RouteId"];
+                agency?: components["schemas"]["Agency"];
             };
             header?: never;
             path?: never;
