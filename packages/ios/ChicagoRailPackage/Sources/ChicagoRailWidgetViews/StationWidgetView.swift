@@ -8,7 +8,7 @@ struct StationWidgetView: View {
     let family: WidgetFamily
 
     /// How many trains each size has room for
-    static func choice(_ family: WidgetFamily) -> GlanceChoice {
+    nonisolated static func choice(_ family: WidgetFamily) -> GlanceChoice {
         switch family {
         case .systemSmall, .accessoryRectangular: .running(2)
         case .systemMedium: .board(3)
