@@ -240,9 +240,13 @@ final class MapDrawing: NSObject, MKMapViewDelegate, UIGestureRecognizerDelegate
 
     private func style(_ view: StationMarkView, _ mark: StationMark, _ look: StationMarkView.Look) {
         view.show(mark.station, look)
-        let isLit = focus.lineIDs.isEmpty || !Set(focus.lineIDs).isDisjoint(with: mark.station.lineIDs)
-        view.alpha = isLit ? 1 : 0.35
+        view.alpha = isOnLitLine(mark.station) ? 1 : 0.35
         view.open = { [weak self] in self?.open(.station(mark.station.id)) }
+    }
+
+    /// On a line that's asked about, or nothing is
+    private func isOnLitLine(_ station: Station) -> Bool {
+        focus.lineIDs.isEmpty || !Set(focus.lineIDs).isDisjoint(with: station.lineIDs)
     }
 
     /// Names as many stations as fit without running into each other, the ones asked about first
@@ -252,7 +256,7 @@ final class MapDrawing: NSObject, MKMapViewDelegate, UIGestureRecognizerDelegate
         // Off the trains too, though one can still glide under a name before it's placed again
         var taken = trains.values.map { train in
             let center = map.convert(train.coordinate, toPointTo: map)
-            let size = map.view(for: train)?.bounds.size ?? .zero
+            let size = map.view(for: train)?.bounds.size ?? CGSize(width: 20, height: 20)
             return CGRect(x: center.x - size.width / 2, y: center.y - size.height / 2, width: size.width, height: size.height)
         }
         let marks = stations.values.compactMap { mark -> (mark: StationMark, view: StationMarkView, rank: Int)? in
@@ -266,7 +270,7 @@ final class MapDrawing: NSObject, MKMapViewDelegate, UIGestureRecognizerDelegate
             }
             let inside = visible.contains(center) ? frames.filter { visible.contains($0.frame) } : []
             // What was asked about is named even if it covers something
-            let place = inside.first { place in !taken.contains { $0.intersects(place.frame) } } ?? (item.rank == 0 ? inside.first : nil)
+            let place = inside.first { place in !taken.contains { $0.intersects(place.frame) } } ?? (item.rank == 0 && focus.train == nil ? inside.first : nil)
             item.view.nameSide = place?.side
             if let place { taken.append(place.frame) }
         }
@@ -280,6 +284,7 @@ final class MapDrawing: NSObject, MKMapViewDelegate, UIGestureRecognizerDelegate
         if focus.stationIDs.contains(station.id) {
             return station.id == focus.stationIDs.first || station.id == focus.stationIDs.last ? 0 : zoom >= 9.6 ? 1 : nil
         }
+        guard isOnLitLine(station) else { return nil }
         if zoom < 10.6 { return Network.bundled.termini.contains(station.id) && focus.lineIDs.isEmpty ? 2 : nil }
         if !station.isL { return 3 }
         return zoom >= 12.25 ? 4 : nil

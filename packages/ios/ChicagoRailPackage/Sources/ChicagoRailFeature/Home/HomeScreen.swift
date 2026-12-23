@@ -7,6 +7,7 @@ struct HomeScreen: View {
     @Environment(Navigator.self) private var navigator
     @State private var query = ""
     @State private var showsSettings = false
+    @Environment(\.horizontalSizeClass) private var width
 
     var body: some View {
         ScrollView {
@@ -35,7 +36,13 @@ struct HomeScreen: View {
     private var start: some View {
         VStack(alignment: .leading, spacing: 20) {
             WaysIn()
-            if let error = rail.metraTrains.error, rail.metraTrains.answer == nil {
+            if width == .regular {
+                // An iPad's panel has the height for them
+                VStack(alignment: .leading, spacing: 4) {
+                    SectionTitle(title: "Live trains")
+                    LiveTrains()
+                }
+            } else if let error = rail.metraTrains.error, rail.metraTrains.answer == nil {
                 Notice(error) { Task { await rail.metraTrains.refresh() } }
             }
             Text("Data from Metra and CTA. Not affiliated with either.")
@@ -100,12 +107,13 @@ private struct SearchHeader: View {
 /// The ways in besides search, a line each: the map above already shows the trains
 private struct WaysIn: View {
     @Environment(Rail.self) private var rail
+    @Environment(\.horizontalSizeClass) private var width
 
     var body: some View {
         VStack(spacing: 0) {
             row(.trip(from: nil, to: nil), "Plan a trip", symbol: "arrow.triangle.swap")
             row(.nearby, "Stations near me", symbol: "location")
-            if let trains = rail.metraTrains.answer?.vehicles.count, trains > 0 {
+            if width == .compact, let trains = rail.metraTrains.answer?.vehicles.count, trains > 0 {
                 row(.liveTrains, "Live trains", symbol: "tram", note: "\(trains)")
             }
             if alerts > 0 {

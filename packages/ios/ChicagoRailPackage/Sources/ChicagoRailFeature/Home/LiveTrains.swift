@@ -1,37 +1,47 @@
 import ChicagoRailKit
 import SwiftUI
 
-/// Every one of Metra's trains out there now, one direction at a time, the soonest to get in first
+/// The live trains on a screen of their own
 struct LiveTrainsScreen: View {
+    @Environment(Rail.self) private var rail
+
+    var body: some View {
+        ScrollView {
+            LiveTrains()
+                .gutter()
+                .padding(.top, 8)
+                .padding(.bottom, 24)
+        }
+        .refreshable { await rail.metraTrains.refresh() }
+        .navigationTitle("Live trains")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+/// Every one of Metra's trains out there now, one direction at a time, the soonest to get in first
+struct LiveTrains: View {
     @Environment(Rail.self) private var rail
     @State private var direction: Direction?
     @State private var lineID: String?
 
     var body: some View {
         let live = rail.metraTrains
-        ScrollView {
-            LazyVStack(alignment: .leading, spacing: 0) {
-                if let answer = live.answer {
-                    if answer.vehicles.isEmpty {
-                        Notice(
-                            symbol: "tram", title: answer.isLive ? "No trains right now" : "No live trains",
-                            message: answer.isLive ? "None of Metra’s trains are out." : "Metra isn’t saying where its trains are."
-                        )
-                    } else {
-                        list(answer.vehicles)
-                    }
-                } else if let error = live.error {
-                    Notice(error) { Task { await live.refresh() } }
+        LazyVStack(alignment: .leading, spacing: 0) {
+            if let answer = live.answer {
+                if answer.vehicles.isEmpty {
+                    Notice(
+                        symbol: "tram", title: answer.isLive ? "No trains right now" : "No live trains",
+                        message: answer.isLive ? "None of Metra’s trains are out." : "Metra isn’t saying where its trains are."
+                    )
                 } else {
-                    LoadingRows()
+                    list(answer.vehicles)
                 }
+            } else if let error = live.error {
+                Notice(error) { Task { await live.refresh() } }
+            } else {
+                LoadingRows()
             }
-            .gutter()
-            .padding(.bottom, 24)
         }
-        .refreshable { await live.refresh() }
-        .navigationTitle("Live trains")
-        .navigationBarTitleDisplayMode(.inline)
     }
 
     @ViewBuilder private func list(_ trains: [Vehicle]) -> some View {
@@ -39,7 +49,7 @@ struct LiveTrainsScreen: View {
         let shown = trains
             .filter { $0.train.direction == way && (lineID == nil || $0.line.id == lineID) }
             .bySoonestArrival()
-        DirectionPicker(selection: Binding { way } set: { direction = $0 }).padding(.top, 8)
+        DirectionPicker(selection: Binding { way } set: { direction = $0 })
         LineFilter(lines: Set(trains.map(\.line)).sorted { $0.id < $1.id }, selection: $lineID).padding(.vertical, 8)
         ForEach(Array(shown.enumerated()), id: \.element.id) { index, vehicle in
             LiveTrainRow(vehicle: vehicle).arriving(index)

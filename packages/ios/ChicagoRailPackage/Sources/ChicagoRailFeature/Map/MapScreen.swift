@@ -58,7 +58,7 @@ struct MapScreen: View {
     private func insets(_ proxy: GeometryProxy) -> UIEdgeInsets {
         let top = proxy.safeAreaInsets.top
         guard panelWidth == nil else {
-            return UIEdgeInsets(top: top + 8, left: panelWidth ?? 0, bottom: proxy.safeAreaInsets.bottom, right: 8)
+            return UIEdgeInsets(top: top + 8, left: proxy.safeAreaInsets.leading + (panelWidth ?? 0), bottom: proxy.safeAreaInsets.bottom, right: 8)
         }
         let sheet = navigator.height == .low
             ? SheetHeight.lowPoints + proxy.safeAreaInsets.bottom : proxy.size.height * SheetHeight.halfFraction + proxy.safeAreaInsets.bottom
