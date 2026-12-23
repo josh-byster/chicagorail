@@ -344,6 +344,9 @@ export function createMetraMap(container: HTMLElement, initialTheme: MapTheme, e
     makeRoomAt = 0;
     wake();
   });
+  // A phone takes the graphics card back from a page left in the background, and with it everything drawn.
+  // MapLibre can't put back a style whose fonts are turned off, so it's laid out afresh.
+  map.on('webglcontextrestored', () => map.setStyle(STYLE[theme], { diff: false }));
   // Lines are drawn differently from here, and trains sit on them
   let detail = detailAt(map.getZoom());
   map.on('zoom', () => {
