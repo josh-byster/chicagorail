@@ -63,7 +63,7 @@ export function TripsResults({
   contextSearch,
 }: TripsResultsProps) {
   const { go } = useSteps();
-  const { trips, alerts, error, updatedAt, live, retry, isFetching } = useDirectTrips(from, to, date);
+  const { trips, alerts, error, refused, updatedAt, live, retry, isFetching } = useDirectTrips(from, to, date);
   const now = useNow();
   const next = trips
     ? nextTrip(trips.filter((t) => !routeId || t.route.route_id === routeId), isToday ? now : -Infinity)
@@ -92,9 +92,11 @@ export function TripsResults({
     return (
       <Card className="border border-destructive/40 p-4 text-sm text-destructive" role="alert">
         <p>{error}</p>
-        <Button className="mt-3" variant="outline" disabled={isFetching} onClick={() => retry()}>
-          {isFetching ? 'Retrying…' : 'Try again'}
-        </Button>
+        {!refused && (
+          <Button className="mt-3" variant="outline" disabled={isFetching} onClick={() => retry()}>
+            {isFetching ? 'Retrying…' : 'Try again'}
+          </Button>
+        )}
       </Card>
     );
   }
@@ -172,12 +174,12 @@ export function TripsResults({
         </div>
       )}
 
-      {later.length > 0 && (
-        <section aria-labelledby="later-trains">
       {!next && missed.length === 0 && (
         <Card className="px-6 py-10 text-center text-sm text-muted-foreground">No more trains between these stations today</Card>
       )}
 
+      {later.length > 0 && (
+        <section aria-labelledby="later-trains">
           <div className="flex items-baseline justify-between gap-3 px-4 pb-1">
             <h3 id="later-trains" className="text-lg font-semibold tracking-tight">{isToday ? 'Later today' : 'More trains'}</h3>
             {/* The L's list is only its next trains */}

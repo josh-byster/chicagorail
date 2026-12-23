@@ -96,7 +96,7 @@
   --muted-foreground: #626269;
   --accent: #e9e9ec;
   --accent-foreground: #18181b;
-  --destructive: oklch(0.577 0.245 27.325);
+  --destructive: oklch(0.525 0.215 27.325);
   --border: rgb(0 0 0 / 9%);
   --input: rgb(0 0 0 / 12%);
   --ring: #888891;

@@ -216,7 +216,8 @@ test.describe('HTTP failures', () => {
   test('an unknown station in the URL says so instead of a blank board', async ({ page }) => {
     await at(page);
     await page.goto('/?from=NOPE');
-    await expect(page.getByRole('alert').or(page.getByText(/not found|couldn.t find|no such/i))).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Station not found' })).toBeVisible();
+    await expect(page.getByRole('alert')).toContainText('not in the current schedule');
   });
 
   test('a nonsense date in the URL falls back to today', async ({ page }) => {

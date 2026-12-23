@@ -48,7 +48,7 @@ export function StationBoard({
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 flex-1 flex-col gap-1.5">
           <h2 className="text-[28px] leading-[1.1] font-semibold tracking-tight text-balance">
-            {stop ? stationTitle(stop.stop_name) : '…'}
+            {stop ? stationTitle(stop.stop_name) : board.notFound ? 'Station not found' : '…'}
           </h2>
           <div className="flex min-h-5 flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
             {isToday ? <LiveStatus updatedAt={board.updatedAt} live={board.live} /> : <p>{dateLabel}</p>}
@@ -89,7 +89,7 @@ export function StationBoard({
           placeHeading="Destination"
           isLoading={board.isLoading}
           isError={board.isError}
-          error={board.error}
+          error={board.notFound ? 'That station is not in the current schedule. An old link can stop working.' : board.error}
           emptyMessage={
             `${isToday ? 'No more departures' : 'No departures'} ${
               // Only the chosen line's are missing

@@ -235,4 +235,34 @@ test.describe('What it says', () => {
     await expect(row).toContainText('On time');
     await expect(row).not.toContainText('Scheduled');
   });
+
+  test('a trip that can’t exist isn’t offered again', async ({ page }) => {
+    await at(page);
+    await page.goto('/?from=NAPERVILLE&to=41320');
+    await expect(page.getByRole('alert')).toContainText('No train runs between a Metra station and an L station');
+    await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(0);
+  });
+
+  test('errors and cancellations can be read on every surface', async ({ page }) => {
+    await at(page);
+    await page.goto('/');
+    const ratio = (surface: string) =>
+      page.evaluate((name) => {
+        const canvas = document.createElement('canvas').getContext('2d')!;
+        const luminance = (token: string) => {
+          const probe = document.body.appendChild(document.createElement('i'));
+          probe.style.color = `var(${token})`;
+          canvas.fillStyle = getComputedStyle(probe).color;
+          probe.remove();
+          canvas.fillRect(0, 0, 1, 1);
+          const [r, g, b] = [...canvas.getImageData(0, 0, 1, 1).data].map((v) =>
+            v / 255 <= 0.03928 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4
+          );
+          return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+        };
+        const [low, high] = [luminance('--destructive'), luminance(name)].sort((a, b) => a - b);
+        return (high! + 0.05) / (low! + 0.05);
+      }, surface);
+    for (const surface of ['--panel', '--card', '--accent']) expect(await ratio(surface), surface).toBeGreaterThan(4.5);
+  });
 });

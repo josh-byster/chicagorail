@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { queries } from '@/lib/queries';
-import { getErrorMessage } from '@/shared/lib';
+import { getErrorMessage, isRefusal } from '@/shared/lib';
 
 /** Direct trains between two stations */
 export function useDirectTrips(from: string, to: string, date: string) {
@@ -12,6 +12,8 @@ export function useDirectTrips(from: string, to: string, date: string) {
     trips: data?.trips ?? null,
     alerts: data?.alerts ?? [],
     error: error ? getErrorMessage(error) : null,
+    /** There's no such trip to ask about, so no use trying again */
+    refused: isRefusal(error),
     /** Epoch ms of the last successful fetch */
     updatedAt: dataUpdatedAt,
     /** The last answer was fed by Metra's realtime */
