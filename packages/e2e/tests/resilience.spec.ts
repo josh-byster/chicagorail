@@ -93,3 +93,38 @@ test.describe('A tab left open', () => {
     await expect(liveTrains(page)).toHaveCount(0);
   });
 });
+
+test.describe('Getting around', () => {
+  test('tapping a train twice opens it once: one Back returns to the board', async ({ page }) => {
+    await at(page);
+    await page.goto('/?from=NBROOK');
+    await boardRows(page).first().getByRole('button').dblclick();
+    await expect(page).toHaveURL(/train=/);
+    await expect(page.getByRole('region', { name: 'Train', exact: true })).toBeVisible();
+    await page.goBack();
+    await expect(page).not.toHaveURL(/train=/);
+  });
+
+  test('tapping a live train twice opens it once', async ({ page }) => {
+    await at(page);
+    await page.goto('/?view=live');
+    await page.getByRole('button', { name: /1301 to/ }).dblclick();
+    await expect(page.getByRole('region', { name: 'Train', exact: true })).toBeVisible();
+    await page.goBack();
+    await expect(page).not.toHaveURL(/train=/);
+  });
+
+  test('pressing Back twice in a hurry goes back once', async ({ page }) => {
+    await at(page);
+    await page.goto('/?view=live');
+    await page.getByRole('button', { name: /1301 to/ }).click();
+    await page.getByRole('region', { name: 'Train', exact: true }).getByRole('button', { name: /Naperville/ }).click();
+    await expect(page.getByRole('heading', { name: 'Naperville Station' })).toBeVisible();
+    await page.getByRole('button', { name: 'Back', exact: true }).dblclick();
+    await expect(page.getByRole('region', { name: 'Train', exact: true })).toBeVisible();
+    await page.waitForTimeout(500);
+    await expect(page).toHaveURL(/train=/);
+    await page.getByRole('button', { name: 'Back', exact: true }).click();
+    await expect(page).not.toHaveURL(/train=/);
+  });
+});
