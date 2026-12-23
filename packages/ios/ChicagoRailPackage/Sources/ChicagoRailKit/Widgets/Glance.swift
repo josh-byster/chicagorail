@@ -79,13 +79,16 @@ public struct GlanceTrain: Codable, Hashable, Sendable, Identifiable {
         arrival = trip.arrival
     }
 
-    private init(_ train: GlanceTrain, timing: Timing, arrival: Timing?) {
-        run = train.run
-        stopSequence = train.stopSequence
-        line = train.line
-        isL = train.isL
-        destination = train.destination
-        direction = train.direction
+    init(
+        run: RunID, stopSequence: Int, line: LineBadge, isL: Bool, destination: String, direction: Direction?,
+        timing: Timing, arrival: Timing?
+    ) {
+        self.run = run
+        self.stopSequence = stopSequence
+        self.line = line
+        self.isL = isL
+        self.destination = destination
+        self.direction = direction
         self.timing = timing
         self.arrival = arrival
     }
@@ -95,8 +98,8 @@ public struct GlanceTrain: Codable, Hashable, Sendable, Identifiable {
     func withoutLiveWord() -> GlanceTrain? {
         guard timing.status.isLive, !timing.isOff else { return self }
         return isL ? nil : GlanceTrain(
-            self, timing: Timing(scheduled: timing.scheduled),
-            arrival: arrival.map { Timing(scheduled: $0.scheduled) }
+            run: run, stopSequence: stopSequence, line: line, isL: isL, destination: destination, direction: direction,
+            timing: Timing(scheduled: timing.scheduled), arrival: arrival.map { Timing(scheduled: $0.scheduled) }
         )
     }
 

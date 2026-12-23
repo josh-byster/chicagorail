@@ -166,6 +166,11 @@ extension FollowedTrain {
         )
     }
 
+    /// `isStale`: drawn for when the stale date has come, though the system may draw that ahead of time
+    public func moment(_ state: State, now: Date, isStale: Bool) -> FollowedTrainMoment {
+        moment(state, now: isStale ? max(now, staleDate(state, now: state.asOf) ?? now) : now)
+    }
+
     /// The system draws a Live Activity once more by itself, at its stale date. The moment that needs it most is when
     /// the train leaves with the rider, to count to where they get off; then when it's due there.
     public func staleDate(_ state: State, now: Date) -> Date? {

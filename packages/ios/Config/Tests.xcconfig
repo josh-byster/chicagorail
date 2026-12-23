@@ -9,6 +9,8 @@
 // ==========================================
 PRODUCT_BUNDLE_IDENTIFIER = com.chicagorail.app
 TEST_TARGET_NAME = ChicagoRail
+// The app's is for the app
+INFOPLIST_FILE =
 
 // Fix duplicate module name issue
 PRODUCT_MODULE_NAME = $(PRODUCT_NAME)UITests

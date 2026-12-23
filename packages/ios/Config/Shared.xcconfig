@@ -28,6 +28,8 @@ INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationLandscape
 INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = UIInterfaceOrientationLandscapeRight UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown
 INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO
 INFOPLIST_KEY_NSSupportsLiveActivities = YES
+// What the settings above can't say: the chicagorail:// links that widgets open
+INFOPLIST_FILE = Config/Info.plist
 
 // ==========================================
 // Entitlements

@@ -27,12 +27,18 @@ let package = Package(
 package.products += [
     .library(name: "ChicagoRailFeature", targets: ["ChicagoRailFeature"]),
     .library(name: "ChicagoRailShared", targets: ["ChicagoRailShared"]),
+    // What widgets and Live Activities look like: apart from the widget extension, which tests can't import
+    .library(name: "ChicagoRailWidgetViews", targets: ["ChicagoRailWidgetViews"]),
 ]
 package.targets += [
     .target(name: "ChicagoRailShared"),
     .target(
         name: "ChicagoRailFeature",
         dependencies: ["ChicagoRailShared", "ChicagoRailKit", "ChicagoRailFixtures"]
+    ),
+    .target(name: "ChicagoRailWidgetViews", dependencies: ["ChicagoRailKit"]),
+    .testTarget(
+        name: "ChicagoRailWidgetViewsTests", dependencies: ["ChicagoRailWidgetViews", "ChicagoRailKit", "ChicagoRailFixtures"]
     ),
     .testTarget(name: "ChicagoRailFeatureTests", dependencies: ["ChicagoRailFeature"]),
 ]
