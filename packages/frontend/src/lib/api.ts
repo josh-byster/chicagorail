@@ -277,12 +277,6 @@ class ApiClient {
     };
   }
 
-  /** When the schedule being served was loaded */
-  async getScheduleLoadedAt(options?: RequestOptions): Promise<string> {
-    const data = await call(() => client.GET('/v1/feed', { signal: options?.signal }));
-    return data.schedule.loaded_at;
-  }
-
   /** Everything Metra, or CTA about the L, is saying about its service right now; about particular trains first */
   async getAlerts(agency: Schemas['Agency'], options?: RequestOptions): Promise<ServiceAlert[]> {
     const data = await call(() => client.GET('/v1/alerts', { params: { query: { agency } }, signal: options?.signal }));
