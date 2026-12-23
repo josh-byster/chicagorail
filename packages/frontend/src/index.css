@@ -212,8 +212,6 @@
   }
 }
 
-}
-
 /* Surfaces over the map: solid, with a hairline to set them off. Nothing blurs and nothing shows through. */
 @utility floating-panel {
   background: var(--panel);
