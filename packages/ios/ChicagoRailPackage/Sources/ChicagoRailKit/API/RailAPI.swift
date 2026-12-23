@@ -17,15 +17,38 @@ public struct RailAPI: Sendable {
     public let clock: RailClock
     private let baseURL: URL
     private let transport: any Transport
+    private let cache: (any AnswerCache)?
 
+    /// `cache`: where to keep the last answers, for `remembered`
     public init(
         baseURL: URL = productionURL,
         transport: any Transport = URLSessionTransport(),
-        clock: RailClock = .system
+        clock: RailClock = .system,
+        cache: (any AnswerCache)? = nil
     ) {
         self.baseURL = baseURL
         self.transport = transport
         self.clock = clock
+        self.cache = cache
+    }
+
+    /// The same questions, answered at once by what was last heard, unless that's too old to be worth showing. Throws
+    /// when there's nothing. Nil without a cache.
+    public var remembered: RailAPI? {
+        cache.map { RailAPI(baseURL: baseURL, transport: Memory(cache: $0), clock: clock) }
+    }
+
+    private struct Memory: Transport {
+        let cache: any AnswerCache
+
+        func get(_ url: URL) async throws -> TransportResponse {
+            guard let body = cache.data(forKey: RailAPI.cacheKey(url)) else { throw URLError(.resourceUnavailable) }
+            return TransportResponse(status: 200, body: body)
+        }
+    }
+
+    private static func cacheKey(_ url: URL) -> String {
+        url.absoluteString.replacing(#/^[a-z]+:\/\//#, with: "").replacing("/", with: "_")
     }
 
     /// How often to ask again while something is on screen
@@ -182,11 +205,16 @@ public struct RailAPI: Sendable {
         guard (200..<300).contains(response.status) else {
             throw RailError(status: response.status, body: response.body)
         }
-        do {
-            return try JSONDecoder.rail.decode(type, from: response.body)
-        } catch {
-            throw RailError.unexpected
+        guard let answer = try? JSONDecoder.rail.decode(type, from: response.body) else { throw RailError.unexpected }
+        if transport is Memory {
+            if let live = answer as? any LiveAnswer, clock.now.timeIntervalSince(live.generatedAt) > live.lasts {
+                throw RailError.unreachable
+            }
+        } else if query["after"] == nil {
+            // One that asks about this very moment is never asked again
+            cache?.set(response.body, forKey: Self.cacheKey(url))
         }
+        return answer
     }
 
     private func url(_ path: [String], _ query: [String: String?]) throws -> URL {

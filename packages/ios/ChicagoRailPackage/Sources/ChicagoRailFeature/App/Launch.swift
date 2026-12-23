@@ -18,7 +18,9 @@ struct Launch {
     static func fromArguments() -> Launch {
         let arguments = UserDefaults.standard
         guard arguments.bool(forKey: "fixtures") else {
-            return Launch(api: RailAPI(), recents: .shared(), locator: Locator(), link: nil)
+            let answers = AnswerFiles(folder: "answers")
+            Task.detached(priority: .background) { answers.removeOlder(than: 24 * 60 * 60) }
+            return Launch(api: RailAPI(cache: answers), recents: .shared(), locator: Locator(), link: nil)
         }
         return Launch(
             api: RailAPI(transport: FixtureTransport(isOffline: arguments.bool(forKey: "offline")), clock: Fixtures.clock),

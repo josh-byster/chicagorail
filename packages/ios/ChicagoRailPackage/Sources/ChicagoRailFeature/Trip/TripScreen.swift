@@ -16,7 +16,7 @@ struct TripScreen: View {
         _chosenDay = State(initialValue: day)
     }
 
-    private var day: ServiceDay { chosenDay ?? rail.today }
+    private var day: ServiceDay { .showing(chosenDay, now: rail.now) }
 
     var body: some View {
         ScrollView {
@@ -181,7 +181,7 @@ private struct StationChoice: View {
                 if shown.isEmpty, !query.isEmpty { NothingFound(query: query) }
             }
         }
-        .keeping(reachable, "\(asking) \(ends[asking.other] ?? "")", every: .seconds(3600)) { [api = rail.api, ends, asking] in
+        .keeping(reachable, "\(asking) \(ends[asking.other] ?? "")", every: .seconds(3600)) { [ends, asking] api in
             guard let other = ends[asking.other] else { return [] }
             return try await asking == .to ? api.destinations(from: other) : api.origins(to: other)
         }

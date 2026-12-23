@@ -48,7 +48,7 @@ struct NearbyScreen: View {
                 LoadingRows()
             }
         }
-        .keeping(stations, "\(place.latitude),\(place.longitude)", every: .seconds(600)) { [api = rail.api] in
+        .keeping(stations, "\(place.latitude),\(place.longitude)", every: .seconds(600)) { api in
             try await api.stations(near: place, limit: 8)
         }
     }
@@ -67,7 +67,7 @@ private struct StationNextRow: View {
         }
         .buttonStyle(.pressable)
         .contextMenu { ShareLink(item: RailLink.station(station.id).url) }
-        .keeping(board, station.id) { [api = rail.api, station] in try await api.board(at: station.id) }
+        .keeping(board, station.id) { [station] api in try await api.board(at: station.id) }
     }
 
     private func content(_ now: Date) -> some View {

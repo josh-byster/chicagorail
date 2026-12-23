@@ -14,6 +14,13 @@ import Testing
         #expect(title("47th St. (Kenwood)") == "47th St. (Kenwood) Station")
     }
 
+    @Test func distances() {
+        let place = Coordinate(latitude: 41.8790, longitude: -87.6390)
+        #expect(place.distance(to: place) == 0)
+        #expect(abs(place.distance(to: Coordinate(latitude: 41.8799, longitude: -87.6390)) - 100) < 1)
+        #expect(abs(place.distance(to: Coordinate(latitude: 41.8790, longitude: -87.6378)) - 99) < 1)
+    }
+
     /// Two Metra stations are called Lake Forest, and the L has several called Damen
     @Test func stationsWithOneNameAreToldApart() throws {
         let named = { (name: String) in Station.bundled.filter { $0.name.hasPrefix(name) }.map(\.subtitle) }

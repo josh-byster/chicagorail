@@ -39,10 +39,10 @@ final class Rail {
     /// Keeps the trains and alerts current, for as long as the task calling it runs
     func keepCurrent() async {
         let api = api
-        async let metra: Void = metraTrains.keep("trains", every: RailAPI.Refresh.vehicles) { try await api.vehicles(.metra) }
-        async let l: Void = lTrains.keep("trains", every: RailAPI.Refresh.vehicles) { try await api.vehicles(.cta) }
-        async let metraNews: Void = metraAlerts.keep("alerts", every: RailAPI.Refresh.alerts) { try await api.alerts(.metra) }
-        async let lNews: Void = lAlerts.keep("alerts", every: RailAPI.Refresh.alerts) { try await api.alerts(.cta) }
+        async let metra: Void = metraTrains.keep("trains", every: RailAPI.Refresh.vehicles, from: api) { try await $0.vehicles(.metra) }
+        async let l: Void = lTrains.keep("trains", every: RailAPI.Refresh.vehicles, from: api) { try await $0.vehicles(.cta) }
+        async let metraNews: Void = metraAlerts.keep("alerts", every: RailAPI.Refresh.alerts, from: api) { try await $0.alerts(.metra) }
+        async let lNews: Void = lAlerts.keep("alerts", every: RailAPI.Refresh.alerts, from: api) { try await $0.alerts(.cta) }
         async let names: Void = updateStations()
         _ = await (metra, l, metraNews, lNews, names)
     }

@@ -5,9 +5,14 @@ public protocol LiveAnswer: Sendable {
     /// Metra's or CTA's realtime fed this; otherwise every time in it is the timetable's
     var isLive: Bool { get }
     var generatedAt: Date { get }
+    /// How old it can be and still be worth showing while a new one is on its way
+    var lasts: TimeInterval { get }
 }
 
 extension LiveAnswer {
+    /// Times and delays, which say how old they are
+    public var lasts: TimeInterval { 60 * 60 }
+
     /// Two minutes old: refreshes have been failing
     public func isStale(now: Date) -> Bool { now.timeIntervalSince(generatedAt) >= 120 }
 
@@ -22,6 +27,8 @@ extension LiveAnswer {
 /// Trains reporting where they are right now. Empty when realtime is down; see `isLive`.
 public struct VehicleList: LiveAnswer, Hashable, Decodable {
     public let vehicles: [Vehicle]
+    /// Then they're somewhere else
+    public var lasts: TimeInterval { 2 * 60 }
     public let isLive: Bool
     public let generatedAt: Date
 

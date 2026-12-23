@@ -32,11 +32,11 @@ struct TripResults: View {
                 LoadingRows()
             }
         }
-        .keeping(search, day.rawValue) { [api = rail.api, from, to, day] in try await api.trips(from: from, to: to, day: day) }
+        .keeping(search, day.rawValue) { [from, to, day] api in try await api.trips(from: from, to: to, day: day) }
         .task(id: isToday) {
             // On the L the next one matters more, and there are too many on the way
             guard isToday, !from.isLStation else { return }
-            await underway.keep("", every: RailAPI.Refresh.times) { [api = rail.api, from, to] in
+            await underway.keep("", every: RailAPI.Refresh.times, from: rail.api) { [from, to] api in
                 try await api.tripsUnderway(from: from, to: to)
             }
         }

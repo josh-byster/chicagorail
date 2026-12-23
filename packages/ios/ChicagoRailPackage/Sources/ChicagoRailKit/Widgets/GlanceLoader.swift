@@ -3,9 +3,9 @@ import Foundation
 /// Gets what a widget shows, keeping the last answer for when there's no new one.
 public struct GlanceLoader: Sendable {
     private let api: RailAPI
-    private let cache: any GlanceCache
+    private let cache: any AnswerCache
 
-    public init(api: RailAPI = RailAPI(), cache: any GlanceCache = GlanceFiles()) {
+    public init(api: RailAPI = RailAPI(), cache: any AnswerCache = AnswerFiles()) {
         self.api = api
         self.cache = cache
     }
@@ -71,22 +71,4 @@ public struct GlanceLoader: Sendable {
         case .trip(let from, let to): "glance-\(from.id)-\(to.id)"
         }
     }
-}
-
-/// Where the last answers are kept.
-public protocol GlanceCache: Sendable {
-    func data(forKey key: String) -> Data?
-    func set(_ data: Data, forKey key: String)
-}
-
-/// Files the system may clear when space is short.
-public struct GlanceFiles: GlanceCache {
-    public init() {}
-
-    private func file(_ key: String) -> URL {
-        FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appending(path: "\(key).json")
-    }
-
-    public func data(forKey key: String) -> Data? { try? Data(contentsOf: file(key)) }
-    public func set(_ data: Data, forKey key: String) { try? data.write(to: file(key), options: .atomic) }
 }

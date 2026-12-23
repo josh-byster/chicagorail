@@ -129,4 +129,12 @@ public struct Coordinate: Hashable, Codable, Sendable {
         self.latitude = latitude
         self.longitude = longitude
     }
+
+    /// In meters, near enough within a city
+    public func distance(to other: Coordinate) -> Double {
+        let perDegree = 111_195.0
+        let north = (other.latitude - latitude) * perDegree
+        let east = (other.longitude - longitude) * perDegree * cos(latitude * .pi / 180)
+        return (north * north + east * east).squareRoot()
+    }
 }

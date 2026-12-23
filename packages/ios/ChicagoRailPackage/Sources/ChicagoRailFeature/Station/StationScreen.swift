@@ -17,7 +17,7 @@ struct StationScreen: View {
     }
 
     private var station: Station? { rail.stations[id] ?? board.answer?.station }
-    private var day: ServiceDay { chosenDay ?? rail.today }
+    private var day: ServiceDay { .showing(chosenDay, now: rail.now) }
     private var isToday: Bool { day == rail.today }
 
     var body: some View {
@@ -46,7 +46,7 @@ struct StationScreen: View {
         .navigationTitle(station?.shortName ?? "Station")
         .navigationBarTitleDisplayMode(.large)
         .toolbar { toolbar }
-        .keeping(board, "\(id) \(day.rawValue)") { [api = rail.api, id, day] in try await api.board(at: id, day: day) }
+        .keeping(board, "\(id) \(day.rawValue)") { [id, day] api in try await api.board(at: id, day: day) }
     }
 
     @ViewBuilder private var choices: some View {

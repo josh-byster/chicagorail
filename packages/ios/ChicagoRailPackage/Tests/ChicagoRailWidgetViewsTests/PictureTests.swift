@@ -266,7 +266,7 @@ private struct NowTransport: Transport {
     }
 }
 
-private final class MemoryCache: GlanceCache, @unchecked Sendable {
+private final class MemoryCache: AnswerCache, @unchecked Sendable {
     private let lock = NSLock()
     private var values: [String: Data] = [:]
 

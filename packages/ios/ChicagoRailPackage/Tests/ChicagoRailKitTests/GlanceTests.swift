@@ -217,15 +217,7 @@ private func freshness(_ entry: GlanceEntry?) -> String? {
 }
 
 private func loader(
-    at date: Date = Fixtures.now, isOffline: Bool = false, cache: any GlanceCache = MemoryCache()
+    at date: Date = Fixtures.now, isOffline: Bool = false, cache: any AnswerCache = MemoryCache()
 ) -> GlanceLoader {
     GlanceLoader(api: RailAPI(transport: FixtureTransport(isOffline: isOffline), clock: .fixed(date)), cache: cache)
-}
-
-private final class MemoryCache: GlanceCache, @unchecked Sendable {
-    private let lock = NSLock()
-    private var values: [String: Data] = [:]
-
-    func data(forKey key: String) -> Data? { lock.withLock { values[key] } }
-    func set(_ data: Data, forKey key: String) { lock.withLock { values[key] = data } }
 }

@@ -27,7 +27,7 @@ struct TrainScreen: View {
             }
         }
         .navigationBarTitleDisplayMode(.inline)
-        .keeping(train, "\(tripID) \(day?.rawValue ?? "")") { [api = rail.api, tripID, day] in
+        .keeping(train, "\(tripID) \(day?.rawValue ?? "")") { [tripID, day] api in
             if let day { try await api.train(RunID(tripID: tripID, day: day)) } else { try await api.train(tripID: tripID) }
         }
         .onChange(of: train.answer) { navigator.shownTrain = train.answer }
