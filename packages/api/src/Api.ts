@@ -211,6 +211,13 @@ export class ServiceGroup extends HttpApiGroup.make("service")
       summary: "Trains in service right now, where Metra reports their position",
       description:
         "Every train with a position from Metra's realtime feed in the last 15 minutes, with the stop it is at or heading to and how it is running there. Empty when realtime is unavailable; check `realtime.available`."
+    })),
+    HttpApiEndpoint.get("listAlerts", "/alerts", {
+      success: Model.AlertsResponse
+    }).annotate(Caching, LIVE).annotateMerge(OpenApi.annotations({
+      summary: "Everything Metra is saying about its service right now",
+      description:
+        "Metra's service alerts in force, in its own words, for every line. Empty when realtime is unavailable; check `realtime.available`."
     }))
   )
   .prefix("/v1")

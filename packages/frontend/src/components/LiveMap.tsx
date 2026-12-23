@@ -99,7 +99,7 @@ export default function LiveMap({
   const framedTrain = useRef<string | null>(null);
   useEffect(() => {
     const timer = setTimeout(() => {
-      const padding = { left: left + 32, top: top + 32, right: 56, bottom: bottom + 32 };
+      const padding = { left: left + 32, top: top + 32, right: 72, bottom: bottom + 56 }; // clear of the map credits
       const { activeVehicle: train, selected: stations } = latest.current;
       if (!activeRun || !train) {
         framedTrain.current = null;
@@ -116,7 +116,7 @@ export default function LiveMap({
   return (
     <div
       className={cn('relative', className)}
-      // Keeps MapLibre's corner controls above the part of the map the hero hides
+      // Keeps MapLibre's corner controls above the part of the map the sheet hides
       style={{ ['--map-hidden' as string]: `${bottom}px` }}
       onPointerLeave={() => setHover(null)}
     >
@@ -127,38 +127,34 @@ export default function LiveMap({
           onClick={() => mapRef.current?.followAgain()}
           aria-label="Follow train"
           title="Follow train"
-          className="absolute right-2.5 bottom-[calc(var(--map-hidden)+5.75rem)] z-10 flex size-[29px] items-center justify-center rounded-md bg-white text-zinc-700 shadow-[0_0_0_2px_rgba(0,0,0,0.1)] transition-colors hover:bg-zinc-100"
+          className="absolute glass right-2.5 bottom-[calc(var(--map-hidden)+8.75rem)] z-10 flex size-11 items-center justify-center rounded-full"
         >
-          <LocateFixed className="size-4" />
+          <LocateFixed className="size-[18px]" />
         </button>
       )}
       {hover && (
         <div
-          className="pointer-events-none absolute z-20 -translate-x-1/2 -translate-y-[calc(100%+14px)] rounded-md bg-map-ink px-2.5 py-1.5 text-map-ground shadow-sm"
+          className="pointer-events-none absolute z-20 -translate-x-1/2 -translate-y-[calc(100%+14px)] rounded-xl bg-white px-3 py-2 shadow-sm dark:bg-[#38383b]"
           style={{ left: hover.x, top: hover.y }}
           role="status"
         >
-          {'train' in hover ? <TrainTip train={hover.train} /> : <TipTitle>{hover.station}</TipTitle>}
+          <TrainTip train={hover.train} />
         </div>
       )}
     </div>
   );
 }
 
-function TipTitle({ children }: { children: React.ReactNode }) {
-  return <div className="flex items-center gap-1.5 text-xs font-semibold whitespace-nowrap">{children}</div>;
-}
-
 function TrainTip({ train }: { train: RunningTrain }) {
   const { next, route } = train;
   return (
     <>
-      <TipTitle>
+      <div className="flex items-center gap-1.5 text-xs font-semibold whitespace-nowrap">
         <span className="size-2 rounded-full" style={{ background: `#${route.route_color}` }} />
         {train.train_number ?? route.route_id} to {train.headsign}
-      </TipTitle>
+      </div>
       {next && (
-        <div className="text-[11px] whitespace-nowrap opacity-70">
+        <div className="mt-0.5 text-[11px] whitespace-nowrap text-muted-foreground">
           Next {next.name}
           {next.realtime && ` · ${delayLabel(next.realtime)}`}
         </div>

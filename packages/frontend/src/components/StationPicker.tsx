@@ -68,7 +68,7 @@ export function StationPickerProvider({ children }: { children: React.ReactNode 
           <Dialog.Content
             aria-label={label}
             aria-describedby={undefined}
-            className="fixed inset-x-0 top-[12vh] z-50 mx-auto flex max-h-[72vh] w-[calc(100%-2rem)] max-w-lg flex-col overflow-hidden rounded-xl border bg-popover text-popover-foreground shadow-lg data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95"
+            className="fixed inset-x-0 top-[12vh] z-50 mx-auto flex max-h-[72vh] w-[calc(100%-2rem)] max-w-lg flex-col overflow-hidden rounded-3xl border bg-popover text-popover-foreground shadow-2xl data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95"
           >
             <Dialog.Title className="sr-only">{label}</Dialog.Title>
             <StationSearch
@@ -133,8 +133,8 @@ export function StationSearch({
   return (
     <Command className={cn('rounded-none bg-transparent focus-within:ring-0', inline && 'overflow-visible')} shouldFilter={false}>
       {inline ? (
-        <div className="sticky top-[53px] z-[5] -mx-1 -mt-1 bg-card px-1 pt-1 pb-2">
-          <div className="flex h-16 items-center gap-3 rounded-lg border border-input bg-card pr-2 pl-4 transition-[border-color,box-shadow] focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/20 motion-reduce:transition-none">
+        <div className="sticky top-14 z-[5] -mx-1 -mt-1 rounded-b-2xl bg-panel px-1 pt-1 pb-2">
+          <div className="flex h-16 items-center gap-3 rounded-2xl border border-transparent bg-card pr-2 pl-4 transition-[border-color,box-shadow] focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/20 motion-reduce:transition-none">
             {lookup ? <Search className="size-5 shrink-0 text-muted-foreground" /> : icon}
             <span className="flex min-w-0 flex-1 flex-col gap-0.5 leading-tight">
               {label && <span className="truncate text-xs font-medium text-muted-foreground">{label}</span>}
@@ -165,7 +165,7 @@ export function StationSearch({
                 input.current?.focus();
               }}
               aria-label={query ? 'Clear search' : 'Cancel'}
-              className="flex size-10 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+              className="flex size-10 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-accent hover:text-accent-foreground"
             >
               <X className="size-4" />
             </button>
@@ -311,7 +311,7 @@ function StationRow({ stop, query, onSelect, unavailableReason, unavailable }: {
       value={stop.stop_id}
       disabled={off}
       onSelect={() => { if (!off) onSelect(stop); }}
-      className="min-h-11 cursor-pointer gap-3 rounded-md px-2 py-2 motion-safe:transition-colors motion-safe:duration-100 data-[selected=true]:bg-accent data-[selected=true]:text-accent-foreground data-[disabled=true]:opacity-100"
+      className="min-h-11 cursor-pointer gap-3 rounded-xl px-2 py-2 motion-safe:transition-colors motion-safe:duration-100 data-[selected=true]:bg-accent data-[selected=true]:text-accent-foreground data-[disabled=true]:opacity-100"
     >
       <MapPin className="size-4 shrink-0 text-muted-foreground" />
       <div className="flex min-w-0 flex-col gap-0.5">

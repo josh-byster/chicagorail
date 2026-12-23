@@ -103,6 +103,14 @@ export const Alert = Schema.Struct({
   url: nullable(Schema.String)
 }).annotate({ identifier: "Alert", description: "Something Metra says about its service, in its own words" })
 
+export const ServiceAlert = Schema.Struct({
+  ...Alert.fields,
+  about_train: Schema.Boolean.annotate({
+    description: "It names a particular train, e.g. one not running its whole route, rather than a line or station"
+  }),
+  routes: Schema.Array(RouteRef).annotate({ description: "The lines Metra tagged it with" })
+}).annotate({ identifier: "ServiceAlert" })
+
 const LineAlerts = Schema.Array(Alert).annotate({ description: "About these lines or stations as a whole" })
 const TrainAlerts = Schema.Array(Alert).annotate({
   description: "About this train, e.g. that it isn't running its whole route. Often the only notice of that"
@@ -202,6 +210,12 @@ export const VehiclesResponse = Schema.Struct({
   realtime: RealtimeStatus,
   generated_at: IsoDateTime
 }).annotate({ identifier: "VehiclesResponse" })
+
+export const AlertsResponse = Schema.Struct({
+  alerts: Schema.Array(ServiceAlert).annotate({ description: "Those about particular trains first" }),
+  realtime: RealtimeStatus,
+  generated_at: IsoDateTime
+}).annotate({ identifier: "AlertsResponse" })
 
 export const Progress = Schema.Struct({
   state: Schema.Literals(["not_started", "running", "finished", "canceled"]),

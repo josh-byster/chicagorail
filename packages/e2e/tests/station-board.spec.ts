@@ -29,9 +29,9 @@ test.describe('Station board', () => {
   }) => {
     await at(page);
     await page.goto('/?from=NBROOK');
-    await expect(page.getByRole('tab', { name: /From downtown\s*4/ })).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByRole('tab', { name: /Outbound\s*4/ })).toHaveAttribute('aria-selected', 'true');
     await expect(boardRows(page)).toHaveCount(4);
-    await page.getByRole('tab', { name: /To downtown\s*1/ }).click();
+    await page.getByRole('tab', { name: /Inbound\s*1/ }).click();
     await expect(boardRows(page)).toHaveCount(1);
     await expect(boardRows(page).first()).toContainText('6:24 PM');
     await expect(boardRows(page).first()).toContainText('Chicago Union Station');
@@ -138,8 +138,8 @@ test.describe('Station board', () => {
     await page.getByRole('button', { name: 'Tomorrow' }).click();
     await expect(page.getByRole('region', { name: 'Departures' }).getByText(/^Tomorrow/)).toBeVisible();
     // Saturday's calendar day: Friday night's 2107 at 12:16 AM, then 2201 at 9:36 AM; 2200 in at 8:54 AM
-    await expect(page.getByRole('tab', { name: /To downtown\s*1/ })).toBeVisible();
-    await expect(page.getByRole('tab', { name: /From downtown\s*2/ })).toBeVisible();
+    await expect(page.getByRole('tab', { name: /Inbound\s*1/ })).toBeVisible();
+    await expect(page.getByRole('tab', { name: /Outbound\s*2/ })).toBeVisible();
     await expect(boardRows(page)).toHaveText([/12:16 AM.*Fox Lake/, /9:36 AM.*Fox Lake/]);
     await expect(boardRows(page).first()).not.toContainText(/in \d/);
     await expect(page.getByText('Live', { exact: true })).toHaveCount(0);

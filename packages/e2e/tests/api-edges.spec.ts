@@ -88,6 +88,24 @@ test.describe('Realtime Metra gets wrong or leaves out', () => {
     await expect(page.getByRole('alert')).toContainText('will not operate past Deerfield');
   });
 
+  test('the start page counts what Metra is saying, and says it when opened', async ({ page }) => {
+    await at(page, FRIDAY_5PM, 'edge');
+    await page.goto('/');
+    const alerts = page.locator('summary', { hasText: 'Metra alerts' });
+    await expect(alerts).toContainText('1 train change');
+    await expect(page.getByText('MDN #2101 - Terminating at Deerfield')).toBeHidden();
+    await alerts.click();
+    await expect(page.getByText('MDN #2101 - Terminating at Deerfield')).toBeVisible();
+    await expect(page.getByText('MDN - Morton Grove Station Construction')).toBeVisible();
+  });
+
+  test('the start page has no alerts section when Metra says nothing', async ({ page }) => {
+    await at(page, FRIDAY_5PM, 'live');
+    await page.goto('/');
+    await expect(liveTrains(page)).toBeVisible();
+    await expect(page.getByText('Metra alerts')).toHaveCount(0);
+  });
+
   test('a live train skipping its next stop names the next stop it will make', async ({ page }) => {
     await at(page, FRIDAY_5PM, 'edge');
     await page.goto('/');
@@ -100,7 +118,7 @@ test.describe('Realtime Metra gets wrong or leaves out', () => {
   test('a trip update with no position: late on the board, not on the live list', async ({ page }) => {
     await at(page, FRIDAY_5PM, 'edge');
     await page.goto('/?from=NBROOK');
-    await page.getByRole('tab', { name: /To downtown/ }).click();
+    await page.getByRole('tab', { name: /Inbound/ }).click();
     // 2102 is due at Northbrook 6:24, 5 minutes late
     await expect(boardRows(page).first()).toContainText('6:29 PM');
     await expect(boardRows(page).first()).toContainText('5 min late');

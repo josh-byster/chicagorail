@@ -16,6 +16,8 @@ const LIVE = { staleTime: 10_000, refetchInterval: 30_000 };
 const UNDERWAY_LOOKBACK_MS = 4 * 60 * 60_000;
 /** Trains on the map move more often than boards change */
 const MOVING = { staleTime: 7_500, refetchInterval: 15_000 };
+/** Metra writes alerts by hand, so there's no rush */
+const NOTICES = { staleTime: 30_000, refetchInterval: 60_000 };
 
 export const queries = {
   stations: () => queryOptions({ ...SCHEDULE, queryKey: ['stations'], queryFn: ({ signal }) => api.getStations({ signal }) }),
@@ -79,6 +81,8 @@ export const queries = {
 
   runningTrains: () =>
     queryOptions({ ...MOVING, queryKey: ['running-trains'], queryFn: ({ signal }) => api.getVehicles({ signal }) }),
+
+  alerts: () => queryOptions({ ...NOTICES, queryKey: ['alerts'], queryFn: ({ signal }) => api.getAlerts({ signal }) }),
 
   scheduleLoadedAt: () =>
     queryOptions({

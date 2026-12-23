@@ -209,6 +209,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/alerts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Everything Metra is saying about its service right now
+         * @description Metra's service alerts in force, in its own words, for every line. Empty when realtime is unavailable; check `realtime.available`.
+         */
+        get: operations["service.listAlerts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/feed": {
         parameters: {
             query?: never;
@@ -302,6 +322,38 @@ export interface components {
             fetched_at: string | null;
         };
         ServiceDate_1: string;
+        AlertsResponse: {
+            /** @description Those about particular trains first */
+            alerts: components["schemas"]["ServiceAlert"][];
+            realtime: components["schemas"]["RealtimeStatus"];
+            /**
+             * Format: date-time
+             * @description ISO 8601 date-time with UTC offset, e.g. 2026-11-27T17:42:00-06:00
+             */
+            generated_at: string;
+        };
+        ServiceAlert: {
+            id: string;
+            title: string;
+            text: string;
+            url: string | null;
+            /** @description It names a particular train, e.g. one not running its whole route, rather than a line or station */
+            about_train: boolean;
+            /** @description The lines Metra tagged it with */
+            routes: components["schemas"]["RouteRef"][];
+        };
+        RouteRef: {
+            route_id: components["schemas"]["RouteId"];
+            /** @description What to call the line: its long name, else its short name, else its id */
+            name: string;
+            short_name: string | null;
+            long_name: string | null;
+            /** @description Six hex digits without #, e.g. 2E8B57 */
+            color: string | null;
+            text_color: string | null;
+        };
+        /** @description A route (line) identifier from the GTFS feed, for example `BNSF` */
+        RouteId: string;
         RouteNotFoundEncoded: {
             detail?: string;
             instance?: string;
@@ -409,18 +461,6 @@ export interface components {
              */
             measured_at: string;
         };
-        RouteRef: {
-            route_id: components["schemas"]["RouteId"];
-            /** @description What to call the line: its long name, else its short name, else its id */
-            name: string;
-            short_name: string | null;
-            long_name: string | null;
-            /** @description Six hex digits without #, e.g. 2E8B57 */
-            color: string | null;
-            text_color: string | null;
-        };
-        /** @description A route (line) identifier from the GTFS feed, for example `BNSF` */
-        RouteId: string;
         TripRef: {
             trip_id: components["schemas"]["TripId"];
             route_id: components["schemas"]["RouteId"];
@@ -1254,6 +1294,44 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["RouteNotFoundEncoded"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["InternalServerErrorProblemEncoded"];
+                };
+            };
+        };
+    };
+    "service.listAlerts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description AlertsResponse */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlertsResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["BadRequestProblemEncoded"];
                 };
             };
             /** @description Internal Server Error */

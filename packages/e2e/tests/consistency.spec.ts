@@ -141,8 +141,8 @@ test.describe('The live list agrees with the API', () => {
       );
       await page.getByRole('button', { name: /^Live trains/ }).click();
       for (const [direction, tab] of [
-        ['inbound', /To downtown/],
-        ['outbound', /From downtown/],
+        ['inbound', /Inbound/],
+        ['outbound', /Outbound/],
       ] as const) {
         const want = vehicles.filter((v) => v.trip.direction === direction);
         const tabButton = page.getByRole('tab', { name: tab });

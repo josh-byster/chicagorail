@@ -4,7 +4,7 @@
  * and presents the result. "Now" comes only from Clock, so tests control it.
  */
 import type { RouteId, StopId, TripId } from "@chicagorail/transit"
-import { Feed as F, Queries, Realtime, Time, Timetable } from "@chicagorail/transit"
+import { Alerts, Feed as F, Queries, Realtime, Time, Timetable } from "@chicagorail/transit"
 import { Clock, Effect, Layer, Option, Result } from "effect"
 import { HttpApiBuilder } from "effect/http-api"
 import { metraAliases } from "./Aliases.ts"
@@ -232,6 +232,16 @@ export const ServiceHandlers = HttpApiBuilder.group(
             .sort((a, b) => a.route.route_id.localeCompare(b.route.route_id) || a.trip.trip_id.localeCompare(b.trip.trip_id))
           return {
             vehicles,
+            realtime: status,
+            generated_at: yield* generatedAt(feed)
+          }
+        }),
+
+      listAlerts: () =>
+        Effect.gen(function*() {
+          const { feed, status, timetable } = yield* context
+          return {
+            alerts: Alerts.trainsFirst(timetable.snapshot).map((a) => Present.serviceAlert(feed, a)),
             realtime: status,
             generated_at: yield* generatedAt(feed)
           }

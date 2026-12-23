@@ -1,6 +1,6 @@
 import { cn } from '@/lib/utils';
 
-/** To downtown / From downtown, each with how many trains it holds */
+/** Inbound (toward downtown) and Outbound, each with how many trains it holds */
 export function DirectionSwitch({
   inbound,
   onChange,
@@ -13,11 +13,11 @@ export function DirectionSwitch({
   className?: string;
 }) {
   const tabs = [
-    { on: true, label: 'To downtown', n: counts?.inbound },
-    { on: false, label: 'From downtown', n: counts?.outbound },
+    { on: true, label: 'Inbound', n: counts?.inbound },
+    { on: false, label: 'Outbound', n: counts?.outbound },
   ];
   return (
-    <div className={cn('grid grid-cols-2 gap-1 rounded-xl bg-muted p-1', className)} role="tablist">
+    <div className={cn('flex flex-wrap gap-x-5', className)} role="tablist">
       {tabs.map((tab) => (
         <button
           key={tab.label}
@@ -26,14 +26,14 @@ export function DirectionSwitch({
           aria-selected={inbound === tab.on}
           onClick={() => onChange(tab.on)}
           className={cn(
-            'flex h-9 items-center justify-center gap-1.5 rounded-lg text-sm font-medium transition-colors',
-            inbound === tab.on
-              ? 'bg-background text-foreground dark:bg-input/50'
-              : 'text-muted-foreground hover:text-foreground'
+            'flex h-10 items-baseline gap-1.5 rounded-md text-lg font-semibold tracking-tight transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
+            inbound === tab.on ? 'text-foreground' : 'text-muted-foreground hover:text-foreground'
           )}
         >
           {tab.label}
-          {tab.n !== undefined && <span className="text-muted-foreground tabular-nums">{tab.n}</span>}
+          {tab.n !== undefined && (
+            <span className="text-sm font-medium text-muted-foreground tabular-nums">{tab.n}</span>
+          )}
         </button>
       ))}
     </div>

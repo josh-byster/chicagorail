@@ -19,6 +19,7 @@ import type {
   RealtimePrediction,
   Route,
   RunningTrain,
+  ServiceAlert,
   StationBoardResponse,
   Stop,
 } from '@/types/transit';
@@ -252,6 +253,18 @@ class ApiClient {
   async getScheduleLoadedAt(options?: RequestOptions): Promise<string> {
     const data = await call(() => client.GET('/v1/feed', { signal: options?.signal }));
     return data.schedule.loaded_at;
+  }
+
+  /** Everything Metra is saying about its service right now, about particular trains first */
+  async getAlerts(options?: RequestOptions): Promise<ServiceAlert[]> {
+    const data = await call(() => client.GET('/v1/alerts', { signal: options?.signal }));
+    return data.alerts.map(({ id, title, text, about_train, routes }) => ({
+      id,
+      title,
+      text,
+      aboutTrain: about_train,
+      routes: routes.map(toRoute),
+    }));
   }
 
   /** Every train Metra is reporting a position for right now */

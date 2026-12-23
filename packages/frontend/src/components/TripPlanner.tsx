@@ -8,7 +8,7 @@ import { ArrowUpDown, CalendarDays, ChevronDown, CircleDot, MapPin, X } from 'lu
 import { format } from 'date-fns';
 import { Calendar } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { RouteBadge } from '@/components/RouteBadge';
+import { RouteBadge, RouteTile } from '@/components/RouteBadge';
 import { StationDots } from '@/components/StationDots';
 import { useStationPicker, type StationField } from '@/hooks/useStationPicker';
 import { APP_CONFIG } from '@/config';
@@ -51,7 +51,7 @@ export function TripFields({ fromStop, toStop, onClearFrom, onClearTo, onSwap, o
     return () => animations.forEach(animation => animation.cancel());
   }, [from, to]);
   return (
-    <div ref={fields} className="@container relative flex flex-col gap-2.5">
+    <div ref={fields} className="@container relative flex flex-col gap-2">
       <StationField
         label="From"
         icon={<CircleDot className="size-4 shrink-0" />}
@@ -76,7 +76,7 @@ export function TripFields({ fromStop, toStop, onClearFrom, onClearTo, onSwap, o
         type="button"
         onClick={onSwap}
         aria-label="Swap origin and destination"
-        className="ticket-swap absolute top-1/2 right-10 flex size-9 -translate-y-1/2 items-center justify-center rounded-full border bg-card hover:enabled:bg-accent disabled:text-muted-foreground"
+        className="ticket-swap absolute top-1/2 right-10 flex size-9 -translate-y-1/2 items-center justify-center rounded-full border bg-popover hover:enabled:bg-accent disabled:text-muted-foreground"
       >
         <ArrowUpDown className="size-4" />
       </button>
@@ -94,7 +94,7 @@ interface DateChooserProps {
 /** Today / Tomorrow / a date from the calendar */
 export function DateChooser({ selectedDate, isToday, isTomorrow, onDateChange }: DateChooserProps) {
   return (
-    <div role="group" aria-label="Date" className="flex h-12 items-center rounded-lg border bg-card p-1">
+    <div role="group" aria-label="Date" className="flex h-11 items-center rounded-full bg-card p-1">
       <Segment active={isToday} onClick={() => onDateChange(calendarDate(chicagoToday()))}>
         Today
       </Segment>
@@ -128,7 +128,7 @@ function StationField({ label, icon, stop, placeholder, onOpen, onClear, clearLa
         type="button"
         onClick={onOpen}
         className={cn(
-          'flex h-[54px] w-full items-center gap-2.5 rounded-lg border border-input bg-card pl-3 text-left text-sm transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring sm:pl-4',
+          'flex h-[54px] w-full items-center gap-2.5 rounded-2xl bg-foreground/[0.06] pl-4 text-left text-[15px] transition-colors hover:bg-foreground/10 focus-visible:outline-2 focus-visible:outline-ring',
           stop ? 'pr-12' : 'pr-4'
         )}
       >
@@ -149,7 +149,7 @@ function StationField({ label, icon, stop, placeholder, onOpen, onClear, clearLa
           type="button"
           onClick={onClear}
           aria-label={clearLabel}
-          className="absolute top-1/2 right-2.5 flex size-8 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
+          className="absolute top-1/2 right-2.5 flex size-8 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
         >
           <X className="size-4" />
         </button>
@@ -164,9 +164,9 @@ function Segment({ active, className, ...props }: React.ComponentProps<'button'>
       type="button"
       aria-pressed={active}
       className={cn(
-        'inline-flex h-full flex-1 items-center justify-center gap-1 rounded-md px-1 text-sm font-medium whitespace-nowrap transition-[color,box-shadow] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
+        'inline-flex h-full flex-1 items-center justify-center gap-1 rounded-full px-1 text-sm font-semibold whitespace-nowrap transition-[color,box-shadow] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
         active
-          ? 'bg-primary text-primary-foreground'
+          ? 'bg-popover text-foreground shadow-sm dark:bg-white/15'
           : 'text-muted-foreground hover:text-foreground',
         className
       )}
@@ -216,7 +216,7 @@ export function TrainRow({ v, active, onSelect }: { v: RunningTrain; active: boo
       type="button"
       onClick={() => onSelect(v)}
       className={cn(
-        'flex w-full items-start gap-3 rounded-lg px-2 py-2.5 text-left transition-colors hover:bg-accent',
+        'flex w-full items-start gap-3 rounded-2xl px-2 py-3 text-left transition-colors hover:bg-accent',
         active && 'bg-accent'
       )}
     >
@@ -233,10 +233,7 @@ export function TrainRowContent({ v }: { v: RunningTrain }) {
   const progress = journeyFraction(expectedMs(v.departs), expectedMs(v.arrives));
   return (
     <>
-      {/* The line's colour appears once, as the badge's dot; the rest of the row stays neutral */}
-      <span className="w-[4.5rem] shrink-0">
-        <RouteBadge route={v.route} />
-      </span>
+      <RouteTile route={v.route} className="mt-0.5" />
       <span className="flex min-w-0 flex-1 flex-col gap-1.5 leading-tight">
         <span className="flex items-baseline gap-3">
           <span className="min-w-0 flex-1 truncate text-[15px]">
@@ -246,7 +243,7 @@ export function TrainRowContent({ v }: { v: RunningTrain }) {
           </span>
           {/* Arrival at its last stop (predicted when Metra has a prediction) */}
           <span
-            className="shrink-0 font-heading text-sm font-semibold text-muted-foreground tabular-nums"
+            className="shrink-0 font-heading text-[15px] font-semibold tabular-nums"
             title={status ? `Arrives ${formatClock(arrives)} · ${status}` : `Arrives ${formatClock(arrives)}`}
           >
             {formatClock(arrives)}
@@ -259,21 +256,24 @@ export function TrainRowContent({ v }: { v: RunningTrain }) {
           data-progress={Math.round(progress * 100)}
         >
           <span
-            className="absolute inset-y-0 left-0 rounded-full bg-foreground/35"
-            style={{ width: `${progress * 100}%` }}
+            className="absolute inset-y-0 left-0 rounded-full"
+            style={{ width: `${progress * 100}%`, background: `#${v.route.route_color}` }}
           />
           <span
-            className="absolute top-1/2 size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-foreground ring-2 ring-card"
+            className="absolute top-1/2 size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-foreground"
             style={{ left: `${progress * 100}%` }}
           />
         </span>
-        <span className="truncate text-[13px] text-muted-foreground">
-          {v.next && (
-            <>
-              {v.next.isLast ? 'Arriving' : v.next.name}
-              {nextIn === 'Now' ? ' now' : ` ${nextIn}`}
-            </>
-          )}
+        <span className="flex items-center gap-2 text-[13px] text-muted-foreground">
+          <RouteBadge route={v.route} />
+          <span className="min-w-0 truncate">
+            {v.next && (
+              <>
+                {v.next.isLast ? 'Arriving' : v.next.name}
+                {nextIn === 'Now' ? ' now' : ` ${nextIn}`}
+              </>
+            )}
+          </span>
         </span>
       </span>
     </>

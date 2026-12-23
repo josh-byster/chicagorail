@@ -23,10 +23,12 @@ interface BottomSheetProps {
   /** The height the sheet settles at, in px, for framing the map above it */
   onHeightChange?: (px: number) => void;
   initial?: Snap;
+  /** Which screen the content is; a new one starts from its top */
+  contentKey?: string;
 }
 
 export const BottomSheet = forwardRef<BottomSheetHandle, BottomSheetProps>(function BottomSheet(
-  { children, onHeightChange, initial = 1 },
+  { children, onHeightChange, initial = 1, contentKey },
   ref
 ) {
   const [viewport, setViewport] = useState(() => window.innerHeight);
@@ -112,7 +114,7 @@ export const BottomSheet = forwardRef<BottomSheetHandle, BottomSheetProps>(funct
 
   return (
     <div
-      className={`fixed inset-x-0 bottom-0 z-20 flex flex-col overflow-hidden rounded-t-2xl border-t bg-card ${
+      className={`sheet fixed inset-x-0 bottom-0 z-20 flex flex-col overflow-hidden rounded-t-3xl floating-panel ${
         dragHeight === null
           ? 'transition-[height] duration-[380ms] ease-[cubic-bezier(0.2,0.9,0.25,1)] motion-reduce:transition-none'
           : ''
@@ -139,8 +141,9 @@ export const BottomSheet = forwardRef<BottomSheetHandle, BottomSheetProps>(funct
         <span className="h-1.5 w-10 rounded-full bg-muted-foreground/30" />
       </div>
       <div
+        key={contentKey}
         ref={content}
-        className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-[env(safe-area-inset-bottom,0px)]"
+        className="no-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-contain pb-[env(safe-area-inset-bottom,0px)]"
       >
         {children}
       </div>

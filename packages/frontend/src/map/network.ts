@@ -33,11 +33,33 @@ const bounds = ((): [Point, Point] => {
   ];
 })();
 
+/** About 20 miles, in degrees: closer in than this, names would pile up on downtown */
+const OUTLYING = 0.3;
+
+/** The outer ends of lines: the stations worth naming when the whole network is on screen */
+const termini = [
+  ...new Set(
+    lines.flatMap((line) => {
+      const served = stations.filter((s) => s.lines.includes(line.id));
+      return line.shapes.flatMap((shape) => {
+        // Shapes run from the outer end to downtown
+        const [[lon, lat], downtown] = [shape[0], shape[shape.length - 1]];
+        if (Math.hypot(lon - downtown[0], lat - downtown[1]) < OUTLYING) return [];
+        return served.reduce((a, b) =>
+          Math.hypot(a.lon - lon, a.lat - lat) <= Math.hypot(b.lon - lon, b.lat - lat) ? a : b
+        ).id;
+      });
+    })
+  ),
+];
+
 export const network = {
   lines,
   stations,
   lineById: new Map(lines.map((l) => [l.id, l])),
   stationById: new Map(stations.map((s) => [s.id, s])),
+  /** Ids of the stations at the outer ends of lines */
+  termini,
   /** South-west and north-east corners */
   bounds,
 };

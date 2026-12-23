@@ -3,7 +3,7 @@
  */
 import type { Queries, Realtime, StopId, Timetable } from "@chicagorail/transit"
 import { metraAliases } from "./Aliases.ts"
-import { Feed as F, Time } from "@chicagorail/transit"
+import { Alerts, Feed as F, Time } from "@chicagorail/transit"
 import { Option } from "effect"
 import type * as Model from "./Model.ts"
 
@@ -124,6 +124,12 @@ export const alert = (a: Realtime.Alert): Wire<typeof Model.Alert> => ({
   title: a.title,
   text: a.text,
   url: nullable(a.url)
+})
+
+export const serviceAlert = (feed: F.Feed, a: Realtime.Alert): Wire<typeof Model.ServiceAlert> => ({
+  ...alert(a),
+  about_train: Alerts.namesTrain(a),
+  routes: feed.routes.filter((r) => a.routeIds.includes(r.id)).map(routeRef)
 })
 
 export const stopEvent = (feed: F.Feed, e: Timetable.StopEvent): Wire<typeof Model.StopEvent> => ({

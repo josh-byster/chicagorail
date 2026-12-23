@@ -27,8 +27,8 @@ test.describe('Live trains', () => {
     await at(page);
     await page.goto('/');
     await liveTrains(page).click();
-    await expect(page.getByRole('tab', { name: /From downtown\s*3/ })).toHaveAttribute('aria-selected', 'true');
-    await expect(page.getByRole('tab', { name: /To downtown\s*2/ })).toHaveAttribute('aria-selected', 'false');
+    await expect(page.getByRole('tab', { name: /Outbound\s*3/ })).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByRole('tab', { name: /Inbound\s*2/ })).toHaveAttribute('aria-selected', 'false');
     await expect(rows(page)).toHaveCount(3);
   });
 
@@ -36,7 +36,7 @@ test.describe('Live trains', () => {
     await at(page, chicago('2026-11-27', '09:00'));
     await page.goto('/');
     await liveTrains(page).click();
-    await expect(page.getByRole('tab', { name: /To downtown/ })).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByRole('tab', { name: /Inbound/ })).toHaveAttribute('aria-selected', 'true');
   });
 
   test('lists trains soonest to arrive first, with arrival time and next stop', async ({ page }) => {
@@ -55,7 +55,7 @@ test.describe('Live trains', () => {
     await at(page);
     await page.goto('/');
     await liveTrains(page).click();
-    await page.getByRole('tab', { name: /To downtown/ }).click();
+    await page.getByRole('tab', { name: /Inbound/ }).click();
     // 1200 reaches Union Station 5:28 (5:22 + 6), 2100 at 5:30
     await expect(rows(page)).toHaveText([/1200 to Chicago Union Station.*5:28/, /2100 to Chicago Union Station.*5:30/]);
   });
@@ -64,7 +64,7 @@ test.describe('Live trains', () => {
     await at(page);
     await page.goto('/');
     await liveTrains(page).click();
-    await page.getByRole('tab', { name: /To downtown/ }).click();
+    await page.getByRole('tab', { name: /Inbound/ }).click();
     // 1200 is between Western Avenue and Union Station, due 5:28
     await expect(rows(page).filter({ hasText: '1200' })).toContainText('Arriving in 27 min');
     await expect(rows(page).filter({ hasText: '1200' })).not.toContainText('Chicago Union Station in');

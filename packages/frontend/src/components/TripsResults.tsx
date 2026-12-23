@@ -77,7 +77,7 @@ export function TripsResults({
   // A failed refresh keeps the last answer (and says how old it is); only no answer is an error
   if (!trips && error) {
     return (
-      <Card className="border-destructive/40 p-4 text-sm text-destructive" role="alert">
+      <Card className="border border-destructive/40 p-4 text-sm text-destructive" role="alert">
         <p>{error}</p>
         <Button className="mt-3" variant="outline" disabled={isFetching} onClick={() => retry()}>
           {isFetching ? 'Retrying…' : 'Try again'}
@@ -172,21 +172,21 @@ export function TripsResults({
 
       {later.length > 0 && (
         <Card className="overflow-hidden">
-          <CardHeader className="border-b">
-            <h3 className="text-sm font-medium">{isToday ? 'Later today' : 'More trains'}</h3>
+          <CardHeader className="pb-1">
+            <h3 className="text-lg font-semibold tracking-tight">{isToday ? 'Later today' : 'More trains'}</h3>
             {lastTrip && (
               <span className="text-xs text-muted-foreground tabular-nums">
                 Last train {utils.formatTime(expected(lastTrip.departure))}
               </span>
             )}
           </CardHeader>
-          <ul className="divide-y">
+          <ul>
             {later.slice(0, visibleLater).map((trip) => (
               <li key={`${trip.trip_id}-${trip.service_date}`}>
                 <button
                   type="button"
                   onClick={() => openTrain(trip)}
-                  className="group grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-muted/50 sm:px-5"
+                  className="group grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-accent sm:px-5"
                 >
                   <span className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
                     <span className="font-heading text-[15px] font-bold tabular-nums">
@@ -211,7 +211,7 @@ export function TripsResults({
             ))}
           </ul>
           {later.length > visibleLater && (
-            <CardFooter className="justify-center py-1.5">
+            <CardFooter className="justify-center border-t-0 pt-0 pb-2">
               <Button variant="ghost" size="sm" onClick={() => setVisibleLater(later.length)}>
                 Show all {later.length}
               </Button>
@@ -342,12 +342,12 @@ function NextTrainCard({ trip, fromStop, toStop, isToday, onOpen }: NextTrainCar
 
       <TrainAlerts alerts={trip.alerts} />
 
-      <div className="flex flex-wrap gap-2 border-t pt-4">
-        <Button size="sm" onClick={onOpen}>
+      <div className="flex flex-wrap gap-2">
+        <Button size="lg" onClick={onOpen}>
           View all stops
           <ChevronRight />
         </Button>
-        <Button size="sm" variant="outline" onClick={toggleSaved} disabled={!fromStop || !toStop} aria-pressed={saved}>
+        <Button size="lg" variant="secondary" onClick={toggleSaved} disabled={!fromStop || !toStop} aria-pressed={saved}>
           {saved ? <BookmarkCheck /> : <Bookmark />}
           {saved ? 'Saved' : 'Save trip'}
         </Button>
@@ -373,7 +373,7 @@ function TimeBlock({
     <div className="flex min-w-0 flex-col gap-1">
       <span className="text-xs font-medium text-muted-foreground">{label}</span>
       <span
-        className={`font-heading text-[clamp(1.25rem,8.3cqw,2.25rem)] leading-tight font-bold tracking-tight whitespace-nowrap tabular-nums ${muted ? 'text-foreground/70' : ''} ${canceled ? 'text-muted-foreground line-through' : ''}`}
+        className={`font-heading text-[clamp(1.25rem,8.3cqw,2.25rem)] leading-tight font-semibold tracking-tight whitespace-nowrap tabular-nums ${muted ? 'text-foreground/70' : ''} ${canceled ? 'text-muted-foreground line-through' : ''}`}
       >
         {utils.formatTime(time)}
       </span>

@@ -6,20 +6,22 @@
  * without the feed it falls back to the schedule and says so.
  */
 
-import { useEffect, useMemo, useRef } from 'react';
+import { useMemo } from 'react';
+import { ArrowRight } from 'lucide-react';
 import * as utils from '@/lib/time';
 import type { TripStop } from '@/types/transit';
 import { LineAlerts, TrainAlerts } from '@/components/Alerts';
-import { RouteBadge } from '@/components/RouteBadge';
+import { RouteTile } from '@/components/RouteBadge';
 import { useTripDetails } from '@/hooks/useTripDetails';
 import { useNow } from '@/hooks/useNow';
 import { useSEO } from '@/hooks/useSEO';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { StatusBadge } from '@/components/Realtime';
-import { expected, isShifted } from '@/lib/liveTime';
+import { StatusBadge, StatusText } from '@/components/Realtime';
+import { expected, isOff, isShifted } from '@/lib/liveTime';
 import * as serviceDay from '@/lib/serviceDay';
 import { JourneyBar } from '@/components/JourneyBar';
+import { relativeDeparture } from '@/lib/time';
 
 interface TrainViewProps {
   tripId: string;
@@ -33,14 +35,6 @@ export function TrainView({ tripId, serviceDate, onStationSelect }: TrainViewPro
   const now = useNow();
 
   const { data: trip, isLoading, error } = useTripDetails(tripId, serviceDate);
-
-  // Open a running train at where it is now, when the list scrolls beside the map
-  const nextRow = useRef<HTMLLIElement>(null);
-  const loaded = !!trip;
-  useEffect(() => {
-    if (!loaded || !window.matchMedia('(min-width: 1024px)').matches) return;
-    nextRow.current?.scrollIntoView({ block: 'center' });
-  }, [loaded, tripId]);
 
   const number = trip?.train_number;
 
@@ -72,7 +66,7 @@ export function TrainView({ tripId, serviceDate, onStationSelect }: TrainViewPro
   if (!trip) {
     return (
       <Screen>
-        <Card className="border-destructive/40 p-4 text-sm text-destructive" role="alert">
+        <Card className="border border-destructive/40 p-4 text-sm text-destructive" role="alert">
           {error || 'That train is not in the current schedule.'}
         </Card>
       </Screen>
@@ -87,33 +81,35 @@ export function TrainView({ tripId, serviceDate, onStationSelect }: TrainViewPro
   const isRunning = trip.progress.state === 'running';
   const nextIndex = trip.progress.stop_index ?? -1;
   const nextStop = nextIndex >= 0 ? stops[nextIndex] : undefined;
+  // Metra sometimes says nothing about the next stop but does about later ones
+  const report = isRunning ? stops.slice(nextIndex).find(({ call }) => call.realtime && !isOff(call))?.call.realtime : undefined;
 
   return (
     <Screen>
 
-      <div className="flex flex-col gap-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <RouteBadge route={trip.route} />
-          <span className="text-sm text-muted-foreground tabular-nums">
-            {number ? `Train ${number}` : trip.route.route_long_name}
+      <div className="flex flex-col gap-5">
+        <div className="flex items-center gap-3">
+          <RouteTile route={trip.route} className="size-11 rounded-full" />
+          <span className="flex min-w-0 flex-1 flex-col leading-tight">
+            <span className="text-lg font-semibold tracking-tight tabular-nums">
+              {number ? `Train ${number}` : trip.route.route_short_name}
+            </span>
+            <span className="truncate text-sm text-foreground/70">{trip.route.route_long_name}</span>
           </span>
-          <span className="ml-auto flex items-center gap-1.5">
-            {trip.canceled ? (
-              <Badge variant="destructive">Canceled</Badge>
-            ) : nextStop?.call.realtime ? (
-              <StatusBadge realtime={nextStop.call.realtime} />
-            ) : (
-              <Badge variant="outline">
-                {serviceDay.dayLabel(trip.service_date)}
-              </Badge>
-            )}
-          </span>
+          {trip.canceled ? (
+            <Badge variant="destructive">Canceled</Badge>
+          ) : (
+            !report && <Badge variant="outline">{serviceDay.dayLabel(trip.service_date)}</Badge>
+          )}
         </div>
-        <div className="flex flex-col gap-1">
-          <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
-            {origin?.stop.stop_name} &rarr; {trip.trip_headsign}
-          </h1>
-        </div>
+        <h1
+          aria-label={`${origin?.stop.stop_name} → ${trip.trip_headsign}`}
+          className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 text-[22px] leading-[1.15] font-semibold tracking-tight"
+        >
+          <span className="break-words">{origin?.stop.stop_name}</span>
+          <ArrowRight className="size-5 text-foreground/60" />
+          <span className="text-right break-words">{trip.trip_headsign}</span>
+        </h1>
         {origin && terminus && !trip.canceled && (
           <JourneyBar
             departs={origin.call}
@@ -123,6 +119,20 @@ export function TrainView({ tripId, serviceDate, onStationSelect }: TrainViewPro
             running={isRunning}
           />
         )}
+        {isRunning && nextStop && (
+          <dl className="grid grid-cols-2 gap-3">
+            <Fact label="Next stop" detail={relativeDeparture(expected(nextStop.call), now)}>
+              {nextStop.stop.stop_name}
+            </Fact>
+            <Fact label="Running" detail={report ? 'By Metra’s live feed' : 'No live report'}>
+              {report ? (
+                <StatusText realtime={report} className="text-lg font-semibold" />
+              ) : (
+                'As scheduled'
+              )}
+            </Fact>
+          </dl>
+        )}
       </div>
 
       <TrainAlerts alerts={trip.alerts} />
@@ -130,7 +140,7 @@ export function TrainView({ tripId, serviceDate, onStationSelect }: TrainViewPro
       {trip.canceled && (
         <Card
           role="alert"
-          className="border-destructive/40 bg-destructive/5 px-4 py-3 text-sm font-medium text-destructive sm:px-5"
+          className="border border-destructive/40 bg-destructive/5 px-4 py-3 text-sm font-medium text-destructive sm:px-5"
         >
           Metra has canceled this train.
         </Card>
@@ -147,7 +157,6 @@ export function TrainView({ tripId, serviceDate, onStationSelect }: TrainViewPro
               isLast={index === stops.length - 1}
               isPast={isRunning && index < nextIndex}
               isNext={isRunning && index === nextIndex}
-              ref={isRunning && index === nextIndex ? nextRow : undefined}
               onSelect={onStationSelect}
             />
           ))}
@@ -160,7 +169,6 @@ export function TrainView({ tripId, serviceDate, onStationSelect }: TrainViewPro
 }
 
 interface StopRowProps {
-  ref?: React.Ref<HTMLLIElement>;
   stop: TripStop;
   routeColor: string;
   isFirst: boolean;
@@ -170,7 +178,7 @@ interface StopRowProps {
   onSelect?: (stopId: string) => void;
 }
 
-function StopRow({ ref, stop, routeColor, isFirst, isLast, isPast, isNext, onSelect }: StopRowProps) {
+function StopRow({ stop, routeColor, isFirst, isLast, isPast, isNext, onSelect }: StopRowProps) {
   const row = (
     <>
       <span
@@ -213,7 +221,7 @@ function StopRow({ ref, stop, routeColor, isFirst, isLast, isPast, isNext, onSel
             {stop.call.realtime ? (
               <StatusBadge realtime={stop.call.realtime} />
             ) : (
-              <span className="text-xs text-muted-foreground">Next stop, on schedule</span>
+              <span className="text-xs text-muted-foreground">Next stop</span>
             )}
           </span>
         )}
@@ -222,13 +230,13 @@ function StopRow({ ref, stop, routeColor, isFirst, isLast, isPast, isNext, onSel
   );
   const grid = 'grid w-full grid-cols-[4.75rem_1rem_minmax(0,1fr)] gap-3';
   return (
-    <li ref={ref} className="scroll-my-24">
+    <li>
       {onSelect ? (
         <button
           type="button"
           onClick={() => onSelect(stop.stop.stop_id)}
           title={`${stop.stop.stop_name} departures`}
-          className={`${grid} -mx-2 rounded-lg px-2 text-left transition-colors hover:bg-accent`}
+          className={`${grid} -mx-2 rounded-xl px-2 text-left transition-colors hover:bg-accent`}
         >
           {row}
         </button>
@@ -236,6 +244,17 @@ function StopRow({ ref, stop, routeColor, isFirst, isLast, isPast, isNext, onSel
         <div className={grid}>{row}</div>
       )}
     </li>
+  );
+}
+
+/** One figure in a tile, e.g. the next stop and how soon */
+function Fact({ label, detail, children }: { label: string; detail: string; children: React.ReactNode }) {
+  return (
+    <div className="flex min-w-0 flex-col gap-1 rounded-2xl bg-card p-4">
+      <dt className="text-[13px] text-muted-foreground">{label}</dt>
+      <dd className="truncate text-lg leading-tight font-semibold tracking-tight">{children}</dd>
+      <dd className="truncate text-[13px] text-muted-foreground tabular-nums">{detail}</dd>
+    </div>
   );
 }
 

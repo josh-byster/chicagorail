@@ -35,6 +35,12 @@ const isActive = (alert: Alert, at: Time.Instant): boolean =>
 export const current = (snapshot: Snapshot): ReadonlyArray<Alert> =>
   snapshot.alerts.filter((alert) => isActive(alert, snapshot.fetchedAt))
 
+/** Everything in force, those about particular trains first */
+export const trainsFirst = (snapshot: Snapshot): ReadonlyArray<Alert> => {
+  const alerts = current(snapshot)
+  return [...alerts.filter(namesTrain), ...alerts.filter((alert) => !namesTrain(alert))]
+}
+
 /** The train numbers in a headline: "#365", "Train 367", "Trains #365 and #367" */
 export const trainNumbersIn = (headline: string): ReadonlySet<string> =>
   new Set(
@@ -43,7 +49,7 @@ export const trainNumbersIn = (headline: string): ReadonlySet<string> =>
   )
 
 /** Whether an alert is about a train rather than its whole line */
-const namesTrain = (alert: Alert): boolean => alert.tripIds.length > 0 || trainNumbersIn(alert.title).size > 0
+export const namesTrain = (alert: Alert): boolean => alert.tripIds.length > 0 || trainNumbersIn(alert.title).size > 0
 
 /** Alerts about one train on one day. An alert that gives no date is about today's. */
 export const forTrain = (

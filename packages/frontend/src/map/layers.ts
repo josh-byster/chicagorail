@@ -1,7 +1,9 @@
 /** How the map is drawn: a basemap pared back to land and water, with Metra on top */
 
 import type { ExpressionSpecification, Map as MapLibre } from 'maplibre-gl';
+import { forPill, lies, PLACEMENT } from './labels';
 import { network } from './network';
+import { DETAIL, LINE_SHAPES } from './track';
 
 export type MapTheme = 'light' | 'dark';
 
@@ -10,38 +12,99 @@ export const STYLE = {
   dark: 'https://tiles.openfreemap.org/styles/dark',
 };
 const INK = { light: '#18181b', dark: '#f4f4f5' };
-const GROUND = { light: '#f3f1ec', dark: '#16171a' };
-const FONT = ['Noto Sans Regular'];
-const FONT_BOLD = ['Noto Sans Bold'];
+const GROUND = { light: '#eceded', dark: '#1a1a1c' };
+/** Pills that name a station */
+const PILL = {
+  light: { fill: '#ffffff', edge: 'rgba(0, 0, 0, 0.1)' },
+  dark: { fill: '#38383b', edge: '#38383b' },
+};
+/**
+ * The site's own Inter, which MapLibre draws itself because `addMetraLayers` turns the basemap's
+ * font files off. It reads the weight from the first name; the second is the font the page has loaded.
+ */
+const FONT = ['Inter Medium', 'Inter Variable'];
+const FONT_BOLD = ['Inter Semibold', 'Inter Variable'];
+const LIES = lies(network.stations, network.lines);
+/** Puts each station's name on the side its track leaves clear */
+const besideTrack = (placed = (lie: keyof typeof PLACEMENT) => PLACEMENT[lie]) =>
+  [
+    'match',
+    ['get', 'track'],
+    ...(['level', 'climbing', 'falling'] as const).flatMap((lie) => [lie, ['literal', placed(lie)]]),
+    ['literal', placed('steep')],
+  ] as unknown as ExpressionSpecification;
+/** Towns with a station of the same name: once stations are named, the map would say it twice */
+const STATION_TOWNS = network.stations.map((s) => s.name);
 
-/** A train as a dot in its line's colour with a white ring */
-function trainImage(fill: string) {
-  const ratio = 2;
-  const size = 16;
+/** Lines leave downtown to the north and west above this, to the south below it */
+const DOWNTOWN_LAT = 41.7;
+
+const AT_THIS_ZOOM = [
+  '==',
+  ['get', 'zoom'],
+  ['step', ['zoom'], DETAIL[0].zoom, ...DETAIL.slice(1).flatMap(({ zoom }) => [zoom, zoom])],
+] as unknown as ExpressionSpecification;
+
+/**
+ * A train as a rounded arrow in its line's colour, pointing north; the map turns it the way it's
+ * going. Long and notched, so it can't be read as pointing any other way. When that isn't known it's a dot instead. A gap in the ground's colour sets it off from its
+ * line, and from other trains.
+ */
+function trainImage(fill: string, ground: string, pointing: boolean) {
+  const ratio = 3;
+  const size = 28;
   const canvas = document.createElement('canvas');
   canvas.width = size * ratio;
   canvas.height = size * ratio;
   const ctx = canvas.getContext('2d')!;
   ctx.scale(ratio, ratio);
-  const r = size / 2;
-  ctx.fillStyle = '#FFFFFF';
-  ctx.beginPath();
-  ctx.arc(r, r, r - 0.5, 0, Math.PI * 2);
-  ctx.fill();
+  const shape = new Path2D(pointing ? 'M14 4 L20 23 L14 18.5 L8 23 Z' : 'M9.5 14 a4.5 4.5 0 1 0 9 0 a4.5 4.5 0 1 0 -9 0 Z');
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = 7;
+  ctx.strokeStyle = ground;
+  ctx.stroke(shape);
+  // Stroked in its own colour too, which rounds the corners
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = fill;
+  ctx.stroke(shape);
   ctx.fillStyle = fill;
-  ctx.beginPath();
-  ctx.arc(r, r, r - 3, 0, Math.PI * 2);
-  ctx.fill();
+  ctx.fill(shape);
   return { image: ctx.getImageData(0, 0, canvas.width, canvas.height), pixelRatio: ratio };
+}
+
+/** An empty pill that stretches sideways around whatever text is put in it */
+function pillImage({ fill, edge }: { fill: string; edge: string }) {
+  const ratio = 2;
+  const [width, height] = [28 * ratio, 20 * ratio];
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d')!;
+  ctx.beginPath();
+  ctx.roundRect(1, 1, width - 2, height - 2, height / 2 - 1);
+  ctx.fillStyle = fill;
+  ctx.fill();
+  ctx.lineWidth = 1;
+  ctx.strokeStyle = edge;
+  ctx.stroke();
+  return {
+    image: ctx.getImageData(0, 0, width, height),
+    options: {
+      pixelRatio: ratio,
+      stretchX: [[height / 2, width - height / 2]] as [number, number][],
+      // Room for the text: clear of the round ends, and the pill's full height
+      content: [8 * ratio, 4 * ratio, width - 8 * ratio, height - 4 * ratio] as [number, number, number, number],
+    },
+  };
 }
 
 /** Flat colours for the pared-back basemap */
 const FLAT = {
-  light: { land: '#f3f1ec', water: '#cfdfe8', road: '#ffffff', label: '#8a8780' },
-  dark: { land: '#16171a', water: '#1d2833', road: '#25272b', label: '#7c7f86' },
+  light: { land: GROUND.light, water: '#cdd6dc', road: '#fafafa', farRoad: '#f2f3f3', label: '#85868a' },
+  dark: { land: GROUND.dark, water: '#050506', road: '#303033', farRoad: '#222225', label: '#77777c' },
 };
 
-/** Town names worth keeping, and streets only once you're zoomed in close */
+/** Town names worth keeping, and streets more finely the closer you are */
 // Positron names them label_*, the dark style place_*
 const KEEP_LABELS = new Set([
   'label_town',
@@ -51,11 +114,17 @@ const KEEP_LABELS = new Set([
   'place_city',
   'place_city_large',
 ]);
-const STREETS = new Set(['highway_minor', 'highway_major_inner', 'highway_motorway_inner']);
+/** The rest wait until the map is closer than the whole network, whose own ends are named */
+const BIG_CITIES = new Set(['label_city_capital', 'place_city_large']);
+const STREETS = new Map([
+  ['highway_motorway_inner', 7],
+  ['highway_major_inner', 11],
+  ['highway_minor', 12],
+]);
 
 /**
  * Strip the basemap down to flat land, water and a few town names, so the
- * Metra lines are the picture: no county lines, shields, landuse or buildings.
+ * Metra lines are the picture: faint roads, but no county lines, shields, landuse or buildings.
  */
 function flatten(map: MapLibre, theme: MapTheme) {
   const c = FLAT[theme];
@@ -63,11 +132,28 @@ function flatten(map: MapLibre, theme: MapTheme) {
     const { id } = layer;
     if (id.startsWith('metra-')) continue;
     if (id === 'background') map.setPaintProperty(id, 'background-color', c.land);
-    else if (id === 'water') map.setPaintProperty(id, 'fill-color', c.water);
+    else if (id === 'water') {
+      map.setPaintProperty(id, 'fill-color', c.water);
+      // Lakes only: rivers and ponds are specks and scratches at this scale
+      map.setFilter(id, ['in', ['get', 'class'], ['literal', ['lake', 'ocean']]]);
+    }
     else if (STREETS.has(id)) {
-      map.setLayerZoomRange(id, 12, 24);
-      map.setPaintProperty(id, 'line-color', c.road);
+      map.setLayerZoomRange(id, STREETS.get(id)!, 24);
+      map.setPaintProperty(id, 'line-color', ['interpolate', ['linear'], ['zoom'], 8.5, c.farRoad, 11, c.road]);
     } else if (KEEP_LABELS.has(id)) {
+      if (!BIG_CITIES.has(id)) map.setLayerZoomRange(id, 9.5, 24);
+      else {
+        // Beside downtown, over the lake, not under the trains there
+        map.setLayoutProperty(id, 'text-anchor', 'left');
+        map.setLayoutProperty(id, 'text-offset', [1.4, 0]);
+      }
+      map.setLayoutProperty(id, 'text-font', FONT);
+      map.setLayoutProperty(id, 'text-transform', 'none');
+      map.setLayoutProperty(id, 'text-size', BIG_CITIES.has(id) ? 13 : 11);
+      const kept = map.getFilter(id) as ExpressionSpecification;
+      // Filters only see whole zoom levels, so this starts just before the stations' names do
+      const isStation = ['in', ['get', 'name'], ['literal', STATION_TOWNS]] as ExpressionSpecification;
+      if (!BIG_CITIES.has(id)) map.setFilter(id, ['all', kept, ['step', ['zoom'], true, 10, ['!', isStation]]]);
       map.setPaintProperty(id, 'text-color', c.label);
       map.setPaintProperty(id, 'text-halo-color', c.land);
       map.setPaintProperty(id, 'text-halo-width', 1.5);
@@ -75,28 +161,49 @@ function flatten(map: MapLibre, theme: MapTheme) {
   }
 }
 
-/** One train image per line, named by its colour */
-export const trainImageId = (color: string) => `metra-train-${color.replace('#', '').toUpperCase()}`;
+/**
+ * A line's colour as the map draws it. On the dark ground full-strength colours look lit up, so they
+ * are softened toward a light grey (toward the ground they'd go brown), maroon and navy the most so
+ * they still show.
+ */
+export function mapColor(color: string, theme: MapTheme): string {
+  if (theme === 'light') return color;
+  const rgb = [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16));
+  const brightness = (rgb[0] * 299 + rgb[1] * 587 + rgb[2] * 114) / 1000;
+  const [toward, amount] = [205, brightness < 70 ? 0.42 : 0.2];
+  return `#${rgb.map((c) => Math.round(c + (toward - c) * amount).toString(16).padStart(2, '0')).join('')}`;
+}
+
+/** Two train images per line, named by its colour: pointing somewhere, or not */
+export const trainImageId = (color: string, pointing: boolean) =>
+  `metra-train-${color.replace('#', '').toUpperCase()}${pointing ? '' : '-dot'}`;
 
 /** Metra's lines, stations and trains, over a freshly loaded basemap */
 export function addMetraLayers(map: MapLibre, theme: MapTheme): void {
   const ink = INK[theme];
   const ground = GROUND[theme];
   for (const color of new Set([...network.lines.map((l) => l.color), '#71717A'])) {
-    const id = trainImageId(color);
-    if (map.hasImage(id)) map.removeImage(id);
-    const { image, pixelRatio } = trainImage(color);
-    map.addImage(id, image, { pixelRatio });
+    for (const pointing of [true, false]) {
+      const id = trainImageId(color, pointing);
+      if (map.hasImage(id)) map.removeImage(id);
+      const { image, pixelRatio } = trainImage(mapColor(color, theme), ground, pointing);
+      map.addImage(id, image, { pixelRatio });
+    }
   }
+
+  const pill = pillImage(PILL[theme]);
+  if (map.hasImage('metra-pill')) map.removeImage('metra-pill');
+  map.addImage('metra-pill', pill.image, pill.options);
 
   map.addSource('metra-lines', {
     type: 'geojson',
+    tolerance: 0.1,
     data: {
       type: 'FeatureCollection',
-      features: network.lines.map((l) => ({
+      features: LINE_SHAPES.map(({ line, zoom, shapes }) => ({
         type: 'Feature',
-        properties: { id: l.id, name: l.name, color: l.color },
-        geometry: { type: 'MultiLineString', coordinates: l.shapes },
+        properties: { id: line.id, name: line.name, color: mapColor(line.color, theme), zoom },
+        geometry: { type: 'MultiLineString', coordinates: shapes },
       })),
     },
   });
@@ -106,7 +213,7 @@ export function addMetraLayers(map: MapLibre, theme: MapTheme): void {
       type: 'FeatureCollection',
       features: network.stations.map((s) => ({
         type: 'Feature',
-        properties: { id: s.id, name: s.name, lines: s.lines.join(' ') },
+        properties: { id: s.id, name: s.name, south: s.lat < DOWNTOWN_LAT, track: LIES.get(s.id), lines: ` ${s.lines.join(' ')} ` },
         geometry: { type: 'Point', coordinates: [s.lon, s.lat] },
       })),
     },
@@ -114,9 +221,12 @@ export function addMetraLayers(map: MapLibre, theme: MapTheme): void {
   map.addSource('metra-trains', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
   map.addSource('metra-trip', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
 
+  map.setGlyphs(null);
   flatten(map, theme);
   // Lines and stations go under the basemap's place names; trains and our own labels on top
-  const under = map.getStyle().layers.find((l) => l.type === 'symbol')?.id;
+  // (the dark basemap has labels among its roads too, so past the last thing that isn't one)
+  const base = map.getStyle().layers;
+  const under = base[base.map((l) => l.type !== 'symbol').lastIndexOf(true) + 1]?.id;
   const width = (z8: number, z14: number) =>
     ['interpolate', ['exponential', 1.5], ['zoom'], 8, z8, 14, z14] as ExpressionSpecification;
 
@@ -125,9 +235,9 @@ export function addMetraLayers(map: MapLibre, theme: MapTheme): void {
       id: 'metra-casing',
       type: 'line',
       source: 'metra-lines',
+      filter: AT_THIS_ZOOM,
       layout: { 'line-cap': 'round', 'line-join': 'round' },
-      // In the dark a faint light edge keeps dark lines (Heritage Corridor) visible
-      paint: { 'line-color': theme === 'dark' ? '#52525b' : ground, 'line-width': width(6, 13) },
+          paint: { 'line-color': ground, 'line-width': width(4.6, 10) },
     },
     under
   );
@@ -136,8 +246,9 @@ export function addMetraLayers(map: MapLibre, theme: MapTheme): void {
       id: 'metra-lines',
       type: 'line',
       source: 'metra-lines',
+      filter: AT_THIS_ZOOM,
       layout: { 'line-cap': 'round', 'line-join': 'round' },
-      paint: { 'line-color': ['get', 'color'], 'line-width': width(4.2, 9) },
+      paint: { 'line-color': ['get', 'color'], 'line-width': width(2.4, 5.5) },
     },
     under
   );
@@ -145,6 +256,7 @@ export function addMetraLayers(map: MapLibre, theme: MapTheme): void {
     id: 'metra-line-names',
     type: 'symbol',
     source: 'metra-lines',
+    filter: AT_THIS_ZOOM,
     minzoom: 8.5,
     layout: {
       'symbol-placement': 'line',
@@ -154,7 +266,8 @@ export function addMetraLayers(map: MapLibre, theme: MapTheme): void {
       'text-size': 12,
       'text-offset': [0, -1.1],
     },
-    paint: { 'text-color': ['get', 'color'], 'text-halo-color': ground, 'text-halo-width': 2 },
+    // Maroon and navy don't read on the dark ground, so there the names are plain
+    paint: { 'text-color': theme === 'dark' ? ink : ['get', 'color'], 'text-halo-color': ground, 'text-halo-width': 2 },
   });
   map.addLayer(
     {
@@ -163,10 +276,10 @@ export function addMetraLayers(map: MapLibre, theme: MapTheme): void {
       source: 'metra-stations',
       minzoom: 9.5,
       paint: {
-        'circle-radius': width(2.2, 5.5),
+        'circle-radius': width(1.8, 4.5),
         'circle-color': ground,
-        'circle-stroke-color': ink,
-        'circle-stroke-width': width(1.2, 2.2),
+        'circle-stroke-color': theme === 'dark' ? '#a8a8ad' : '#4a4a50',
+        'circle-stroke-width': width(1, 1.8),
       },
     },
     under
@@ -180,11 +293,44 @@ export function addMetraLayers(map: MapLibre, theme: MapTheme): void {
       'text-field': ['get', 'name'],
       'text-font': FONT,
       'text-size': ['interpolate', ['linear'], ['zoom'], 10.5, 11, 14, 13],
-      'text-variable-anchor': ['left', 'right', 'top', 'bottom'],
-      'text-radial-offset': 0.8,
+      'text-variable-anchor-offset': besideTrack(),
       'text-justify': 'auto',
     },
     paint: { 'text-color': ink, 'text-halo-color': ground, 'text-halo-width': 1.6 },
+  });
+  /** A station's name in a pill just above it */
+  const pillLayer = (id: string) => ({
+    id,
+    type: 'symbol' as const,
+    source: 'metra-stations',
+    filter: ['in', ['get', 'id'], ['literal', []]] as ExpressionSpecification,
+    layout: {
+      'icon-image': 'metra-pill',
+      'icon-text-fit': 'both' as const,
+      'text-field': ['get', 'name'] as ExpressionSpecification,
+      'text-font': FONT_BOLD,
+      'text-size': 11,
+      'text-max-width': 30,
+      'text-anchor': 'bottom' as const,
+      'text-offset': [0, -1.3] as [number, number],
+    },
+    paint: { 'text-color': ink },
+  });
+  // Where lines end, until every station has its name: plain text, past the end so it's clear of the line
+  map.addLayer({
+    id: 'metra-termini',
+    type: 'symbol',
+    source: 'metra-stations',
+    maxzoom: 10.5,
+    filter: ['in', ['get', 'id'], ['literal', []]],
+    layout: {
+      'text-field': ['get', 'name'],
+      'text-font': FONT,
+      'text-size': 12,
+      'text-anchor': ['case', ['get', 'south'], 'top', 'bottom'],
+      'text-offset': ['case', ['get', 'south'], ['literal', [0, 0.6]], ['literal', [0, -0.6]]],
+    },
+    paint: { 'text-color': theme === 'dark' ? '#b4b4ba' : '#55555b', 'text-halo-color': ground, 'text-halo-width': 1.5 },
   });
   map.addLayer({
     id: 'metra-marked',
@@ -222,11 +368,11 @@ export function addMetraLayers(map: MapLibre, theme: MapTheme): void {
     source: 'metra-trains',
     filter: ['==', ['get', 'active'], true],
     paint: {
-      'circle-radius': 14,
+      'circle-radius': 17,
       'circle-color': ground,
       'circle-opacity': 0.85,
       'circle-stroke-color': ['get', 'color'],
-      'circle-stroke-width': 3,
+      'circle-stroke-width': 2.5,
     },
   });
   map.addLayer({
@@ -237,7 +383,39 @@ export function addMetraLayers(map: MapLibre, theme: MapTheme): void {
       'icon-image': ['get', 'icon'],
       'icon-allow-overlap': true,
       'icon-ignore-placement': true,
-      'icon-size': ['interpolate', ['linear'], ['zoom'], 8, 1, 13, 1.3],
+      'icon-size': ['interpolate', ['linear'], ['zoom'], 8, 0.9, 13, 1.25],
+      // Along the line as it's drawn at this zoom
+      'icon-rotate': [
+        'step',
+        ['zoom'],
+        ['get', 'heading0'],
+        ...DETAIL.slice(1).flatMap(({ zoom }, i) => [zoom, ['get', `heading${i + 1}`]]),
+      ] as unknown as ExpressionSpecification,
+      'icon-rotation-alignment': 'map',
     },
   });
+  // The station under the pointer: a bigger dot, and its name turned into a pill where it stood
+  map.addLayer(
+    {
+      id: 'metra-hovered',
+      type: 'circle',
+      source: 'metra-stations',
+      filter: ['in', ['get', 'id'], ['literal', []]],
+      paint: { 'circle-radius': 5, 'circle-color': ground, 'circle-stroke-color': ink, 'circle-stroke-width': 2.5 },
+    },
+    'metra-marked'
+  );
+  map.addLayer({
+    ...pillLayer('metra-hovered-name'),
+    layout: {
+      ...pillLayer('').layout,
+      // Takes the place of the pill's usual anchor and offset
+      'text-variable-anchor-offset': besideTrack((lie) => forPill(PLACEMENT[lie])),
+      'icon-allow-overlap': true,
+      'text-allow-overlap': true,
+    },
+  });
+  // The stations being asked about are named at any zoom, over everything
+  const marked = pillLayer('metra-marked-names');
+  map.addLayer({ ...marked, layout: { ...marked.layout, 'icon-allow-overlap': true, 'text-allow-overlap': true } });
 }

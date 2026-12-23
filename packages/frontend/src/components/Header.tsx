@@ -26,7 +26,7 @@ export function Header() {
 
   return (
     <header
-      className="sticky top-0 z-30 border-b bg-card"
+      className="sticky top-0 z-30 bg-background/90 backdrop-blur-md"
       role="banner"
     >
       <div className="mx-auto flex h-14 w-full max-w-6xl items-center gap-3 px-4 sm:px-6">
@@ -39,7 +39,7 @@ export function Header() {
           <button
             type="button"
             onClick={() => openPicker('from')}
-            className="inline-flex h-8 items-center gap-2 rounded-md border bg-background px-2.5 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground sm:w-56 dark:bg-input/30"
+            className="inline-flex h-9 items-center gap-2 rounded-full bg-card px-3 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground sm:w-64"
           >
             <Search className="size-4" />
             <span className="hidden sm:inline">Search stations…</span>
@@ -52,7 +52,7 @@ export function Header() {
             to="/saved"
             className={({ isActive }) =>
               cn(
-                'inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 text-sm font-medium transition-colors hover:bg-accent hover:text-accent-foreground',
+                'inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-sm font-medium transition-colors hover:bg-accent hover:text-accent-foreground',
                 isActive ? 'bg-accent text-accent-foreground' : 'text-muted-foreground'
               )
             }

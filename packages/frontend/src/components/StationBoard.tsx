@@ -38,11 +38,11 @@ export function StationBoard({
   const { lines } = board;
 
   return (
-    <section className="flex flex-col gap-3" aria-label="Departures">
+    <section className="flex flex-col gap-4" aria-label="Departures">
       <div className="flex items-end justify-between gap-4 pt-2">
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           {isToday && <LiveStatus updatedAt={board.updatedAt} live={board.live} />}
-          <h2 className="truncate text-xl font-semibold tracking-tight">{stop ? stationTitle(stop.stop_name) : '…'}</h2>
+          <h2 className="text-[28px] leading-[1.1] font-semibold tracking-tight text-balance">{stop ? stationTitle(stop.stop_name) : '…'}</h2>
           <p className="text-sm text-muted-foreground">
             {dateLabel}
             {lines.length > 0
@@ -54,7 +54,7 @@ export function StationBoard({
           type="button"
           onClick={() => board.refetch()}
           aria-label="Refresh"
-          className="flex size-8 shrink-0 items-center justify-center rounded-md border bg-background text-muted-foreground shadow-xs transition-colors hover:bg-accent hover:text-accent-foreground dark:bg-input/30"
+          className="flex size-10 shrink-0 items-center justify-center rounded-full bg-card transition-colors hover:bg-accent"
         >
           <RefreshCw className={`size-4 ${board.isFetching ? 'animate-spin' : ''}`} />
         </button>
@@ -68,7 +68,6 @@ export function StationBoard({
 
       <ScheduleBoard
         rows={board.rows}
-        timeHeading="Departs"
         placeHeading="Destination"
         isLoading={board.isLoading}
         isError={board.isError}

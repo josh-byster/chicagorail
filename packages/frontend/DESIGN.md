@@ -1,24 +1,40 @@
-# Transit Classic
+# The map is the page
 
-Chicago Rail’s web planner starts with a ticket. A rider can choose either station first or check one departure board without loading a map.
+Chicago Rail's website is a live map of Metra with everything else floating over it. The look takes after FlightDeck's flight map: a near-black ground, one rounded panel, pill controls, and color only where it means something.
 
-## Ticket
+## Layout
 
-- Put the Chicago star and wordmark at the left of the header. Keep Map, Saved and the theme switch at the right. On narrow screens, retain accessible names for the icon buttons.
-- Use one centered ticket up to 488 px wide. A solid top rule, five branching lines, a dashed perforation and two cutouts give the ticket its shape. The illustration is decorative and carries no service information.
-- Stack From and To above the perforation. Show the service day and Find trains below it. Default to today in Chicago. Find trains starts with the origin. The second picker offers direct connections for that service day. Show results as soon as both ends are set.
-- Put Station lookup and Live trains underneath. Lookup searches stations, train numbers and lines. Hide Live trains when nothing is running. Recent stations appear in the picker and saved journeys live in Saved.
+- The map fills the window. On large screens a 400 px panel floats 10 px from the left edge; the button beside it tucks it away, and asking for something new brings it back. On phones the panel is a sheet with three heights: the start page opens at the middle, an answer opens nearly full.
+- The wordmark sits over the map. Saved, the theme and Hide map share one vertical pill at the top right; zoom is another at the bottom right.
+- Hide map gives the same panel as a plain page, and the browser remembers it. The planner must work without the map: it loads separately, and a browser that can't draw it still gets everything else.
+- Camera framing leaves out what the panel or sheet covers.
 
-## Results and map
+## Panel
 
-Keep both fields editable and enable swap when both are filled. A single station from lookup opens its departure board. Both results views offer date selection. Opening or closing the map preserves the URL. Desktop places the planner beside the map. Phones use a height-adjustable sheet.
+- Start: Find a station (also trains and lines) and Plan a trip as cards of equal weight, each with a title and a bright button, Metra's alerts folded into one row (how many trains they change is said outside, in amber), then Live trains as a row of cards. Hide Live trains when nothing is running.
+- Plan a trip: From and To, the service day, Find trains. Default to today in Chicago. Show results as soon as both ends are set. The branching lines are decorative and draw once.
+- Station: its name large, line filters, then one row per train: line tile, destination, time, and how it's running under the time.
+- Train: a quiet wash of the line's color sits behind the train's number and its two ends. Then the journey bar, the next stop and how it's running, and every stop.
 
-## Type, color and motion
+## Surfaces, type and color
 
-Use Inter for controls and a small monospaced schedule label. Keep surfaces neutral, with strong contrast in both themes. Use the Chicago red star for the brand and actual line colors for service information.
+- `floating-panel` is nearly solid, so text never competes with the map. `glass` blurs, and is only for small pills on the map. Cards inside the panel are plain tiles with no border.
+- Inter throughout, semibold and tight for headings, tabular figures for times.
+- Neutrals for everything except line colors, the red star, and how a train is running (green, amber, red). Text on a line color is black or white, whichever contrasts more (`inkOn`).
+- Light and dark are equals, following the system until someone chooses.
 
-Draw the lines once on ticket entry. Give the Find trains arrow a small hover movement. Move station names between fields when switching direction. Keep the view transition under a third of a second. Respect reduced motion and show the final state immediately.
+## Map
+
+- Flat land, lakes and faint roads. Town names wait until the map is closer than the whole network.
+- Metra publishes its track as straight hops, so lines are smoothed: sweeping curves for the whole network, true to the track up close (`smooth`).
+- Trains are arrows, like planes on a flight map: in their line's color, turned along the track the way they're going, with a small gap in the line around them instead of an outline (`headings`).
+- Lines are flat: no glow, and in the dark slightly muted (`mapColor`). The outer ends of lines are named in plain text; only a station being asked about, or under the pointer, gets a pill, and it replaces the plain name. Dots are small but caught from 16px away (24px by touch), and names are clickable too (`nearest`). Names sit beside the track, never on it (`labels`). Everything on the map is set in Inter, like the page. Trains carry no label: pointing at one says its number, where it's going and how it's running.
+- The lines being asked about keep their color; the others, with their stations and trains, fall back.
+
+## Motion
+
+Keep transitions under a third of a second, and never fade results that are already on screen. Respect reduced motion and show the final state immediately.
 
 ## Acceptance checks
 
-Exercise both station orders, a future date, keyboard selection, browser history, empty live data, saved trips and map toggling on desktop and phone. The initial page should have no map canvas. Shared trip links must show the requested stations and day without a map.
+Exercise both station orders, a future date, keyboard selection, browser history, empty live data, saved trips, and hiding the map and the panel, on desktop and phone, in light and dark. Shared trip links must show the requested stations and day.

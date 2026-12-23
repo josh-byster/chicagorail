@@ -44,6 +44,12 @@ describe("alerts", () => {
     assert.deepStrictEqual(ids(snapshot([{ ...over, activePeriods: [{ from: at("2026-11-27", "06:00") }] }])), ["1"])
   })
 
+  it("all together put the ones about trains first, and leave out what's over", () => {
+    const line = alert({ id: "line", title: "R1 station construction" })
+    const over = alert({ id: "over", title: "R1 #1 - Delayed", activePeriods: [{ to: at("2026-11-27", "18:00") }] })
+    assert.deepStrictEqual(A.trainsFirst(snapshot([line, over, named])).map((a) => a.id), ["1", "line"])
+  })
+
   it("about one train aren't about its whole line", () => {
     const line = alert({ id: "2", title: "Trains on the move" })
     const about = { routeIds: new Set([route("R1")]), stopIds: [] }

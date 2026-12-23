@@ -24,7 +24,7 @@ function RailLines() {
 
   return (
     <svg
-      className="ticket-lines max-h-[90px] w-[43%] shrink-0"
+      className="ticket-lines max-h-[60px] w-[43%] shrink-0"
       data-ready={ready}
       viewBox="0 0 200 110"
       preserveAspectRatio="xMaxYMid meet"
@@ -63,25 +63,22 @@ export function TripTicket({ selectedDate, isToday, isTomorrow, onDateChange, on
   const [open, setOpen] = useState(false);
   const today = calendarDate(chicagoToday());
   return (
-    <Card className="trip-ticket border-t-[5px] border-t-foreground">
-      <CardHeader className="h-24 pr-0 sm:h-28 sm:pr-0">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Plan a trip</h1>
-          <p className="mt-1 font-mono text-[11px] tracking-widest text-muted-foreground uppercase">Metra schedules</p>
-        </div>
+    <Card className="overflow-hidden">
+      <CardHeader className="h-[76px] py-0 pr-0 sm:pr-0">
+        <h1 className="text-[22px] font-semibold tracking-tight">Plan a trip</h1>
         <RailLines />
       </CardHeader>
-      <div className="px-4 pb-5 sm:px-5">
+      <div className="px-4">
         <TripFields
           fromStop={null}
           toStop={null}
           onEdit={(field) => onEnter(field === 'from' ? 'trip' : 'destination')}
         />
       </div>
-      <CardFooter className="ticket-stub relative justify-between border-dashed py-4">
+      <CardFooter className="border-t-0 py-4 sm:px-4">
         <Popover open={open} onOpenChange={setOpen}>
           <PopoverTrigger asChild>
-            <Button variant="ghost" size="lg" className="-ml-2">
+            <Button variant="secondary" size="lg">
               <CalendarDays data-icon="inline-start" />
               {isToday ? 'Today' : isTomorrow ? 'Tomorrow' : format(selectedDate, 'MMM d')}
               <ChevronDown data-icon="inline-end" />
@@ -101,7 +98,7 @@ export function TripTicket({ selectedDate, isToday, isTomorrow, onDateChange, on
             />
           </PopoverContent>
         </Popover>
-        <Button size="lg" className="group/find px-4" onClick={() => onEnter('trip')}>
+        <Button size="lg" className="group/find flex-1" onClick={() => onEnter('trip')}>
           Find trains
           <ArrowRight data-icon="inline-end" className="motion-safe:transition-transform motion-safe:group-hover/find:translate-x-1" />
         </Button>

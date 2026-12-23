@@ -39,6 +39,13 @@ export interface Alert {
   text: string;
 }
 
+/** An alert out of context, so it says what it's about */
+export interface ServiceAlert extends Alert {
+  /** About a particular train rather than a line or station */
+  aboutTrain: boolean;
+  routes: Route[];
+}
+
 export type Direction = 'inbound' | 'outbound';
 
 /** One train on a station's board */

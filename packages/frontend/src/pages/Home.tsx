@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { ErrorBoundary } from 'react-error-boundary';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
@@ -11,12 +12,14 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { holdKeyboard } from '@/lib/keyboard';
+import { chooseMap, mapChosen } from '@/lib/mapChoice';
 import { setDark, useDark } from '@/lib/theme';
 import { StationBoard } from '@/components/StationBoard';
-import { EntryPoints } from '@/components/EntryPoints';
+import { ServiceAlerts } from '@/components/Alerts';
+import { LiveNow, LookupButton } from '@/components/EntryPoints';
+import { MapTools, PanelToggle, Wordmark } from '@/components/MapControls';
 import { TripTicket } from '@/components/TripTicket';
 import { Button } from '@/components/ui/button';
-import { Logo } from '@/components/Logo';
 import { DateChooser, TrainRow, TripFields } from '@/components/TripPlanner';
 import { StationSearch } from '@/components/StationPicker';
 import { DirectionSwitch } from '@/components/DirectionSwitch';
@@ -47,6 +50,9 @@ function useMediaQuery(query: string) {
 
 const LiveMap = lazy(() => import('@/components/LiveMap'));
 
+/** The floating panel on large screens: its gap from the edges and its width, in px */
+const PANEL = { gap: 10, width: 400 };
+
 export function Home() {
   const { question, screen, asking, dispatch, choose, selectedDate, isToday, isTomorrow, dateLabel, search } =
     useHomeQuestion();
@@ -56,7 +62,13 @@ export function Home() {
   const setRoute = (route: string | undefined) => dispatch({ type: 'setRoute', route });
 
   const large = useMediaQuery('(min-width: 1024px)');
-  const [mapOpen, setMapOpen] = useState(false);
+  const [mapOpen, setMapOpen] = useState(mapChosen);
+  const showMap = (open: boolean) => {
+    chooseMap(open);
+    setMapOpen(open);
+  };
+  /** Large screens: the panel can be put away to see the whole map */
+  const [panelOpen, setPanelOpen] = useState(true);
   const { vehicles } = useVehicles(
     mapOpen || screen.kind === 'start' || screen.kind === 'live' || question.entry === 'station'
   );
@@ -124,8 +136,12 @@ export function Home() {
     return () => window.removeEventListener('keydown', onKey);
   }, [exploring]);
   const inset = useMemo(
-    () => ({ left: 0, top: 0, bottom: large ? 0 : sheetHeight }),
-    [large, sheetHeight]
+    () =>
+      large
+        ? { left: panelOpen ? PANEL.gap + PANEL.width : 0, top: 48, bottom: 0 }
+        : // A sheet pulled nearly full leaves nothing to frame: keep to the part above its middle height
+          { left: 0, top: 48, bottom: Math.min(sheetHeight, window.innerHeight * 0.55) },
+    [large, panelOpen, sheetHeight]
   );
 
   /** The answer to what's been asked: a train, a board, or trips between two stations */
@@ -193,15 +209,16 @@ export function Home() {
     // A station search needs the room; the live list shares the screen with the map
     if (!large) sheet.current?.reveal(next === 'live' ? 1 : 2);
   };
-  const mapToggle = (
+  /** Without the map, its controls sit in the page's header */
+  const mapToggle = !mapOpen && (
     <Button
       variant="ghost"
       size="lg"
-      aria-label={mapOpen ? 'Hide map' : 'Show map'}
-      onClick={() => setMapOpen(!mapOpen)}
+      aria-label="Show map"
+      onClick={() => showMap(true)}
     >
       <MapIcon data-icon="inline-start" />
-      <span className="hidden sm:inline">{mapOpen ? 'Hide map' : 'Map'}</span>
+      <span className="hidden sm:inline">Map</span>
     </Button>
   );
 
@@ -215,30 +232,35 @@ export function Home() {
   );
 
   const start = (
-    <div className="flex min-h-full flex-col bg-surface">
-      <header className="mx-auto flex min-h-16 w-full max-w-[1080px] items-center gap-1 px-3 sm:px-6">
-        <Logo className="size-6" />
-        <span className="mr-auto text-[17px] font-bold tracking-tight">Chicago Rail</span>
-        {mapToggle}
-        <Button asChild variant="ghost" size="lg">
-          <Link to="/saved" aria-label="Saved trips">
-            <Bookmark data-icon="inline-start" /><span className="hidden sm:inline">Saved</span>
-          </Link>
-        </Button>
-        <Button
-          variant="ghost"
-          size="icon-lg"
-          onClick={() => setDark(!dark)}
-          aria-label={dark ? 'Light mode' : 'Dark mode'}
-          title={dark ? 'Light mode' : 'Dark mode'}
-        >
-          {dark ? <Sun /> : <Moon />}
-        </Button>
-      </header>
+    <div className="flex min-h-full flex-col">
+      {!mapOpen && (
+        <header className="mx-auto flex min-h-16 w-full max-w-[1080px] items-center gap-1 px-3 sm:px-6">
+          <Wordmark className="mr-auto" />
+          {mapToggle}
+          <Button asChild variant="ghost" size="lg">
+            <Link to="/saved" aria-label="Saved trips">
+              <Bookmark data-icon="inline-start" /><span className="hidden sm:inline">Saved</span>
+            </Link>
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon-lg"
+            onClick={() => setDark(!dark)}
+            aria-label={dark ? 'Light mode' : 'Dark mode'}
+            title={dark ? 'Light mode' : 'Dark mode'}
+          >
+            {dark ? <Sun /> : <Moon />}
+          </Button>
+        </header>
+      )}
       <nav
         aria-label="Start"
-        className={cn('mx-auto w-full max-w-[528px] px-4 sm:px-5', mapOpen ? 'py-3' : 'py-10 sm:pt-[11vh]')}
+        className={cn(
+          'mx-auto flex w-full flex-col gap-5 px-5',
+          mapOpen ? 'pt-1 pb-4 lg:pt-4' : 'max-w-[488px] py-8 sm:pt-[8vh]'
+        )}
       >
+        <LookupButton onEnter={onEnter} />
         <TripTicket
           selectedDate={selectedDate}
           isToday={isToday}
@@ -246,9 +268,10 @@ export function Home() {
           onDateChange={(date) => dispatch({ type: 'setDate', date: dayOf(date) })}
           onEnter={onEnter}
         />
-        <EntryPoints running={vehicles.length} onEnter={onEnter} />
+        <ServiceAlerts />
+        <LiveNow trains={running} onEnter={onEnter} onOpenTrain={openTrain} />
       </nav>
-      <p className="mx-auto mt-auto max-w-xl px-5 py-6 text-xs leading-relaxed text-muted-foreground sm:px-6">
+      <p className="mx-auto mt-auto max-w-xl px-5 pt-2 pb-5 text-xs leading-relaxed text-muted-foreground">
         Times come from Metra’s GTFS feeds and can change. Not affiliated with Metra.
       </p>
     </div>
@@ -263,6 +286,8 @@ export function Home() {
     setEditedAt(search);
     setEditing(null);
     setStationQuery('');
+    // Something new to show, perhaps picked on the map: bring the panel back for it
+    setPanelOpen(true);
   }
   const searching = asking ?? editing;
   const pickInline = (stop: Stop) => {
@@ -292,26 +317,47 @@ export function Home() {
       <p className="text-sm text-muted-foreground">No live trains right now.</p>
     );
 
+  // The open train's stops for the map, those behind it filled in (shared with the train view's query)
+  const { data: openTrip } = useTripDetails(trainId, serviceDate ?? undefined);
+  const tripStops = useMemo(() => {
+    if (!openTrip) return [];
+    const { state, stop_index } = openTrip.progress;
+    return openTrip.stops.map((stop, index) => ({
+      id: stop.stop.stop_id,
+      passed: state === 'running' && stop_index !== null && index < stop_index,
+    }));
+  }, [openTrip]);
+
   /** Everything past the start: a back arrow, then the question and its answer */
   const detail = (
     <>
-      <div className="sticky top-0 z-10 flex items-center gap-1 border-b bg-card px-3 py-1.5">
+      {trainId && openTrip && (
+        <div
+          aria-hidden="true"
+          className="train-hero pointer-events-none absolute inset-x-0 top-0 h-80"
+          style={{ ['--line' as string]: `#${openTrip.route.route_color}` }}
+        />
+      )}
+      <div
+        className={cn(
+          'sticky top-0 z-10 flex h-14 items-center gap-2 px-4',
+          // Rows fade out under the buttons, except over a train's colours
+          !trainId && 'bg-linear-to-b from-panel from-70% to-transparent'
+        )}
+      >
         <button
           type="button"
           onClick={goBack}
           aria-label="Back"
           title="Back (Esc)"
-          className="flex size-10 shrink-0 items-center justify-center rounded-xl text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
+          className="glass flex size-10 shrink-0 items-center justify-center rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
         >
           <ArrowLeft className="size-5" />
         </button>
-        <span className="mr-auto flex items-center gap-2 font-semibold tracking-tight">
-          <Logo className="size-5" />
-          Chicago Rail
-        </span>
+        {!mapOpen && <Wordmark className="mr-auto text-base" />}
         {mapToggle}
       </div>
-      <div key={screen.kind} className="detail-content flex flex-col gap-5 p-5">
+      <div key={screen.kind} className="detail-content relative flex flex-col gap-5 px-5 pt-2 pb-6">
         {trainId ? (
           <TrainView
             key={`${trainId}-${serviceDate ?? ''}`}
@@ -378,48 +424,76 @@ export function Home() {
   const pane = exploring ? start : detail;
   const selected = [fromId, toId].filter((id): id is string => id !== null);
 
-  // The open train's stops for the map, those behind it filled in (shared with the train view's query)
-  const { data: openTrip } = useTripDetails(trainId, serviceDate ?? undefined);
-  const tripStops = useMemo(() => {
-    if (!openTrip) return [];
-    const { state, stop_index } = openTrip.progress;
-    return openTrip.stops.map((stop, index) => ({
-      id: stop.stop.stop_id,
-      passed: state === 'running' && stop_index !== null && index < stop_index,
-    }));
-  }, [openTrip]);
-
   if (!mapOpen) {
     return (
-      <div key={screen.kind} className="h-dvh overflow-y-auto bg-card [view-transition-name:pane]">
-        <div className={exploring ? 'h-full' : 'mx-auto max-w-2xl pb-10'}>{pane}</div>
+      <div key={screen.kind} className="h-dvh overflow-y-auto bg-background [view-transition-name:pane]">
+        <div className={cn('relative', exploring ? 'h-full' : 'mx-auto max-w-2xl pb-10')}>{pane}</div>
       </div>
     );
   }
 
   return (
-    <section className="fixed inset-0 overflow-hidden bg-map-ground lg:grid lg:grid-cols-[30rem_1fr]">
+    <div className="fixed inset-0 overflow-hidden bg-map-ground">
+      {/* The planner still works where the map can't be drawn or fetched */}
+      <ErrorBoundary fallback={null}>
+        <Suspense fallback={null}>
+          <LiveMap
+            vehicles={vehicles}
+            selected={selected}
+            activeTrain={trainId}
+            activeDate={serviceDate ?? openTrip?.service_date ?? null}
+            activeRoute={openTrip?.route}
+            tripStops={tripStops}
+            inset={inset}
+            onSelectStation={pickStation}
+            onSelectTrain={(v) => openTrain(v.trip_id, v.service_date)}
+            className="absolute inset-0"
+          />
+        </Suspense>
+      </ErrorBoundary>
+      <div
+        className="pointer-events-none absolute top-3.5 right-0 flex justify-start px-4 transition-[left] duration-300 lg:justify-center"
+        style={{ left: inset.left }}
+      >
+        <Wordmark className="[text-shadow:0_1px_8px_var(--map-ground)]" />
+      </div>
+      <MapTools
+        onHideMap={() => showMap(false)}
+        className={cn('absolute top-2.5 right-2.5', !large && sheetHeight > window.innerHeight * 0.8 && 'invisible')}
+      />
       {large ? (
-        <div className="overflow-y-auto bg-card [view-transition-name:pane]">{pane}</div>
+        <>
+          <div
+            className={cn(
+              'floating-panel absolute z-20 rounded-3xl transition-[translate,visibility] duration-300 ease-out motion-reduce:transition-none',
+              !panelOpen && 'invisible -translate-x-[calc(100%+2rem)]'
+            )}
+            style={{ left: PANEL.gap, top: PANEL.gap, bottom: PANEL.gap, width: PANEL.width }}
+          >
+            <div
+              key={screen.kind}
+              className="no-scrollbar relative h-full overflow-y-auto rounded-[inherit] [view-transition-name:pane]"
+            >
+              {pane}
+            </div>
+          </div>
+          <div
+            className="absolute top-2.5 z-10 transition-[left] duration-300 motion-reduce:transition-none"
+            style={{ left: inset.left + PANEL.gap }}
+          >
+            <PanelToggle open={panelOpen} onToggle={() => setPanelOpen(!panelOpen)} />
+          </div>
+        </>
       ) : (
-        <BottomSheet ref={sheet} onHeightChange={setSheetHeight}>
-          <div className="[view-transition-name:pane]">{pane}</div>
+        <BottomSheet
+          ref={sheet}
+          onHeightChange={setSheetHeight}
+          initial={exploring ? 1 : 2}
+          contentKey={screen.kind}
+        >
+          <div className="relative [view-transition-name:pane]">{pane}</div>
         </BottomSheet>
       )}
-      <Suspense fallback={<div role="status" className="p-4 text-sm text-map-ink">Loading map…</div>}>
-        <LiveMap
-          vehicles={vehicles}
-          selected={selected}
-          activeTrain={trainId}
-          activeDate={serviceDate ?? openTrip?.service_date ?? null}
-          activeRoute={openTrip?.route}
-          tripStops={tripStops}
-          inset={inset}
-          onSelectStation={pickStation}
-          onSelectTrain={(v) => openTrain(v.trip_id, v.service_date)}
-          className="absolute inset-0 lg:relative lg:min-w-0"
-        />
-      </Suspense>
-    </section>
+    </div>
   );
 }

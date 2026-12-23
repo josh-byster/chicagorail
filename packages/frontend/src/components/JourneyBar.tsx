@@ -39,7 +39,7 @@ export function JourneyBar({
 
   return (
     <div className="flex flex-col gap-2">
-      <div className="relative h-2 rounded-full bg-muted" aria-hidden="true" data-progress={Math.round(progress)}>
+      <div className="relative h-2 rounded-full bg-foreground/15" aria-hidden="true" data-progress={Math.round(progress)}>
         {/* Where it should be by now, then the run still ahead */}
         <span className="absolute inset-y-0 left-0 rounded-full" style={{ width: `${progress}%`, background: color }} />
         {late && (
@@ -50,12 +50,12 @@ export function JourneyBar({
         )}
         {running && (
           <span
-            className="absolute top-1/2 size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full ring-[3px] ring-card"
-            style={{ left: `${progress}%`, background: color }}
+            className="absolute top-1/2 size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-foreground"
+            style={{ left: `${progress}%` }}
           />
         )}
       </div>
-      <div className="flex items-start justify-between gap-4 text-sm tabular-nums">
+      <div className="flex items-start justify-between gap-3 text-sm whitespace-nowrap tabular-nums">
         <Time call={departs} />
         <span className="pt-0.5 text-xs text-muted-foreground">{formatDuration(Math.round((end - start) / 60000))}</span>
         <Time call={arrives} alignEnd />

@@ -263,6 +263,18 @@ describe("with realtime", () => {
         assert.deepStrictEqual(t1.line_alerts, [{ id: "line", title: "R1 station construction", text: "Use caution", url: null }])
       }))
 
+    it.effect("lists every alert, about trains first, with its lines", () =>
+      Effect.gen(function*() {
+        const api = yield* client
+        const res = yield* api.service.listAlerts()
+        assert.deepStrictEqual(res.alerts.map((a) => [a.id, a.about_train, a.routes.map((r) => String(r.route_id))]), [
+          ["train", true, []],
+          ["line", false, ["R1"]],
+          ["elsewhere", false, ["R2"]]
+        ])
+        assert.isTrue(res.realtime.available)
+      }))
+
     it.effect("delays, cancellations and vehicles show up on events", () =>
       Effect.gen(function*() {
         const api = yield* client
