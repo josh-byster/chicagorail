@@ -119,7 +119,7 @@ void main() { color = texture(pictures, v_from) * v_opacity; }`;
 const CORNER = 5;
 const CORNERS = [[0, 0], [1, 0], [0, 1], [0, 1], [1, 0], [1, 1]] as const;
 
-/** What's made on the graphics card, and has to be again if that loses it */
+/** What's made on the graphics card, for as long as the layer is on the map: if the card loses it, the layer is added again */
 interface Made {
   program: WebGLProgram;
   corners: WebGLVertexArrayObject;
@@ -167,6 +167,16 @@ export function createTrainLayer(id: string, initialTheme: MapTheme): TrainLayer
     renderingMode: '2d',
     onAdd(on) {
       map = on;
+      made = null;
+    },
+    onRemove(_, context) {
+      if (!made) return;
+      const gl = context as WebGL2RenderingContext;
+      gl.deleteProgram(made.program);
+      gl.deleteVertexArray(made.corners);
+      gl.deleteBuffer(made.buffer);
+      gl.deleteTexture(made.pictures);
+      made = null;
     },
     show(next) {
       sprites = next;
@@ -178,7 +188,8 @@ export function createTrainLayer(id: string, initialTheme: MapTheme): TrainLayer
     render(context, { defaultProjectionData }) {
       if (!map || sprites.length === 0) return;
       const gl = context as WebGL2RenderingContext;
-      if (!made || !gl.isProgram(made.program)) {
+      // Asking the card whether it still has these would wait for all it's doing, every frame
+      if (!made) {
         made = make(gl);
         paintedFor = null;
       }

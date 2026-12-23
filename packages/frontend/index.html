@@ -82,9 +82,80 @@
       "keywords": "Metra, Chicago, train schedule, commuter rail, departures, arrivals, trip planner"
     }
     </script>
+
+    <!--
+      Runs before anything is drawn or downloaded: the right theme from the first frame, and the page's
+      data on its way while the site's code still is. The same requests as lib/api.ts makes, or they're
+      made twice (boot.test.ts checks).
+    -->
+    <link rel="preconnect" href="%VITE_API_ORIGIN%" crossorigin />
+    <script>
+      (() => {
+        const root = document.documentElement;
+        const stored = (key) => {
+          try {
+            return localStorage.getItem(key);
+          } catch {
+            return null;
+          }
+        };
+        const theme = stored('theme') ?? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+        root.classList.toggle('dark', theme === 'dark');
+
+        const page = new URLSearchParams(location.search);
+        const [from, to, train, view] = ['from', 'to', 'train', 'view'].map((name) => page.get(name));
+        const isStart = !from && !to && !train && !view;
+        const hasMap = stored('map') !== 'hidden';
+        root.dataset.opens = isStart ? 'start' : 'answer';
+        root.dataset.map = hasMap ? 'shown' : 'hidden';
+
+        // What's under / is a page; the rest are old links about to be sent there
+        if (location.pathname !== '/') return;
+        const ask = (path, query = {}) => {
+          const link = document.createElement('link');
+          const search = new URLSearchParams(query).toString();
+          Object.assign(link, { rel: 'preload', as: 'fetch', crossOrigin: 'anonymous' });
+          link.href = `%VITE_API_ORIGIN%/v1/${path}${search && `?${search}`}`;
+          document.head.append(link);
+        };
+        const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago' }).format();
+        const service_date = page.get('date') ?? today;
+        // The L's stations are 40000 and up, and its lists only the next trains
+        const isL = /^4\d{4}$/.test(from);
+        const upTo = (limit) => (isL ? { limit } : {});
+        if (train) ask(['trips', train, page.get('service_date')].filter(Boolean).map(encodeURIComponent).join('/'));
+        else if (from && to) {
+          ask('trips', { origin: from, destination: to, service_date, ...upTo(50) });
+          // The trains already on their way
+          if (service_date === today && !isL) {
+            const now = Math.ceil(Date.now() / 60_000) * 60_000;
+            const [after, before] = [now - 4 * 60 * 60_000, now].map((time) => new Date(time).toISOString());
+            ask('trips', { origin: from, destination: to, after, before, limit: 50 });
+          }
+        }
+        else if (from && !view) ask(`stops/${encodeURIComponent(from)}/departures`, { service_date, ...(service_date === today ? upTo(100) : {}) });
+        if (hasMap || isStart) ask('vehicles', { agency: 'metra' });
+        if (isStart) for (const agency of ['metra', 'cta']) ask('alerts', { agency });
+      })();
+    </script>
   </head>
   <body>
-    <div id="root"></div>
+    <!-- The page's own surfaces, in place until React draws them: the map's ground, the panel or sheet, and the name -->
+    <div id="root">
+      <div aria-hidden="true" class="fixed inset-0 bg-map-ground in-data-[map=hidden]:hidden">
+        <div
+          class="floating-panel absolute inset-x-0 bottom-0 h-[55dvh] rounded-t-3xl in-data-[opens=answer]:h-[92dvh] beside:top-2.5 beside:right-auto beside:bottom-2.5 beside:left-2.5 beside:h-auto! beside:w-[340px] beside:rounded-3xl min-[900px]:w-[400px]"
+        ></div>
+        <div class="pointer-events-none absolute inset-x-0 top-2.5 flex px-2.5 beside:left-[350px] beside:justify-center min-[900px]:left-[410px]">
+          <span class="glass flex h-11 items-center gap-2 rounded-full pr-4 pl-2.5 text-lg font-bold tracking-tight">
+            <svg viewBox="3 8 84 84" class="block size-7 shrink-0">
+              <path fill="none" stroke="currentColor" stroke-width="23" stroke-linecap="round" d="M70.8 27.69A30.5 30.5 0 1 0 70.8 72.31" />
+            </svg>
+            Chicago Rail
+          </span>
+        </div>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

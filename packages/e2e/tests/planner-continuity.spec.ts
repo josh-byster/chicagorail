@@ -29,7 +29,7 @@ test.describe('Planner continuity @phone', () => {
     expect(await origin.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
     // Both on one line, and clear of the wait
     const [leaves, arrives, wait] = await Promise.all(
-      [/^5:50$/, /^6:\d\d PM$/, /min$/].map((text) => page.getByRole('group', { name: 'Next train' }).getByRole('img', { name: text }).boundingBox())
+      [/^5:50$/, /^6:\d\d PM$/, /^\d+$/].map((text) => page.getByRole('group', { name: 'Next train' }).getByRole('img', { name: text }).boundingBox())
     );
     expect(arrives!.y).toBe(leaves!.y);
     expect(arrives!.x + arrives!.width).toBeLessThan(wait!.x);

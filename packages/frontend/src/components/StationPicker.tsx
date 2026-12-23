@@ -5,7 +5,7 @@
  * param and returns to the results view.
  */
 
-import { startTransition, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { memo, startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import * as Dialog from '@radix-ui/react-dialog';
 import { Command as CommandPrimitive } from 'cmdk';
@@ -13,6 +13,7 @@ import { pathAfter } from '@/lib/homeQuestion';
 import { matchIn } from '@/lib/highlight';
 import { aliasFor } from '@/lib/stations';
 import { chicagoToday } from '@/lib/time';
+import { useAhead } from '@/hooks/useAhead';
 import { useSteps } from '@/hooks/useSteps';
 import { useHomeQuestion } from '@/hooks/useHomeQuestion';
 import { cn } from '@/lib/utils';
@@ -152,12 +153,34 @@ export function StationSearch({
     query,
     fixedId ? { stopId: fixedId, field, date: dateString } : null
   );
+  const ahead = useAhead();
   const { data: recentStops } = useRecentStops();
   const allStations = useStations();
   const hasQuery = query.trim().length >= APP_CONFIG.search.minQueryLength;
+  // The same from one letter to the next, so that hundreds of rows aren't drawn again for each
+  const pick = useRef(onSelect);
+  useLayoutEffect(() => {
+    pick.current = onSelect;
+  });
+  const matching = hasQuery || fixedId ? query : '';
+  const row = useMemo<RowProps>(
+    () => ({
+      query: matching,
+      onSelect: (stop) => pick.current(stop),
+      ahead: (stop) => ahead({ type: 'choose', field, stopId: stop.stop_id }),
+    }),
+    [matching, ahead, field]
+  );
+  const others = useMemo(
+    () =>
+      allStations
+        .filter((stop) => !recentStops.some((recent) => recent.stop_id === stop.stop_id))
+        .sort((a, b) => a.stop_name.localeCompare(b.stop_name)),
+    [allStations, recentStops]
+  );
   const term = query.trim().toLowerCase();
   const trains = lookup && term ? lookup.trains.filter(v => trainMatches(v, term)) : [];
-  const groupClass = 'px-2 pb-2 [&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-[13px] [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-muted-foreground';
+  const groupClass = 'relative px-2 pb-2 [&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-[13px] [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-muted-foreground';
 
   return (
     <Command className={cn('rounded-none bg-transparent focus-within:ring-0', inline && 'overflow-visible')} shouldFilter={false}>
@@ -253,7 +276,7 @@ export function StationSearch({
           <>
             {stops.length > 0 && (
               <CommandGroup heading="Direct connections" className={cn(groupClass, 'search-results')}>
-                <StationRows stops={stops} query={query} onSelect={onSelect} />
+                <StationRows stops={stops} {...row} />
               </CommandGroup>
             )}
             {stops.length === 0 && (
@@ -264,7 +287,7 @@ export function StationSearch({
             {unreachable.length > 0 && (!inline || query.trim()) && (
               <CommandGroup heading={inline ? 'No direct train' : 'Unavailable for this trip'} className={groupClass}>
                 {unreachable.map(stop => (
-                  <StationRow key={stop.stop_id} stop={stop} query={query} onSelect={onSelect}
+                  <StationRow key={stop.stop_id} stop={stop} {...row}
                     unavailableReason={inline ? '' : stop.stop_id === fixedId ? 'Same station' : 'No direct train on this date'} unavailable />
                 ))}
               </CommandGroup>
@@ -274,7 +297,7 @@ export function StationSearch({
           <>
             {hasQuery && stops.length > 0 && (
               <CommandGroup heading="Stations" className={groupClass}>
-                <StationRows stops={stops} query={query} onSelect={onSelect} />
+                <StationRows stops={stops} {...row} />
               </CommandGroup>
             )}
             {trains.length > 0 && lookup && (
@@ -296,16 +319,12 @@ export function StationSearch({
             )}
             {!hasQuery && recentStops.length > 0 && (
               <CommandGroup heading="Recent" className={groupClass}>
-                {recentStops.map(stop => <StationRow key={stop.stop_id} stop={stop} query={query} onSelect={onSelect} />)}
+                {recentStops.map(stop => <StationRow key={stop.stop_id} stop={stop} {...row} />)}
               </CommandGroup>
             )}
             {!hasQuery && inline && (
               <CommandGroup heading={recentStops.length > 0 ? 'All stations' : undefined} className={groupClass}>
-                <StationRows
-                  stops={allStations.filter((stop) => !recentStops.some((recent) => recent.stop_id === stop.stop_id)).sort((a, b) => a.stop_name.localeCompare(b.stop_name))}
-                  query={query}
-                  onSelect={onSelect}
-                />
+                <StationRows stops={others} {...row} />
               </CommandGroup>
             )}
             {!hasQuery && !inline && recentStops.length === 0 && (
@@ -339,23 +358,47 @@ function ConnectionStatus() {
   ) : null;
 }
 
-/** More than fit on a screen */
-const AT_ONCE = 16;
-
-/** A list of stations: a screenful at once, so a search opens on the tap, and the hundreds below just after */
-function StationRows({ stops, ...row }: { stops: readonly Stop[]; query: string; onSelect: (stop: Stop) => void }) {
-  const [all, setAll] = useState(false);
-  useEffect(() => {
-    const later = setTimeout(() => startTransition(() => setAll(true)), 350);
-    return () => clearTimeout(later);
-  }, []);
-  return (all ? stops : stops.slice(0, AT_ONCE)).map((stop) => <StationRow key={stop.stop_id} stop={stop} {...row} />);
-}
-
-function StationRow({ stop, query, onSelect, unavailableReason, unavailable }: {
-  stop: Stop;
+interface RowProps {
   query: string;
   onSelect: (stop: Stop) => void;
+  /** What picking it will need, asked for as it's pressed */
+  ahead: (stop: Stop) => ReturnType<ReturnType<typeof useAhead>>;
+}
+
+/** More than fit on most screens */
+const AT_ONCE = 24;
+/** Most people type, and hundreds of rows made in the meantime would be in the way of every letter */
+const REST_MS = 2_500;
+
+/** A list of stations: a screenful at once, so a search opens on the tap, and the hundreds below as it's scrolled or left alone */
+const StationRows = memo(function StationRows({ stops, ...row }: { stops: readonly Stop[] } & RowProps) {
+  const [all, setAll] = useState(false);
+  const more = useRef<HTMLSpanElement>(null);
+  const hasMore = !all && stops.length > AT_ONCE;
+  useEffect(() => {
+    if (!hasMore) return;
+    const showAll = () => startTransition(() => setAll(true));
+    const later = setTimeout(showAll, REST_MS);
+    const observer = 'IntersectionObserver' in window ? new IntersectionObserver(([entry]) => entry.isIntersecting && showAll()) : null;
+    if (more.current) observer?.observe(more.current);
+    return () => {
+      clearTimeout(later);
+      observer?.disconnect();
+    };
+  }, [hasMore]);
+  return (
+    <>
+      {(all ? stops : stops.slice(0, AT_ONCE)).map((stop) => (
+        <StationRow key={stop.stop_id} stop={stop} {...row} />
+      ))}
+      {/* In sight ten rows before the last of them */}
+      {hasMore && <span ref={more} aria-hidden="true" className="absolute bottom-0 h-150" />}
+    </>
+  );
+});
+
+const StationRow = memo(function StationRow({ stop, query, onSelect, ahead, unavailableReason, unavailable }: RowProps & {
+  stop: Stop;
   unavailableReason?: string;
   unavailable?: boolean;
 }) {
@@ -365,6 +408,7 @@ function StationRow({ stop, query, onSelect, unavailableReason, unavailable }: {
     <CommandItem
       value={stop.stop_id}
       disabled={off}
+      {...(off ? {} : ahead(stop))}
       onSelect={() => { if (!off) onSelect(stop); }}
       // Hundreds of rows, few on screen: the rest aren't laid out. The margin clears the search box stuck above them.
       className="min-h-15 cursor-pointer scroll-mt-28 scroll-mb-2 gap-3 rounded-2xl px-2 py-2.5 active:bg-accent [contain-intrinsic-size:auto_60px] [content-visibility:auto] data-[disabled=true]:opacity-100 data-[selected=true]:bg-accent data-[selected=true]:text-accent-foreground [&>svg:last-child]:hidden"
@@ -382,7 +426,7 @@ function StationRow({ stop, query, onSelect, unavailableReason, unavailable }: {
       </div>
     </CommandItem>
   );
-}
+});
 
 /** A name with the part that matches what's typed in bold */
 function Matched({ name, query }: { name: string; query: string }) {

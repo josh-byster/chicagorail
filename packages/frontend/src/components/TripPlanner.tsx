@@ -6,12 +6,14 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { ArrowLeftRight, ArrowRight, ArrowUpDown, CalendarDays, ChevronDown, CircleDot, MapPin, X } from 'lucide-react';
 import { format } from 'date-fns';
-import { Calendar } from '@/components/ui/calendar';
+import { DayCalendar } from '@/components/DayCalendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { StatusText } from '@/components/Realtime';
 import { LineBar } from '@/components/RouteBadge';
 import { LineBars } from '@/components/LineBars';
 import { Ticker } from '@/components/Ticker';
+import { useAhead } from '@/hooks/useAhead';
+import { useCalendarReady } from '@/hooks/useCalendarReady';
 import { useNow } from '@/hooks/useNow';
 import { useStationPicker, type StationField } from '@/hooks/useStationPicker';
 import { APP_CONFIG } from '@/config';
@@ -168,6 +170,7 @@ interface DateChooserProps {
 
 /** Today / Tomorrow / a date from the calendar */
 export function DateChooser({ selectedDate, isToday, isTomorrow, onDateChange }: DateChooserProps) {
+  const ahead = useAhead();
   return (
     // Up against the question above it
     <div role="group" aria-label="Date" className="relative -mt-2 grid h-9 grid-cols-3 rounded-full bg-card p-0.5">
@@ -176,10 +179,10 @@ export function DateChooser({ selectedDate, isToday, isTomorrow, onDateChange }:
         className="absolute inset-y-0.5 left-0.5 w-[calc((100%-4px)/3)] rounded-full bg-popover ring-1 ring-border transition-[translate] duration-(--t-move) ease-(--ease-move) motion-reduce:transition-none dark:bg-secondary"
         style={{ translate: `${(isToday ? 0 : isTomorrow ? 1 : 2) * 100}% 0` }}
       />
-      <Segment active={isToday} onClick={() => onDateChange(calendarDate(chicagoToday()))}>
+      <Segment active={isToday} {...ahead({ type: 'setDate', date: chicagoToday() })} onClick={() => onDateChange(calendarDate(chicagoToday()))}>
         Today
       </Segment>
-      <Segment active={isTomorrow} onClick={() => onDateChange(calendarDate(tomorrow()))}>
+      <Segment active={isTomorrow} {...ahead({ type: 'setDate', date: tomorrow() })} onClick={() => onDateChange(calendarDate(tomorrow()))}>
         Tomorrow
       </Segment>
       <DateSegment selectedDate={selectedDate} isPreset={isToday || isTomorrow} onDateChange={onDateChange} />
@@ -260,6 +263,7 @@ interface DateSegmentProps {
 
 function DateSegment({ selectedDate, isPreset, onDateChange }: DateSegmentProps) {
   const [open, setOpen] = useState(false);
+  useCalendarReady();
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -270,12 +274,10 @@ function DateSegment({ selectedDate, isPreset, onDateChange }: DateSegmentProps)
         </Segment>
       </PopoverTrigger>
       <PopoverContent className="w-auto p-0" align="start">
-        <Calendar
-          mode="single"
+        <DayCalendar
           selected={selectedDate}
-          captionLayout="dropdown"
-          disabled={{ before: calendarDate(chicagoToday()) }}
-          startMonth={calendarDate(chicagoToday())}
+          first={calendarDate(chicagoToday())}
+          dropdown
           onSelect={(date) => {
             onDateChange(date);
             setOpen(false);
@@ -288,9 +290,11 @@ function DateSegment({ selectedDate, isPreset, onDateChange }: DateSegmentProps)
 
 /** A running train, which opens */
 export function TrainRow({ v, active, onSelect }: { v: RunningTrain; active: boolean; onSelect: (v: RunningTrain) => void }) {
+  const ahead = useAhead();
   return (
     <button
       type="button"
+      {...ahead({ type: 'openTrain', tripId: v.trip_id, serviceDate: v.service_date })}
       onClick={() => onSelect(v)}
       className={cn(
         'pressable flex w-full items-center gap-3.5 rounded-2xl px-2 py-2.5 text-left outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50',

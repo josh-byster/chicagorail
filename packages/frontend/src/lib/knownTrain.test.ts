@@ -1,27 +1,21 @@
 import { QueryClient } from '@tanstack/react-query';
 import { describe, expect, it } from 'vitest';
+import { createMockRoute } from '@/test/utils/factories';
 import { knownTrain } from './knownTrain';
 
-const route = { route_id: 'BNSF' };
-const board = { rows: [{ tripId: 'T1', route, place: 'Aurora' }] };
-const trips = { trips: [{ trip_id: 'T1', route, trip_headsign: 'Aurora', train_number: '1299' }] };
+const route = createMockRoute();
+const name = { number: '1260', route, headsign: 'Chicago Union Station' };
 
 describe('knownTrain', () => {
-  it('knows nothing of a train no list has shown', () => {
-    expect(knownTrain(new QueryClient(), 'T1')).toBeNull();
-  });
-
-  it('says what a board said, without a number', () => {
+  it.each([
+    ['the live trains', ['running-trains', 'metra'], [{ trip_id: 'T1', train_number: '1260', route, headsign: name.headsign }]],
+    ['a trip', ['direct-trips', 'A', 'B', '2026-12-23'], { trips: [{ trip_id: 'T1', train_number: '1260', route, trip_headsign: name.headsign }] }],
+    ['a trip under way', ['direct-trips-underway', 'A', 'B'], { trips: [{ trip_id: 'T1', train_number: '1260', route, trip_headsign: name.headsign }] }],
+    ['a station', ['board', 'A', '2026-12-23', undefined], { rows: [{ tripId: 'T1', trainNumber: '1260', route, place: name.headsign }] }],
+  ])('names a train from %s, and no other', (_, key, data) => {
     const client = new QueryClient();
-    client.setQueryData(['board', 'CUS', '2026-11-27', undefined], board);
-    expect(knownTrain(client, 'T1')).toEqual({ route, goingTo: 'Aurora', number: null });
+    client.setQueryData(key, data);
+    expect(knownTrain(client, 'T1')).toEqual(name);
     expect(knownTrain(client, 'T2')).toBeNull();
-  });
-
-  it('prefers the lists that know its number', () => {
-    const client = new QueryClient();
-    client.setQueryData(['board', 'CUS', '2026-11-27', undefined], board);
-    client.setQueryData(['direct-trips', 'CUS', 'AURORA', '2026-11-27'], trips);
-    expect(knownTrain(client, 'T1')?.number).toBe('1299');
   });
 });

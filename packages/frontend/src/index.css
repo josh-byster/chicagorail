@@ -3,6 +3,25 @@
 @import "shadcn/tailwind.css";
 @import "@fontsource-variable/inter";
 
+/* Stands in for Inter until it's there, stretched to take the same room, so nothing moves when it comes */
+@font-face {
+  font-family: 'Inter Fallback';
+  font-weight: 100 500;
+  src: local('Arial'), local('Roboto'), local('Liberation Sans');
+  size-adjust: 105%;
+  ascent-override: 92.3%;
+  descent-override: 23%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: 'Inter Fallback';
+  font-weight: 501 900;
+  src: local('Arial Bold'), local('Roboto Bold'), local('Liberation Sans Bold');
+  ascent-override: 96.9%;
+  descent-override: 24.1%;
+  line-gap-override: 0%;
+}
+
 @custom-variant dark (&:is(.dark *));
 
 /* The panel sits beside the map rather than over it as a sheet: BESIDE in pages/Home.tsx */
@@ -13,7 +32,7 @@
 }
 
 @theme inline {
-  --font-sans: 'Inter Variable', sans-serif;
+  --font-sans: 'Inter Variable', 'Inter Fallback', sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, monospace;
   --color-success: var(--success);
   --color-map-ground: var(--map-ground);

@@ -142,6 +142,7 @@ const toAlerts = (alerts: readonly Schemas['Alert'][]): Alert[] => alerts.map(({
 
 const toBoardRow = (e: Schemas['StopEvent']): BoardRow => ({
   tripId: e.trip.trip_id,
+  trainNumber: e.trip.short_name,
   serviceDate: e.service_date,
   call: toCall(e, e.route),
   route: toRoute(e.route),

@@ -1,30 +1,30 @@
+/**
+ * What the lists on this page already said about a train: enough to name it while its stops are fetched.
+ * Only what the timetable fixes, never how it's running, which could be old.
+ */
+
 import type { QueryClient } from '@tanstack/react-query';
 import type { FindDirectTripsResponse, Route, RunningTrain, StationBoardResponse } from '@/types/transit';
 
 export interface KnownTrain {
-  route: Route;
-  goingTo: string;
-  /** Null when what listed it didn't say */
   number: string | null;
+  route: Route;
+  headsign: string;
 }
 
-/**
- * What whatever listed a train already said about it, so opening one says which
- * train it is at once and only its times are waited for. A station's board
- * doesn't know numbers, so the others are asked first.
- */
 export function knownTrain(client: QueryClient, tripId: string): KnownTrain | null {
-  const answers = <T>(key: string) => client.getQueriesData<T>({ queryKey: [key] }).flatMap(([, data]) => data ?? []);
-  const listed = [
-    ...answers<RunningTrain[]>('running-trains').flat(),
-    ...answers<FindDirectTripsResponse>('direct-trips').flatMap((a) => a.trips),
-    ...answers<FindDirectTripsResponse>('direct-trips-underway').flatMap((a) => a.trips),
-  ].find((t) => t.trip_id === tripId);
-  if (listed) {
-    return { route: listed.route, goingTo: 'headsign' in listed ? listed.headsign : listed.trip_headsign, number: listed.train_number };
-  }
-  const row = answers<StationBoardResponse>('board')
-    .flatMap((a) => a.rows)
-    .find((r) => r.tripId === tripId);
-  return row ? { route: row.route, goingTo: row.place, number: null } : null;
+  const lists = <T>(key: string) => client.getQueriesData<T>({ queryKey: [key] }).flatMap(([, data]) => (data ? [data] : []));
+
+  const running = lists<RunningTrain[]>('running-trains').flat().find((train) => train.trip_id === tripId);
+  if (running) return { number: running.train_number, route: running.route, headsign: running.headsign };
+
+  const trip = [...lists<FindDirectTripsResponse>('direct-trips'), ...lists<FindDirectTripsResponse>('direct-trips-underway')]
+    .flatMap(({ trips }) => trips)
+    .find((train) => train.trip_id === tripId);
+  if (trip) return { number: trip.train_number, route: trip.route, headsign: trip.trip_headsign };
+
+  const row = lists<StationBoardResponse>('board')
+    .flatMap(({ rows }) => rows)
+    .find((train) => train.tripId === tripId);
+  return row ? { number: row.trainNumber, route: row.route, headsign: row.place } : null;
 }
