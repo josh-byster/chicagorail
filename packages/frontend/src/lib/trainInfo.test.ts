@@ -87,6 +87,12 @@ describe('headline', () => {
     expect(headline(trip(stops, running(1)), true, ms('17:10'))).toMatchObject({ label: 'Arriving', value: 'Now' });
   });
 
+  it('isn’t arriving once the time has gone with no word: it was due then', () => {
+    expect(headline(trip(stops, running(1)), true, ms('17:12'))).toMatchObject({ label: 'Was due', stop: stops[1], value: '5:10', unit: 'PM' });
+    const predicted = [stops[0], stop('B', '17:00', late('17:10')), stops[2]];
+    expect(headline(trip(predicted, running(1)), true, ms('17:12'))).toMatchObject({ label: 'Arriving', value: 'Now' });
+  });
+
   it('quotes the timetable when nobody knows where the train is', () => {
     expect(headline(trip(stops, running(1)), false, ms('17:05'))).toMatchObject({
       label: 'Scheduled arrival',

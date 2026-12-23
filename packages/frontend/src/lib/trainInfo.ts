@@ -3,7 +3,7 @@
  */
 
 import type { GetTripDetailsResponse, TripStop } from '@/types/transit';
-import { expected, expectedMs, isOff } from './liveTime';
+import { expected, expectedMs, isOff, isOverdue } from './liveTime';
 import { formatTime } from './time';
 
 /**
@@ -102,6 +102,7 @@ export function headline(trip: GetTripDetailsResponse, located: boolean, now: nu
   }
   const next = located && stop_index !== null ? trip.stops[stop_index] : undefined;
   if (!next) return { label: 'Scheduled arrival', stop: last, ...clockFigure(last.call.scheduled) };
+  if (isOverdue(next.call, now)) return { label: 'Was due', stop: next, ...clockFigure(next.call.scheduled) };
   const wait = waitFigure(expected(next.call), now);
   return { label: wait.unit ? (next === last ? 'Last stop' : 'Next stop') : 'Arriving', stop: next, ...wait };
 }

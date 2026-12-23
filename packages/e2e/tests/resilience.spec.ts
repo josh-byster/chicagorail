@@ -174,3 +174,29 @@ test.describe('Getting around', () => {
     await expect(rows.first()).toBeInViewport();
   });
 });
+
+test.describe('What it says', () => {
+  /** The API's answer, changed on its way */
+  const altered = (page: Page, url: string, change: (body: any) => void) =>
+    page.route(url, async (route) => {
+      const response = await route.fetch();
+      const body = await response.json();
+      change(body);
+      await route.fulfill({ response, json: body });
+    });
+
+
+  test('a live train whose next stop’s time has passed with no word of it isn’t arriving "now"', async ({ page }) => {
+    await at(page);
+    await altered(page, '**/v1/vehicles?agency=metra', ({ vehicles }) => {
+      const late = vehicles.find((v: any) => v.trip.short_name === '1301');
+      late.stop_arrival = { ...late.stop_arrival, scheduled: '2026-11-27T16:48:00-06:00', realtime: { state: 'scheduled', delay_seconds: null, predicted: null } };
+    });
+    await page.goto('/?view=live');
+    const row = page.getByRole('button', { name: /1301 to/ });
+    await expect(row).toContainText('Lisle, due 4:48');
+    // How it's running is known from where it's going
+    await expect(row).toContainText('On time');
+    await expect(row).not.toContainText('Scheduled');
+  });
+});
