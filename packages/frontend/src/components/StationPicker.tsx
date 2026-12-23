@@ -5,7 +5,7 @@
  * param and returns to the results view.
  */
 
-import { startTransition, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { memo, startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import * as Dialog from '@radix-ui/react-dialog';
 import { Command as CommandPrimitive } from 'cmdk';
@@ -147,14 +147,33 @@ export function StationSearch({
     fixedId ? { stopId: fixedId, field, date: dateString } : null
   );
   const ahead = useAhead();
-  /** Every row: picking it, and what that will need */
-  const row = { query, onSelect, ahead: (stop: Stop) => ahead({ type: 'choose', field, stopId: stop.stop_id }) };
   const { data: recentStops } = useRecentStops();
   const allStations = useStations();
   const hasQuery = query.trim().length >= APP_CONFIG.search.minQueryLength;
+  // The same from one letter to the next, so that hundreds of rows aren't drawn again for each
+  const pick = useRef(onSelect);
+  useLayoutEffect(() => {
+    pick.current = onSelect;
+  });
+  const matching = hasQuery || fixedId ? query : '';
+  const row = useMemo<RowProps>(
+    () => ({
+      query: matching,
+      onSelect: (stop) => pick.current(stop),
+      ahead: (stop) => ahead({ type: 'choose', field, stopId: stop.stop_id }),
+    }),
+    [matching, ahead, field]
+  );
+  const others = useMemo(
+    () =>
+      allStations
+        .filter((stop) => !recentStops.some((recent) => recent.stop_id === stop.stop_id))
+        .sort((a, b) => a.stop_name.localeCompare(b.stop_name)),
+    [allStations, recentStops]
+  );
   const term = query.trim().toLowerCase();
   const trains = lookup && term ? lookup.trains.filter(v => trainMatches(v, term)) : [];
-  const groupClass = 'px-2 pb-2 [&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-[13px] [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-muted-foreground';
+  const groupClass = 'relative px-2 pb-2 [&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-[13px] [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-muted-foreground';
 
   return (
     <Command className={cn('rounded-none bg-transparent focus-within:ring-0', inline && 'overflow-visible')} shouldFilter={false}>
@@ -287,10 +306,7 @@ export function StationSearch({
             )}
             {!hasQuery && inline && (
               <CommandGroup heading={recentStops.length > 0 ? 'All stations' : undefined} className={groupClass}>
-                <StationRows
-                  stops={allStations.filter((stop) => !recentStops.some((recent) => recent.stop_id === stop.stop_id)).sort((a, b) => a.stop_name.localeCompare(b.stop_name))}
-                  {...row}
-                />
+                <StationRows stops={others} {...row} />
               </CommandGroup>
             )}
             {!hasQuery && !inline && recentStops.length === 0 && (
@@ -331,20 +347,39 @@ interface RowProps {
   ahead: (stop: Stop) => ReturnType<ReturnType<typeof useAhead>>;
 }
 
-/** More than fit on a screen */
-const AT_ONCE = 16;
+/** More than fit on most screens */
+const AT_ONCE = 24;
+/** Most people type, and hundreds of rows made in the meantime would be in the way of every letter */
+const REST_MS = 2_500;
 
-/** A list of stations: a screenful at once, so a search opens on the tap, and the hundreds below just after */
-function StationRows({ stops, ...row }: { stops: readonly Stop[] } & RowProps) {
+/** A list of stations: a screenful at once, so a search opens on the tap, and the hundreds below as it's scrolled or left alone */
+const StationRows = memo(function StationRows({ stops, ...row }: { stops: readonly Stop[] } & RowProps) {
   const [all, setAll] = useState(false);
+  const more = useRef<HTMLSpanElement>(null);
+  const hasMore = !all && stops.length > AT_ONCE;
   useEffect(() => {
-    const later = setTimeout(() => startTransition(() => setAll(true)), 350);
-    return () => clearTimeout(later);
-  }, []);
-  return (all ? stops : stops.slice(0, AT_ONCE)).map((stop) => <StationRow key={stop.stop_id} stop={stop} {...row} />);
-}
+    if (!hasMore) return;
+    const showAll = () => startTransition(() => setAll(true));
+    const later = setTimeout(showAll, REST_MS);
+    const observer = 'IntersectionObserver' in window ? new IntersectionObserver(([entry]) => entry.isIntersecting && showAll()) : null;
+    if (more.current) observer?.observe(more.current);
+    return () => {
+      clearTimeout(later);
+      observer?.disconnect();
+    };
+  }, [hasMore]);
+  return (
+    <>
+      {(all ? stops : stops.slice(0, AT_ONCE)).map((stop) => (
+        <StationRow key={stop.stop_id} stop={stop} {...row} />
+      ))}
+      {/* In sight ten rows before the last of them */}
+      {hasMore && <span ref={more} aria-hidden="true" className="absolute bottom-0 h-150" />}
+    </>
+  );
+});
 
-function StationRow({ stop, query, onSelect, ahead, unavailableReason, unavailable }: RowProps & {
+const StationRow = memo(function StationRow({ stop, query, onSelect, ahead, unavailableReason, unavailable }: RowProps & {
   stop: Stop;
   unavailableReason?: string;
   unavailable?: boolean;
@@ -373,7 +408,7 @@ function StationRow({ stop, query, onSelect, ahead, unavailableReason, unavailab
       </div>
     </CommandItem>
   );
-}
+});
 
 /** A name with the part that matches what's typed in bold */
 function Matched({ name, query }: { name: string; query: string }) {
