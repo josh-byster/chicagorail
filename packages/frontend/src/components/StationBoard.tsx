@@ -1,16 +1,17 @@
 /**
- * One station's board: live status, its name, refresh, a line filter and the
+ * One station's board: its name, live status, refresh, a line filter and the
  * trains a rider can catch there.
  */
 
 import { RefreshCw } from 'lucide-react';
 import { LineAlerts } from './Alerts';
-import { LBoard } from './LBoard';
+import { LBoard, LBoardLoading } from './LBoard';
 import { LiveStatus } from './LiveStatus';
 import { RouteFilterButtons } from './RouteFilterButtons';
 import { ScheduleBoard } from './ScheduleBoard';
 import { useStationBoard } from '@/hooks/useStationBoard';
 import { isL } from '@/map/cta';
+import { stationById } from '@/map/stations';
 import { stationTitle } from '@/lib/stationTitle';
 import type { Stop } from '@/types/transit';
 
@@ -39,48 +40,62 @@ export function StationBoard({
   const board = useStationBoard(stopId, { date, routeId });
   const { lines } = board;
 
+  // Known without the board, so the filter's place is kept while it loads
+  const here = stationById(stopId)?.lines.length ?? 0;
+
   return (
     <section className="flex flex-col gap-4" aria-label="Departures">
-      <div className="flex items-end justify-between gap-4 pt-2">
-        <div className="flex min-w-0 flex-1 flex-col gap-1">
-          {isToday && <LiveStatus updatedAt={board.updatedAt} live={board.live} />}
-          <h2 className="text-[28px] leading-[1.1] font-semibold tracking-tight text-balance">{stop ? stationTitle(stop.stop_name) : '…'}</h2>
-          <p className="text-sm text-muted-foreground">
-            {dateLabel}
-            {lines.length > 0
-              ? ` · ${lines.length} ${lines.length === 1 ? 'line' : 'lines'}`
-              : ''}
-          </p>
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+          <h2 className="text-[28px] leading-[1.1] font-semibold tracking-tight text-balance">
+            {stop ? stationTitle(stop.stop_name) : '…'}
+          </h2>
+          <div className="flex min-h-5 flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
+            {isToday ? <LiveStatus updatedAt={board.updatedAt} live={board.live} /> : <p>{dateLabel}</p>}
+            {/* One line isn't worth a filter, but is worth naming */}
+            {lines.length === 1 && (
+              <p className="flex items-center gap-2">
+                <span aria-hidden="true">&middot;</span>
+                {lines[0].route_long_name}
+              </p>
+            )}
+          </div>
         </div>
         <button
           type="button"
           onClick={() => board.refetch()}
           aria-label="Refresh"
-          className="flex size-10 shrink-0 items-center justify-center rounded-full bg-card transition-colors hover:bg-accent"
+          className="pressable -mt-1 flex size-11 shrink-0 items-center justify-center rounded-full bg-card hover:bg-accent"
         >
-          <RefreshCw className={`size-4 ${board.isFetching ? 'animate-spin' : ''}`} />
+          <RefreshCw className={`size-4 ${board.isFetching ? 'motion-safe:animate-spin' : ''}`} />
         </button>
       </div>
 
-      {lines.length > 0 && (
+      {lines.length > 1 || routeId ? (
         <RouteFilterButtons routes={lines} selectedRoute={routeId} onFilterChange={onRouteChange} />
+      ) : (
+        board.isLoading && here > 1 && <div className="h-9" />
       )}
 
       <LineAlerts alerts={board.alerts} />
 
-      {isL(stopId) && isToday && board.rows.length > 0 ? (
-        <LBoard rows={board.rows} contextSearch={contextSearch} />
+      {isL(stopId) && isToday && board.isLoading ? (
+        <LBoardLoading lines={routeId ? 1 : here} />
+      ) : isL(stopId) && isToday && board.rows.length > 0 ? (
+        <LBoard key={routeId} rows={board.rows} contextSearch={contextSearch} />
       ) : (
-      <ScheduleBoard
-        rows={board.rows}
-        placeHeading="Destination"
-        isLoading={board.isLoading}
-        isError={board.isError}
-        error={board.error}
-        emptyMessage={isToday ? 'No more departures from this station today' : 'No departures from this station that day'}
-        isToday={isToday}
-        contextSearch={contextSearch}
-      />
+        <ScheduleBoard
+          rows={board.rows}
+          placeHeading="Destination"
+          isLoading={board.isLoading}
+          isError={board.isError}
+          error={board.error}
+          emptyMessage={
+            isToday ? 'No more departures from this station today' : 'No departures from this station that day'
+          }
+          isToday={isToday}
+          contextSearch={contextSearch}
+        />
       )}
     </section>
   );

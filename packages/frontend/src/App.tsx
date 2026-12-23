@@ -22,8 +22,8 @@ function App() {
               {/* One element for both, so the map stays as it is between them */}
               <Route element={<Home />}>
                 <Route path="/" element={null} />
-                <Route path="/saved" element={null} />
               </Route>
+              <Route path="/saved" element={<Navigate to="/" replace />} />
               <Route path="/train/:tripId" element={<OldPage names={{ from: 'from', to: 'to', date: 'date', route: 'route', service_date: 'service_date' }} />} />
               {/* Redirects from old routes for backwards compatibility */}
               <Route path="/departures" element={<OldPage names={{ stop: 'from', date: 'date', route: 'route' }} />} />

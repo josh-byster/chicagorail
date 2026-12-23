@@ -1,23 +1,29 @@
 /**
  * A station's trains.
  *
- * One row per train: where it's headed and on which line, when it goes, and how
- * it's running.
+ * One row per train: its line, where it's headed, how it's running, and the
+ * answer at the right: how long until it goes, or its time once that's more than
+ * an hour. The next one to catch is larger, on a tile of its own.
  */
 
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import * as utils from '@/lib/time';
+import { formatTime, relativeDeparture } from '@/lib/time';
 import type { BoardRow } from '@/types/transit';
 import { AlertMark } from './Alerts';
-import { RouteBadge, RouteTile } from './RouteBadge';
+import { DayDivider } from './DayDivider';
+import { LineBar } from './RouteBadge';
 import { Card } from './ui/card';
-import { Button } from './ui/button';
 import { StatusText } from './Realtime';
-import { expected, isOff } from '@/lib/liveTime';
+import { Ticker } from './Ticker';
+import { Wait } from './Wait';
+import { shortWait } from '@/lib/countdowns';
+import { dayBreak } from '@/lib/dayBreak';
+import { expected, expectedMs, isOff } from '@/lib/liveTime';
 import { trainPath } from '@/lib/links';
+import { cn } from '@/lib/utils';
+import { useSteps } from '@/hooks/useSteps';
+import { useFlip } from '@/hooks/useFlip';
 import { useNow } from '@/hooks/useNow';
-import { APP_CONFIG } from '@/config';
 import { DirectionSwitch } from './DirectionSwitch';
 import { defaultInbound } from '@/lib/vehicles';
 
@@ -35,11 +41,11 @@ interface ScheduleBoardProps {
   contextSearch?: string;
 }
 
-/** The line's tile, where it's going, when. The time comes first when read aloud, and sits at the right */
-const gridClass = 'grid w-full grid-cols-[2rem_minmax(0,1fr)_auto] items-center gap-x-3';
+/** How long after its time a train may still be at the platform, as `nextTrip` allows */
+const GONE_MS = 60_000;
 
 export function ScheduleBoard({
-  rows,
+  rows: answered,
   placeHeading,
   isLoading,
   isError,
@@ -48,28 +54,12 @@ export function ScheduleBoard({
   isToday = true,
   contextSearch = '',
 }: ScheduleBoardProps) {
-  const [visible, setVisible] = useState<number>(APP_CONFIG.limits.departuresPageSize);
   const [inbound, setInbound] = useState(defaultInbound);
   const now = useNow();
-  const navigate = useNavigate();
+  // The answer can be old, more so when refreshing fails: "Now" mustn't outlast the train
+  const rows = isToday ? answered.filter((r) => expectedMs(r.call) > now - GONE_MS) : answered;
 
-  if (isLoading && rows.length === 0) {
-    return (
-      <Card
-        className="px-4 py-1"
-        role="status"
-        aria-label={`Loading ${placeHeading}`}
-      >
-        {Array.from({ length: 6 }, (_, i) => (
-          <div key={i} className={`${gridClass} py-3.5`}>
-            <div className="size-8 animate-pulse rounded-[10px] bg-muted" />
-            <div className="h-4 w-32 animate-pulse rounded bg-muted" />
-            <div className="h-4 w-14 animate-pulse rounded bg-muted" />
-          </div>
-        ))}
-      </Card>
-    );
-  }
+  if (isLoading && rows.length === 0) return <ScheduleBoardLoading label={placeHeading} />;
 
   // A failed refresh keeps the last board (its age shows above); only an empty one is an error
   if (isError && rows.length === 0) {
@@ -91,69 +81,161 @@ export function ScheduleBoard({
   };
   const split = counts.inbound > 0 && counts.outbound > 0;
   const pool = split ? rows.filter((r) => r.inbound === inbound) : rows;
-  const shown = pool.slice(0, visible);
-  // Every train on one line: the filter above already says which, so rows don't
+  // Every train on one line: the heading above already says which, so rows only wear its colour
   const oneLine = new Set(rows.map((r) => r.route.route_id)).size === 1;
 
   return (
     <div className="flex flex-col gap-2">
       {split && <DirectionSwitch inbound={inbound} onChange={setInbound} counts={counts} />}
-      <div>
-        <ul aria-label={placeHeading} className="-mx-2">
-          {shown.map((row) => (
-            // An L train can call twice, on its way to the Loop and back
-            <li key={`${row.tripId}-${row.serviceDate}-${row.call.scheduled}`}>
-              <button
-                type="button"
-                onClick={() =>
-                  navigate(trainPath(row.tripId, row.serviceDate, contextSearch), { viewTransition: true })
-                }
-                className={`${gridClass} rounded-2xl px-2 py-2.5 text-left transition-colors outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50`}
-              >
-                <span className="col-start-3 row-start-1 flex flex-col items-end gap-0.5">
-                  <span
-                    className={`font-heading text-base font-semibold whitespace-nowrap tabular-nums ${row.call.realtime?.status === 'canceled' ? 'text-muted-foreground line-through' : ''}`}
-                  >
-                    {utils.formatTime(expected(row.call))}
-                  </span>
-                  {/* How far off schedule it is, right under the live time */}
-                  {row.call.realtime && row.call.realtime.status !== 'on_time' && (
-                    <StatusText realtime={row.call.realtime} />
-                  )}
-                </span>
-                <RouteTile route={row.route} className="col-start-1 row-start-1" />
-                <span className="col-start-2 row-start-1 flex min-w-0 flex-col gap-0.5">
-                  <span className="flex min-w-0 items-center gap-2 text-base font-semibold tracking-tight">
-                    <span className="truncate">{row.place}</span>
-                    <AlertMark alerts={row.alerts} />
-                  </span>
-                  <span className="flex min-h-5 items-center gap-2 text-[13px] text-muted-foreground tabular-nums">
-                    {!oneLine && <RouteBadge route={row.route} />}
-                    {isToday && !isOff(row.call) && (
-                      <span className="whitespace-nowrap">{utils.relativeDeparture(expected(row.call), now)}</span>
-                    )}
-                  </span>
-                </span>
-              </button>
-            </li>
-          ))}
-        </ul>
+      <Trains
+        // Another direction or line is another list, there at once rather than arriving row by row
+        key={`${split && inbound}-${oneLine && rows[0].route.route_id}`}
+        label={placeHeading}
+        rows={pool}
+        oneLine={oneLine}
+        now={isToday ? now : null}
+        contextSearch={contextSearch}
+      />
+    </div>
+  );
+}
 
-        <div className="flex min-h-10 items-center justify-between gap-3">
-          <span className="text-xs text-muted-foreground tabular-nums">
-            Showing {shown.length} of {pool.length}
+interface TrainsProps {
+  label: string;
+  rows: BoardRow[];
+  oneLine: boolean;
+  /** Null on another day, when there's nothing to count down to */
+  now: number | null;
+  contextSearch: string;
+}
+
+function Trains({ label, rows, oneLine, now, contextSearch }: TrainsProps) {
+  const { go } = useSteps();
+  const list = useFlip<HTMLUListElement>();
+  const next = now !== null ? rows.find((row) => !isOff(row.call)) : undefined;
+  return (
+    <ul ref={list} aria-label={label} className="relative">
+      {rows.map((row, i) => {
+        // An L train can call twice, on its way to the Loop and back
+        const key = `${row.tripId}-${row.serviceDate}-${row.call.scheduled}`;
+        const day = dayBreak(rows[i - 1] && expected(rows[i - 1].call), expected(row.call));
+        return (
+          <li key={key} data-flip={key} className={cn(row === next && i > 0 && 'pt-1', row === next && 'pb-1')}>
+            {day && <DayDivider day={day} />}
+            <Train
+              row={row}
+              isNext={row === next}
+              oneLine={oneLine}
+              now={now}
+              onOpen={() => go(trainPath(row.tripId, row.serviceDate, contextSearch), { viewTransition: true })}
+            />
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+interface TrainProps {
+  row: BoardRow;
+  isNext: boolean;
+  oneLine: boolean;
+  now: number | null;
+  onOpen: () => void;
+}
+
+function Train({ row, isNext, oneLine, now, onOpen }: TrainProps) {
+  const time = expected(row.call);
+  const off = isOff(row.call);
+  const wait = now !== null && !off ? shortWait(time, now) : null;
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      className={cn(
+        'pressable grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3.5 text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring',
+        isNext
+          ? 'rounded-2xl bg-card p-4 hover:bg-accent'
+          : // Set in by the tile's padding, so names and times line up with the next train's
+            'min-h-16 rounded-2xl px-4 py-2 hover:bg-accent/60'
+      )}
+    >
+      {/* The answer: first when read aloud, at the right on screen */}
+      <span className="col-start-3 row-start-1 flex flex-col items-end">
+        {wait ? (
+          <span>
+            {wait !== 'Now' && <span className="sr-only">in </span>}
+            <Wait className={isNext ? 'text-[44px]' : 'text-[26px]'}>{wait}</Wait>
           </span>
-          {shown.length < pool.length && (
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => setVisible((count) => count + APP_CONFIG.limits.departuresPageSize)}
-            >
-              Show more
-            </Button>
+        ) : (
+          <time dateTime={time} className="font-heading">
+            {off ? (
+              <s className="text-xl leading-none font-semibold tracking-tight text-muted-foreground tabular-nums">{formatTime(time)}</s>
+            ) : (
+              <Wait className={isNext ? 'text-[30px]' : 'text-xl'}>{formatTime(time)}</Wait>
+            )}
+          </time>
+        )}
+      </span>
+      <span className="col-start-1 row-start-1">
+        <LineBar route={row.route} off={off} className={isNext ? 'h-13' : undefined} />
+      </span>
+      <span className="col-start-2 row-start-1 flex min-w-0 flex-col gap-0.5">
+        <span className="flex min-w-0 items-center gap-2">
+          <span
+            className={cn(
+              'truncate font-semibold tracking-tight',
+              isNext ? 'text-xl leading-7' : 'text-[17px] leading-6',
+              off && 'text-muted-foreground'
+            )}
+          >
+            {row.place}
+          </span>
+          <AlertMark alerts={row.alerts} />
+        </span>
+        <span className="flex flex-wrap items-center gap-x-1.5 text-[13px] leading-5 text-muted-foreground tabular-nums empty:hidden">
+          {!oneLine && (
+            <>
+              <span title={row.route.route_long_name}>{row.route.route_short_name}</span>
+              {(now !== null && !off || row.call.realtime) && <span aria-hidden="true">&middot;</span>}
+            </>
           )}
+          {wait ? (
+            <time dateTime={time} className="font-heading font-medium text-ink-subtle">
+              <Ticker>{formatTime(time)}</Ticker>
+            </time>
+          ) : (
+            now !== null && !off && <span>{relativeDeparture(time, now)}</span>
+          )}
+          {row.call.realtime && (
+            <>
+              {now !== null && !off && <span aria-hidden="true">&middot;</span>}
+              <StatusText realtime={row.call.realtime} />
+            </>
+          )}
+        </span>
+      </span>
+    </button>
+  );
+}
+
+/** The board's shape while it loads: the next train's tile, then rows */
+function ScheduleBoardLoading({ label }: { label: string }) {
+  return (
+    <div role="status" aria-label={`Loading ${label}`} className="trip-loading">
+      {Array.from({ length: 6 }, (_, i) => (
+        <div
+          key={i}
+          className={cn('grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3.5 px-4', i === 0 ? 'mb-1 h-[84px] rounded-2xl bg-card' : 'h-16')}
+        >
+          <div className="h-11 w-1 rounded-full bg-muted" />
+          <div className="flex flex-col gap-2">
+            <div className="h-4 w-32 rounded bg-muted" />
+            <div className="h-3 w-20 rounded bg-muted" />
+          </div>
+          <div className={cn('rounded-lg bg-muted', i === 0 ? 'h-10 w-20' : 'h-6 w-16')} />
         </div>
-      </div>
+      ))}
     </div>
   );
 }

@@ -78,7 +78,7 @@ struct TripWidgetView: View {
                         TimesText(timing: row.train.timing, showsTime: false)
                     }
                     .frame(maxWidth: .infinity, minHeight: 34, maxHeight: .infinity, alignment: .leading)
-                    .foregroundStyle(.primary)
+                    .foregroundStyle(Color.primary)
                     .accessibilityElement(children: .combine)
                 }
             }
@@ -116,7 +116,7 @@ private struct NextTrain: View {
         }
         .padding(14)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-        .foregroundStyle(.primary)
+        .foregroundStyle(Color.primary)
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
         .accessibilityElement(children: .combine)
     }

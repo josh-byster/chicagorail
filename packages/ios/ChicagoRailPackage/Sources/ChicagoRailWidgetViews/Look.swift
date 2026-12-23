@@ -7,6 +7,8 @@ enum Look { case color, tinted }
 
 extension EnvironmentValues {
     @Entry var look = Look.color
+    /// Drawn once by a test: `ImageRenderer` can't draw the system's progress bar, so another stands in for it
+    @Entry var isPicture = false
 }
 
 extension Color {

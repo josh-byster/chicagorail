@@ -43,11 +43,12 @@ struct StationWidgetView: View {
     private func small(_ moment: GlanceMoment, _ isOffline: Bool) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 6) {
-                Text(entry.place?.name ?? "").font(.footnote.weight(.bold)).lineLimit(1)
+                Text(entry.place?.name ?? "").font(.footnote.weight(.bold)).lineLimit(1).minimumScaleFactor(0.85)
                 Spacer(minLength: 0)
-                FreshnessText(freshness: moment.freshness, isOffline: isOffline, isShort: true).layoutPriority(1)
+                if moment.freshness == .live { FreshnessText(freshness: .live, isOffline: isOffline, isShort: true) }
             }
-            .padding(.bottom, 8)
+            if moment.freshness != .live { FreshnessText(freshness: moment.freshness, isOffline: isOffline) }
+            Spacer(minLength: 4).frame(maxHeight: 8)
             ForEach(moment.rows) { row in
                 HStack(spacing: 10) {
                     LineBar(line: row.train.line)
@@ -57,7 +58,7 @@ struct StationWidgetView: View {
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: 54, alignment: .leading)
-                .padding(.bottom, row.id == moment.rows.last?.id ? 0 : 6)
+                .padding(.bottom, row.id == moment.rows.last?.id ? 0 : 5)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("\(row.train.line.text), \(row.train.destination), \(row.wait.phrase)")
             }
@@ -121,7 +122,7 @@ struct BoardRow: View {
                 .widgetAccentable()
                 .layoutPriority(1)
         }
-        .foregroundStyle(.primary)
+        .foregroundStyle(Color.primary)
         .accessibilityElement(children: .combine)
     }
 

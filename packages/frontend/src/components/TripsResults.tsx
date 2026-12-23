@@ -1,33 +1,40 @@
 /**
  * Trip results
  *
- * A trip is a single-answer question, so the next train gets the whole card
- * and everything after it is a compact list underneath.
+ * A trip is a single-answer question, so the next train a rider can catch gets
+ * the one filled tile. Everything else is a row, the same shape for each so they
+ * compare: trains it's too late for but still on their way, then the rest of the
+ * day. All of them open the train.
  */
 
-import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { ArrowRight, Bookmark, BookmarkCheck, ChevronRight, TrainTrack } from 'lucide-react';
-import type { DirectTrip, Stop } from '@/types/transit';
-import * as utils from '@/lib/time';
+import { ArrowRight, TrainTrack } from 'lucide-react';
+import type { DirectTrip, LiveCall, Stop } from '@/types/transit';
+import { formatDuration, formatTime, relativeDeparture } from '@/lib/time';
 import { RouteFilterButtons } from './RouteFilterButtons';
-import { RouteBadge } from './RouteBadge';
-import { JourneyBar } from './JourneyBar';
-import { Card, CardFooter, CardHeader } from './ui/card';
-import { Badge } from './ui/badge';
+import { LineBar } from './RouteBadge';
+import { DayDivider } from './DayDivider';
+import { Card } from './ui/card';
 import { Button } from './ui/button';
 import { AlertMark, LineAlerts, TrainAlerts } from './Alerts';
 import { LiveStatus } from './LiveStatus';
+import { useSteps } from '@/hooks/useSteps';
 import { useDirectTrips, useTripsUnderway } from '@/hooks/useTrips';
-import { useSavedTrips } from '@/hooks/useSavedTrips';
-import { expected, expectedMs, isShifted, rideMinutes, tripTrouble, tripsUnderway } from '@/lib/liveTime';
+import { expected, expectedMs, isShifted, nextTrip, rideMinutes, tripTrouble, tripsUnderway } from '@/lib/liveTime';
+import { shortWait } from '@/lib/countdowns';
+import { dayBreak } from '@/lib/dayBreak';
+import { journeyFraction } from '@/lib/trainInfo';
 import { isL } from '@/map/cta';
 import { trainPath } from '@/lib/links';
+import { cn } from '@/lib/utils';
+import { useFlip } from '@/hooks/useFlip';
 import { useNow } from '@/hooks/useNow';
-import { StatusBadge } from './Realtime';
+import { LiveDot, StatusText } from './Realtime';
+import { Ticker } from './Ticker';
+import { Wait } from './Wait';
 
-/** Later trains are a fallback, not the answer — only a few earn a row up front */
-const LATER_SHOWN = 5;
+
+const keyOf = (trip: DirectTrip) => `${trip.trip_id}-${trip.service_date}`;
+const nameOf = (trip: DirectTrip) => (trip.train_number ? `Train ${trip.train_number}` : trip.route.route_long_name);
 
 interface TripsResultsProps {
   from: string;
@@ -55,26 +62,27 @@ export function TripsResults({
   isToday,
   contextSearch,
 }: TripsResultsProps) {
-  const navigate = useNavigate();
-  const [visibleLater, setVisibleLater] = useState(LATER_SHOWN);
+  const { go } = useSteps();
   const { trips, alerts, error, updatedAt, live, retry, isFetching } = useDirectTrips(from, to, date);
   const now = useNow();
+  const next = trips
+    ? nextTrip(trips.filter((t) => !routeId || t.route.route_id === routeId), isToday ? now : -Infinity)
+    : null;
+  // A train that has just left drops off the list, but the rider on it still wants to see it.
   // (Not on the L, where the next one matters more and there are too many of them on the way.)
-  // A train that has just left drops off the list, but the rider on it still wants to see it
   const underway = tripsUnderway(useTripsUnderway(from, to, isToday && !isL(from)), now).filter(
-    (t) => !routeId || t.route.route_id === routeId
+    (t) => (!routeId || t.route.route_id === routeId) && (!next || keyOf(t) !== keyOf(next))
   );
   const openTrain = (trip: DirectTrip) =>
-    navigate(trainPath(trip.trip_id, trip.service_date, contextSearch), { viewTransition: true });
-  const onTheWay = underway.map((trip) => (
-    <UnderwayCard
-      key={`${trip.trip_id}-${trip.service_date}`}
-      trip={trip}
-      toStop={toStop}
-      now={now}
-      onOpen={() => openTrain(trip)}
-    />
-  ));
+    go(trainPath(trip.trip_id, trip.service_date, contextSearch), { viewTransition: true });
+  const onTheWay = underway.length > 0 && (
+    <section aria-label="On their way" className="flex flex-col">
+      <h3 className="px-4 pb-1 text-[13px] font-medium text-muted-foreground">Already on the way</h3>
+      {underway.map((trip) => (
+        <UnderwayRow key={keyOf(trip)} trip={trip} now={now} onOpen={() => openTrain(trip)} />
+      ))}
+    </section>
+  );
 
   // A failed refresh keeps the last answer (and says how old it is); only no answer is an error
   if (!trips && error) {
@@ -88,27 +96,7 @@ export function TripsResults({
     );
   }
 
-  if (!trips) {
-    return (
-      <div role="status" aria-label="Finding trains" className="trip-loading">
-        <Card className="flex min-h-60 flex-col gap-5 p-4 sm:p-5">
-          <p className="text-sm text-muted-foreground">Finding trains…</p>
-          <div className="flex gap-6 motion-safe:animate-pulse" aria-hidden="true">
-            {['origin', 'destination'].map(end => (
-              <div key={end} className="flex w-2/5 flex-col gap-2">
-                <div className="h-3 w-14 rounded bg-muted" />
-                <div className="h-8 rounded bg-muted" />
-                <div className="h-3 w-3/4 rounded bg-muted" />
-              </div>
-            ))}
-          </div>
-          <div className="mt-auto border-t pt-4">
-            <div className="h-8 w-32 rounded-md bg-muted" />
-          </div>
-        </Card>
-      </div>
-    );
-  }
+  if (!trips) return <TripsLoading />;
 
   if (trips.length === 0) {
     return (
@@ -145,242 +133,302 @@ export function TripsResults({
       </div>
     );
   }
-  const [next, ...later] = shown;
+  // Ahead of the one to catch: canceled or not stopping, so it's clear why the next one is next.
+  // A train that has gone since the last answer is left out.
+  const at = next ? shown.indexOf(next) : shown.length;
+  const missed = shown.slice(0, at).filter((t) => tripTrouble(t) !== null);
+  const later = shown.slice(at + 1);
   const lastTrip = shown[shown.length - 1];
+  const places = { origin: fromStop?.stop_name, destination: toStop?.stop_name };
+  const rowProps = { oneLine: lines.length === 1, now: isToday ? now : null, places };
 
   return (
-    <div className="flex flex-col gap-3">
-      {isToday && <LiveStatus updatedAt={updatedAt} live={live} onlyWhenStale />}
-      <LineAlerts alerts={alerts} />
-      {onTheWay}
+    <div className="flex flex-col gap-4">
+      <div className="-mb-1 flex h-9 items-center justify-between gap-3 pl-4">
+        {isToday ? <LiveStatus updatedAt={updatedAt} live={live} /> : <p className="text-sm text-muted-foreground">{dateLabel}</p>}
+      </div>
       {lines.length > 1 && (
-        <RouteFilterButtons
-          routes={lines}
-          selectedRoute={routeId}
-          onFilterChange={onRouteChange}
-          allLabel="All lines"
-        />
+        <RouteFilterButtons routes={lines} selectedRoute={routeId} onFilterChange={onRouteChange} allLabel="All lines" />
+      )}
+      <LineAlerts alerts={alerts} />
+
+      {(missed.length > 0 || next) && (
+        <div className="flex flex-col gap-1">
+          {missed.length > 0 && (
+            <ul aria-label="Not running">
+              {missed.map((trip) => (
+                <li key={keyOf(trip)}>
+                  <TripRow trip={trip} {...rowProps} onOpen={() => openTrain(trip)} />
+                  <TrainAlerts alerts={trip.alerts} />
+                </li>
+              ))}
+            </ul>
+          )}
+          {next && <NextTrain key={keyOf(next)} trip={next} now={isToday ? now : null} onOpen={() => openTrain(next)} />}
+        </div>
       )}
 
-      {next && (
-        <NextTrainCard
-          trip={next}
-          fromStop={fromStop}
-          toStop={toStop}
-          isToday={isToday}
-          onOpen={() => openTrain(next)}
-        />
-      )}
+      {onTheWay}
 
       {later.length > 0 && (
-        <Card className="overflow-hidden">
-          <CardHeader className="pb-1">
-            <h3 className="text-lg font-semibold tracking-tight">{isToday ? 'Later today' : 'More trains'}</h3>
+        <section aria-labelledby="later-trains">
+          <div className="flex items-baseline justify-between gap-3 px-4 pb-1">
+            <h3 id="later-trains" className="text-lg font-semibold tracking-tight">{isToday ? 'Later today' : 'More trains'}</h3>
             {/* The L's list is only its next trains */}
             {lastTrip && !isL(from) && (
-              <span className="text-xs text-muted-foreground tabular-nums">
-                Last train {utils.formatTime(expected(lastTrip.departure))}
+              <span className="text-[13px] text-muted-foreground tabular-nums">
+                Last train {formatTime(expected(lastTrip.departure))}
               </span>
             )}
-          </CardHeader>
-          <ul>
-            {later.slice(0, visibleLater).map((trip) => (
-              <li key={`${trip.trip_id}-${trip.service_date}`}>
-                <button
-                  type="button"
-                  onClick={() => openTrain(trip)}
-                  className="group grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-accent sm:px-5"
-                >
-                  <span className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
-                    <span className="font-heading text-[15px] font-bold tabular-nums">
-                      {utils.formatTime(expected(trip.departure))}
-                    </span>
-                    <ArrowRight className="size-3.5 text-muted-foreground" />
-                    <span className="text-sm tabular-nums text-muted-foreground">
-                      {utils.formatTime(expected(trip.arrival))}
-                    </span>
-                    <span className="text-xs text-muted-foreground">
-                      &middot; {utils.formatDuration(rideMinutes(trip))}
-                    </span>
-                    <TripBadge trip={trip} />
-                    <AlertMark alerts={trip.alerts} />
-                  </span>
-                  <span className="flex items-center gap-2 text-xs text-muted-foreground tabular-nums">
-                    {trip.train_number && <span className="font-mono">#{trip.train_number}</span>}
-                    <ChevronRight className="size-4 transition-transform group-hover:translate-x-0.5" />
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
-          {later.length > visibleLater && (
-            <CardFooter className="justify-center border-t-0 pt-0 pb-2">
-              <Button variant="ghost" size="sm" onClick={() => setVisibleLater(later.length)}>
-                Show all {later.length}
-              </Button>
-            </CardFooter>
-          )}
-        </Card>
+          </div>
+          <Later key={routeId} trips={later} after={next} {...rowProps} onOpen={openTrain} />
+        </section>
       )}
     </div>
   );
 }
 
-interface UnderwayCardProps {
+interface NextTrainProps {
   trip: DirectTrip;
-  toStop: Stop | null;
+  /** Null on another day, when there's nothing to count down to */
+  now: number | null;
+  onOpen: () => void;
+}
+
+/** The one to catch: how long there is to get to it, then when it leaves and gets in */
+function NextTrain({ trip, now, onOpen }: NextTrainProps) {
+  const departs = expected(trip.departure);
+  const wait = now === null ? null : shortWait(departs, now);
+  return (
+    <div role="group" aria-label="Next train" className="@container flex flex-col gap-4 rounded-2xl bg-card p-4 transition-colors has-[>button:hover]:bg-accent">
+      <button
+        type="button"
+        onClick={onOpen}
+        className="pressable flex w-full flex-col gap-5 rounded-lg text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:ring-offset-4 focus-visible:ring-offset-card"
+      >
+        <span className="flex w-full items-center gap-3">
+          <LineBar route={trip.route} />
+          <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <span className="truncate text-[17px] leading-6 font-semibold tracking-tight">{nameOf(trip)}</span>
+            <span className="flex flex-wrap items-center gap-x-1.5 text-[13px] leading-5 text-muted-foreground tabular-nums empty:hidden">
+              <span title={trip.route.route_long_name}>{trip.route.route_short_name}</span>
+              {!trip.train_number && <span>to {trip.trip_headsign}</span>}
+              {trip.departure.realtime && <span aria-hidden="true">&middot;</span>}
+              {trip.departure.realtime && <StatusText realtime={trip.departure.realtime} />}
+            </span>
+          </span>
+          {now !== null && (
+            <span className="flex items-center gap-2">
+              {trip.departure.live && <LiveDot />}
+              {wait ? (
+                <span>
+                  {wait !== 'Now' && <span className="sr-only">in </span>}
+                  <Wait className="text-[44px]">{wait}</Wait>
+                </span>
+              ) : (
+                <Ticker className="text-lg font-semibold tracking-tight whitespace-nowrap tabular-nums">
+                  {relativeDeparture(departs, now)}
+                </Ticker>
+              )}
+            </span>
+          )}
+        </span>
+        <span className="grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-end gap-x-2 @min-[300px]:gap-x-3">
+          <End label="Departs" call={trip.departure} />
+          <span className="flex flex-col items-center gap-1.5 pb-[5px]">
+            <span className="text-[13px] whitespace-nowrap text-muted-foreground">{formatDuration(rideMinutes(trip))} ride</span>
+            {/* The ride, end to end */}
+            <span className="relative h-0.5 w-full rounded-full" style={{ background: `#${trip.route.route_color}` }} aria-hidden="true">
+              {['left-0', 'right-0'].map((end) => (
+                <span
+                  key={end}
+                  className={cn('absolute top-1/2 size-2 -translate-y-1/2 rounded-full', end)}
+                  style={{ background: `#${trip.route.route_color}` }}
+                />
+              ))}
+            </span>
+          </span>
+          <End label="Arrives" call={trip.arrival} alignEnd />
+        </span>
+      </button>
+      <TrainAlerts alerts={trip.alerts} />
+    </div>
+  );
+}
+
+function End({ label, call, alignEnd }: { label: string; call: LiveCall; alignEnd?: boolean }) {
+  return (
+    <span className={cn('grid grid-cols-[auto_auto] gap-x-1.5 gap-y-1', alignEnd ? 'justify-end' : 'justify-start')}>
+      <span className="text-[13px] leading-4 text-muted-foreground">{label}</span>
+      <span className={cn('col-span-2 text-xl @min-[300px]:text-[22px] leading-6 font-semibold tracking-tight whitespace-nowrap tabular-nums', alignEnd && 'text-right')}>
+        <Ticker>{formatTime(expected(call))}</Ticker>
+      </span>
+      {isShifted(call) && (
+        // No room for it on the narrowest phones
+        <s className="sr-only col-start-2 row-start-1 text-[13px] leading-4 text-muted-foreground tabular-nums @min-[300px]:not-sr-only">
+          <span className="sr-only">scheduled </span>
+          {formatTime(call.scheduled)}
+        </s>
+      )}
+    </span>
+  );
+}
+
+interface RowProps {
+  oneLine: boolean;
+  now: number | null;
+  places: { origin?: string; destination?: string };
+}
+
+/** The trains after the next one, with a break where the date turns */
+function Later({ trips, after, onOpen, ...row }: RowProps & { trips: DirectTrip[]; after: DirectTrip | null; onOpen: (trip: DirectTrip) => void }) {
+  const list = useFlip<HTMLUListElement>();
+  return (
+    <ul ref={list} className="relative">
+      {trips.map((trip, i) => {
+        const before = trips[i - 1] ?? after;
+        const day = dayBreak(before ? expected(before.departure) : undefined, expected(trip.departure));
+        return (
+          <li key={keyOf(trip)} data-flip={keyOf(trip)}>
+            {day && <DayDivider day={day} />}
+            <TripRow trip={trip} {...row} onOpen={() => onOpen(trip)} />
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/** One train in a line or two: when it leaves and gets in, the ride, how it's running */
+function TripRow({ trip, oneLine, now, places, onOpen }: RowProps & { trip: DirectTrip; onOpen: () => void }) {
+  const trouble = tripTrouble(trip);
+  const Time = trouble ? 's' : 'span';
+  const departs = expected(trip.departure);
+  const wait = now !== null && !trouble ? shortWait(departs, now) : null;
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      className={cn(
+        'pressable grid min-h-16 w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3.5 rounded-2xl px-4 py-2 text-left outline-none hover:bg-accent/60 focus-visible:ring-[3px] focus-visible:ring-ring'
+      )}
+    >
+      <LineBar route={trip.route} off={!!trouble} />
+      <span className="flex min-w-0 flex-col gap-0.5">
+        <span className={cn('flex flex-wrap items-center gap-x-2 text-[17px] leading-6 font-semibold max-[350px]:gap-x-1.5 max-[350px]:text-base tracking-tight tabular-nums', trouble && 'text-muted-foreground')}>
+          <Time className="whitespace-nowrap">{formatTime(departs)}</Time>
+          <ArrowRight className="size-3.5 text-muted-foreground" role="img" aria-label="to" />
+          <Time className={cn('whitespace-nowrap', !trouble && 'text-ink-subtle')}>{formatTime(expected(trip.arrival))}</Time>
+          <AlertMark alerts={trip.alerts} />
+        </span>
+        <span className="flex flex-wrap items-center gap-x-1.5 text-[13px] leading-5 text-muted-foreground tabular-nums">
+          {!oneLine && <span title={trip.route.route_long_name}>{trip.route.route_short_name}</span>}
+          {trip.train_number ? <span>#{trip.train_number}</span> : <span className="truncate">to {trip.trip_headsign}</span>}
+          {trouble ? (
+            <>
+              <span aria-hidden="true">&middot;</span>
+              <StatusText realtime={trouble.realtime} place={places[trouble.at]} className="whitespace-normal" />
+            </>
+          ) : (
+            trip.departure.realtime && (
+              <>
+                <span aria-hidden="true">&middot;</span>
+                <StatusText realtime={trip.departure.realtime} />
+              </>
+            )
+          )}
+        </span>
+      </span>
+      <span className="flex flex-col items-end gap-0.5 text-[13px] leading-5 whitespace-nowrap text-muted-foreground tabular-nums">
+        {wait && (
+          <span className="flex items-center gap-1.5 text-[15px] leading-6 font-semibold text-foreground">
+            {trip.departure.live && <LiveDot />}
+            <Ticker>{wait === 'Now' ? wait : `in ${wait}`}</Ticker>
+          </span>
+        )}
+        {!trouble && <span className={cn(!wait && 'text-[15px]')}>{formatDuration(rideMinutes(trip))}</span>}
+      </span>
+    </button>
+  );
+}
+
+interface UnderwayRowProps {
+  trip: DirectTrip;
   now: number;
   onOpen: () => void;
 }
 
 /** A train that has left the origin and is still on its way: how far along, and when it gets in */
-function UnderwayCard({ trip, toStop, now, onOpen }: UnderwayCardProps) {
-  const leftMinutes = Math.max(0, Math.floor((now - expectedMs(trip.departure)) / 60000));
-  const arriving = expectedMs(trip.arrival) - now < 60_000;
+function UnderwayRow({ trip, now, onOpen }: UnderwayRowProps) {
+  const departed = expectedMs(trip.departure);
+  const leftMinutes = Math.max(0, Math.floor((now - departed) / 60000));
+  const arrives = expectedMs(trip.arrival);
+  const progress = journeyFraction(departed, arrives, now) * 100;
+  const realtime = trip.arrival.realtime ?? trip.departure.realtime;
   return (
-    <Card
-      role="group"
-      aria-label={`${trip.train_number ? `Train ${trip.train_number}` : trip.route.route_short_name} on its way`}
-      className="flex flex-col gap-4 p-4 sm:p-5"
+    <button
+      type="button"
+      onClick={onOpen}
+      className="pressable flex w-full flex-col gap-2 rounded-2xl px-4 py-3 text-left text-[13px] leading-5 text-muted-foreground tabular-nums outline-none hover:bg-accent/60 focus-visible:ring-[3px] focus-visible:ring-ring"
     >
-      <div className="flex flex-wrap items-center gap-2">
-        <RouteBadge route={trip.route} />
-        <span className="min-w-0 truncate text-sm text-muted-foreground">
-          On its way{trip.train_number ? ` · Train ${trip.train_number}` : ''}
+      <span className="flex w-full items-baseline justify-between gap-3">
+        <span className="flex min-w-0 flex-wrap gap-x-1.5">
+          <span className="font-medium text-ink-subtle">{nameOf(trip)}</span>
+          <span className="sr-only">, on its way,</span>
+          {realtime && realtime.status !== 'on_time' && <StatusText realtime={realtime} />}
         </span>
-        <span className="ml-auto flex items-center gap-1.5">
-          <TripBadge trip={trip} />
-          <Badge variant="secondary" className="tabular-nums">
-            {arriving ? 'Arriving now' : `Arrives ${utils.relativeDeparture(expected(trip.arrival), now)}`}
-          </Badge>
+        <span className="font-medium whitespace-nowrap text-ink-subtle">
+          <Ticker>{arrives - now < 60_000 ? 'Arriving now' : `Arrives ${relativeDeparture(expected(trip.arrival), now)}`}</Ticker>
         </span>
-      </div>
-      <JourneyBar departs={trip.departure} arrives={trip.arrival} color={`#${trip.route.route_color}`} now={now} running />
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-4">
-        <span className="text-sm text-muted-foreground">
-          Left {leftMinutes === 0 ? 'just now' : `${utils.formatDuration(leftMinutes)} ago`}
-          {toStop ? ` · to ${toStop.stop_name}` : ''}
-        </span>
-        <Button size="sm" variant="outline" onClick={onOpen}>
-          Follow this train
-          <ChevronRight />
-        </Button>
-      </div>
-    </Card>
-  );
-}
-
-/** How the trip is running; trouble at either end comes first */
-function TripBadge({ trip }: { trip: DirectTrip }) {
-  const realtime = tripTrouble(trip)?.realtime ?? trip.departure.realtime;
-  return realtime ? <StatusBadge realtime={realtime} /> : null;
-}
-
-interface NextTrainCardProps {
-  trip: DirectTrip;
-  fromStop: Stop | null;
-  toStop: Stop | null;
-  isToday: boolean;
-  onOpen: () => void;
-}
-
-function NextTrainCard({ trip, fromStop, toStop, isToday, onOpen }: NextTrainCardProps) {
-  const { saveTrip, removeTrip, isSaved } = useSavedTrips();
-  const saved = !!fromStop && !!toStop && isSaved(fromStop.stop_id, toStop.stop_id);
-  const now = useNow();
-  const number = trip.train_number;
-  const departs = expected(trip.departure);
-  const arrives = expected(trip.arrival);
-  const trouble = tripTrouble(trip);
-  const off = trouble !== null;
-  const troublePlace = trouble?.at === 'destination' ? toStop : fromStop;
-
-  const toggleSaved = () => {
-    if (!fromStop || !toStop) return;
-    if (saved) {
-      removeTrip(fromStop.stop_id, toStop.stop_id);
-    } else {
-      saveTrip({ origin: fromStop, destination: toStop });
-    }
-  };
-
-  return (
-    <Card className="@container flex flex-col gap-5 p-4 sm:p-5">
-      <div className="flex flex-wrap items-center gap-2">
-        <RouteBadge route={trip.route} />
-        <span className="min-w-0 truncate text-sm text-muted-foreground">
-          {number ? `Train ${number} · ` : ''}
-          {trip.route.route_long_name}
-        </span>
-        <span className="ml-auto flex items-center gap-1.5">
-          <TripBadge trip={trip} />
-          {isToday && !off && <Badge variant="secondary" className="tabular-nums">{utils.relativeDeparture(departs, now)}</Badge>}
-        </span>
-      </div>
-
-      <div className="grid grid-cols-[1fr_auto_1fr] items-start gap-x-2 @min-[350px]:gap-x-4 @min-[480px]:grid-cols-[auto_auto_auto] @min-[480px]:justify-start @min-[480px]:gap-x-6">
-        <TimeBlock label="Departs" time={departs} place={fromStop?.stop_name} canceled={off} />
-        <ArrowRight className="mt-6 size-4 text-muted-foreground @min-[350px]:mt-7 @min-[350px]:size-5" />
-        <TimeBlock label="Arrives" time={arrives} place={toStop?.stop_name} canceled={off} muted />
-      </div>
-
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
-        <span>{utils.formatDuration(rideMinutes(trip))} ride</span>
-        {isShifted(trip.departure) && !off && (
-          <>
-            <span aria-hidden="true">&middot;</span>
-            <span className="tabular-nums">scheduled {utils.formatTime(trip.departure.scheduled)}</span>
-          </>
-        )}
-        {trouble && (
-          <>
-            <span aria-hidden="true">&middot;</span>
-            <span className="text-destructive">{trouble.realtime.status === 'canceled'
-                ? 'Canceled'
-                : `Not stopping at ${troublePlace?.stop_name ?? 'your station'}`}
-              : check the next train</span>
-          </>
-        )}
-      </div>
-
-      <TrainAlerts alerts={trip.alerts} />
-
-      <div className="flex flex-wrap gap-2">
-        <Button size="lg" onClick={onOpen}>
-          View all stops
-          <ChevronRight />
-        </Button>
-        <Button size="lg" variant="secondary" onClick={toggleSaved} disabled={!fromStop || !toStop} aria-pressed={saved}>
-          {saved ? <BookmarkCheck /> : <Bookmark />}
-          {saved ? 'Saved' : 'Save trip'}
-        </Button>
-      </div>
-    </Card>
-  );
-}
-
-function TimeBlock({
-  label,
-  time,
-  place,
-  canceled,
-  muted = false,
-}: {
-  label: string;
-  time: string;
-  place?: string;
-  canceled: boolean;
-  muted?: boolean;
-}) {
-  return (
-    <div className="flex min-w-0 flex-col gap-1">
-      <span className="text-xs font-medium text-muted-foreground">{label}</span>
-      <span
-        className={`font-heading text-[clamp(1.25rem,8.3cqw,2.25rem)] leading-tight font-semibold tracking-tight whitespace-nowrap tabular-nums ${muted ? 'text-foreground/70' : ''} ${canceled ? 'text-muted-foreground line-through' : ''}`}
-      >
-        {utils.formatTime(time)}
       </span>
-      <span className="max-w-[12rem] text-xs break-words text-muted-foreground">{place ?? ' '}</span>
+      <span className="relative h-1 w-full rounded-full bg-muted" aria-hidden="true" data-progress={Math.round(progress)}>
+        <span className="absolute inset-y-0 left-0 rounded-full" style={{ width: `${progress}%`, background: `#${trip.route.route_color}` }} />
+        <span className="absolute top-1/2 size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-foreground" style={{ left: `${progress}%` }} />
+      </span>
+      <span className="flex w-full justify-between gap-3">
+        <span>Left {leftMinutes === 0 ? 'just now' : `${formatDuration(leftMinutes)} ago`}</span>
+        <span className="flex gap-1.5">
+          {isShifted(trip.arrival) && (
+            <s>
+              <span className="sr-only">scheduled </span>
+              {formatTime(trip.arrival.scheduled)}
+            </s>
+          )}
+          <span className="font-medium text-ink-subtle">{formatTime(expected(trip.arrival))}</span>
+        </span>
+      </span>
+    </button>
+  );
+}
+
+
+/** The results' shape while they load. Fast answers never show it (`trip-loading` waits a moment). */
+function TripsLoading() {
+  return (
+    <div role="status" aria-label="Finding trains" className="trip-loading pt-12">
+      <div className="flex h-[140px] flex-col justify-between rounded-2xl bg-card p-4">
+        <div className="flex items-center gap-3">
+          <div className="size-11 rounded-xl bg-muted" />
+          <p className="flex-1 text-sm text-muted-foreground">Finding trains…</p>
+          <div className="h-10 w-20 rounded-lg bg-muted" />
+        </div>
+        <div className="flex justify-between" aria-hidden="true">
+          <div className="h-6 w-20 rounded bg-muted" />
+          <div className="h-6 w-20 rounded bg-muted" />
+        </div>
+      </div>
+      <div className="mt-11" aria-hidden="true">
+        {Array.from({ length: 4 }, (_, i) => (
+          <div key={i} className="flex h-16 items-center gap-3 px-4">
+            <div className="h-12 w-1 rounded-full bg-muted" />
+            <div className="flex flex-1 flex-col gap-2">
+              <div className="h-4 w-40 rounded bg-muted" />
+              <div className="h-3 w-20 rounded bg-muted" />
+            </div>
+            <div className="h-4 w-12 rounded bg-muted" />
+          </div>
+        ))}
+      </div>
     </div>
   );
 }

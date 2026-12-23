@@ -5,18 +5,17 @@
  * param and returns to the results view.
  */
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { startTransition, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import * as Dialog from '@radix-ui/react-dialog';
 import { Command as CommandPrimitive } from 'cmdk';
 import { pathAfter } from '@/lib/homeQuestion';
 import { matchIn } from '@/lib/highlight';
 import { aliasFor } from '@/lib/stations';
 import { chicagoToday } from '@/lib/time';
+import { useSteps } from '@/hooks/useSteps';
 import { useHomeQuestion } from '@/hooks/useHomeQuestion';
 import { cn } from '@/lib/utils';
-import { stationById } from '@/map/stations';
-import { network } from '@/map/network';
 import { Search, X } from 'lucide-react';
 import { Command, CommandEmpty, CommandGroup, CommandItem, CommandList } from '@/components/ui/command';
 import { useStationSearch, useStations } from '@/hooks/useStations';
@@ -28,14 +27,14 @@ import {
 import { useRecentStops } from '@/hooks/useRecent';
 import { APP_CONFIG } from '@/config';
 import { trainMatches } from '@/lib/vehicles';
-import { StationRing } from './StationRing';
+import { LineBars } from './LineBars';
 import { TrainRowContent } from './TripPlanner';
 import type { RunningTrain, Stop } from '@/types/transit';
 
 export function StationPickerProvider({ children }: { children: React.ReactNode }) {
   const [field, setField] = useState<StationField | null>(null);
   const [query, setQuery] = useState('');
-  const navigate = useNavigate();
+  const { go } = useSteps();
   const [searchParams] = useSearchParams();
   const { addRecentStop } = useRecentStops();
 
@@ -64,9 +63,9 @@ export function StationPickerProvider({ children }: { children: React.ReactNode 
 
       close();
       // From any page, the home page's question with this station in it
-      navigate(pathAfter(searchParams, { type: 'choose', field, stopId: stop.stop_id }, chicagoToday()));
+      go(pathAfter(searchParams, { type: 'choose', field, stopId: stop.stop_id }, chicagoToday()));
     },
-    [field, addRecentStop, searchParams, navigate, close]
+    [field, addRecentStop, searchParams, go, close]
   );
 
   const label = field === 'to' ? 'Search for a destination' : 'Search for a station';
@@ -107,6 +106,8 @@ interface StationSearchProps {
   variant?: 'dialog' | 'inline';
   /** Shown above the input in the inline variant, like the field it replaces */
   label?: string;
+  /** Beside the input, in the same row that stays at the top: Back, when nothing else is up there */
+  leading?: React.ReactNode;
   icon?: React.ReactNode;
   lookup?: { trains: RunningTrain[]; openTrain: (tripId: string, day: string) => void };
 }
@@ -120,6 +121,7 @@ export function StationSearch({
   onClose,
   variant = 'dialog',
   label,
+  leading,
   icon,
   lookup,
 }: StationSearchProps) {
@@ -153,11 +155,12 @@ export function StationSearch({
   return (
     <Command className={cn('rounded-none bg-transparent focus-within:ring-0', inline && 'overflow-visible')} shouldFilter={false}>
       {inline ? (
-        <div className="sticky top-14 z-[5] -mx-1 -mt-1 rounded-b-2xl bg-panel px-1 pt-1 pb-2">
-          <div className="flex h-16 items-center gap-3 rounded-2xl bg-card pr-2 pl-4 ring-inset transition-[box-shadow] focus-within:ring-2 focus-within:ring-foreground motion-reduce:transition-none">
+        <div className={cn('sticky z-[5] flex items-center gap-2 bg-panel pb-2', leading ? 'top-0 -ml-1 beside:pt-4' : 'top-14 -mt-1 pt-1')}>
+          {leading}
+          <div className="flex h-13 min-w-0 flex-1 items-center gap-3 rounded-full bg-card pr-1 pl-4.5">
             {lookup ? <Search className="size-5 shrink-0 text-muted-foreground" /> : icon}
             <span className="flex min-w-0 flex-1 flex-col gap-0.5 leading-tight">
-              {label && <span className="truncate text-xs font-medium text-muted-foreground">{label}</span>}
+              {label && !lookup && <span className="truncate text-xs font-medium text-muted-foreground">{label}</span>}
               <CommandPrimitive.Input
                 ref={input}
                 value={query}
@@ -220,7 +223,7 @@ export function StationSearch({
           {' · '}{dateString}. Availability covers the whole day.
         </p>
       )}
-      <CommandList ref={list} className={cn('max-h-none flex-1 py-2', inline ? '-mx-2 mt-1 overflow-visible' : 'overflow-y-auto')}>
+      <CommandList ref={list} className={cn('max-h-none flex-1 py-2', inline ? 'search-results -mx-2 mt-1 overflow-visible' : 'overflow-y-auto')}>
         {isChecking && <ConnectionStatus />}
         {isUnchecked && (
           <div role="status" className="flex flex-col gap-2 px-4 py-3 text-sm text-muted-foreground">
@@ -232,7 +235,7 @@ export function StationSearch({
           <>
             {stops.length > 0 && (
               <CommandGroup heading="Direct connections" className={groupClass}>
-                {stops.map(stop => <StationRow key={stop.stop_id} stop={stop} query={query} onSelect={onSelect} />)}
+                <StationRows stops={stops} query={query} onSelect={onSelect} />
               </CommandGroup>
             )}
             {stops.length === 0 && (
@@ -253,7 +256,7 @@ export function StationSearch({
           <>
             {hasQuery && stops.length > 0 && (
               <CommandGroup heading="Stations" className={groupClass}>
-                {stops.map(stop => <StationRow key={stop.stop_id} stop={stop} query={query} onSelect={onSelect} />)}
+                <StationRows stops={stops} query={query} onSelect={onSelect} />
               </CommandGroup>
             )}
             {trains.length > 0 && lookup && (
@@ -280,10 +283,11 @@ export function StationSearch({
             )}
             {!hasQuery && inline && (
               <CommandGroup heading={recentStops.length > 0 ? 'All stations' : undefined} className={groupClass}>
-                {allStations
-                  .filter((stop) => !recentStops.some((recent) => recent.stop_id === stop.stop_id))
-                  .sort((a, b) => a.stop_name.localeCompare(b.stop_name))
-                  .map(stop => <StationRow key={stop.stop_id} stop={stop} query={query} onSelect={onSelect} />)}
+                <StationRows
+                  stops={allStations.filter((stop) => !recentStops.some((recent) => recent.stop_id === stop.stop_id)).sort((a, b) => a.stop_name.localeCompare(b.stop_name))}
+                  query={query}
+                  onSelect={onSelect}
+                />
               </CommandGroup>
             )}
             {!hasQuery && !inline && recentStops.length === 0 && (
@@ -317,6 +321,19 @@ function ConnectionStatus() {
   ) : null;
 }
 
+/** More than fit on a screen */
+const AT_ONCE = 16;
+
+/** A list of stations: a screenful at once, so a search opens on the tap, and the hundreds below just after */
+function StationRows({ stops, ...row }: { stops: readonly Stop[]; query: string; onSelect: (stop: Stop) => void }) {
+  const [all, setAll] = useState(false);
+  useEffect(() => {
+    const later = setTimeout(() => startTransition(() => setAll(true)), 350);
+    return () => clearTimeout(later);
+  }, []);
+  return (all ? stops : stops.slice(0, AT_ONCE)).map((stop) => <StationRow key={stop.stop_id} stop={stop} {...row} />);
+}
+
 function StationRow({ stop, query, onSelect, unavailableReason, unavailable }: {
   stop: Stop;
   query: string;
@@ -325,17 +342,16 @@ function StationRow({ stop, query, onSelect, unavailableReason, unavailable }: {
   unavailable?: boolean;
 }) {
   const off = unavailable || !!unavailableReason;
-  const detail = unavailableReason || aliasFor(stop, query) || stop.stop_desc || metraLines(stop.stop_id);
+  const detail = unavailableReason || aliasFor(stop, query);
   return (
     <CommandItem
       value={stop.stop_id}
       disabled={off}
       onSelect={() => { if (!off) onSelect(stop); }}
       // Hundreds of rows, few on screen: the rest aren't laid out. The margin clears the search box stuck above them.
-      className="min-h-13 cursor-pointer scroll-mt-36 scroll-mb-2 gap-3 rounded-2xl px-2 py-1.5 [contain-intrinsic-size:auto_52px] [content-visibility:auto] data-[disabled=true]:opacity-100 data-[selected=true]:bg-accent data-[selected=true]:text-accent-foreground [&>svg:last-child]:hidden"
+      className="min-h-15 cursor-pointer scroll-mt-28 scroll-mb-2 gap-3 rounded-2xl px-2 py-2.5 [contain-intrinsic-size:auto_60px] [content-visibility:auto] data-[disabled=true]:opacity-100 data-[selected=true]:bg-accent data-[selected=true]:text-accent-foreground [&>svg:last-child]:hidden"
     >
-      <StationRing stopId={stop.stop_id} className={cn(off && 'opacity-35')} />
-      <div className="flex min-w-0 flex-col gap-0.5">
+      <div className="flex min-w-0 flex-col gap-1.5">
         <span className={cn('truncate text-[15px] leading-tight font-medium', off && 'text-muted-foreground line-through')}>
           <Matched name={stop.stop_name} query={off ? '' : query} />
         </span>
@@ -344,15 +360,10 @@ function StationRow({ stop, query, onSelect, unavailableReason, unavailable }: {
             <Matched name={detail} query={aliasFor(stop, query) ? query : ''} />
           </span>
         )}
+        <LineBars stopId={stop.stop_id} className={cn(off && 'opacity-35')} />
       </div>
     </CommandItem>
   );
-}
-
-/** "Metra · BNSF, MD-N", as the L's stations have theirs; nothing for a station the map doesn't know */
-function metraLines(stopId: string): string | null {
-  const lines = network.stationById.has(stopId) ? (stationById(stopId)?.lines ?? []) : [];
-  return lines.length > 0 ? `Metra · ${lines.join(', ')}` : null;
 }
 
 /** A name with the part that matches what's typed in bold */

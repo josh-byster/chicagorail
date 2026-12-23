@@ -1,6 +1,7 @@
 import type { Route } from '@/types/transit';
+import { inkOn } from '@/lib/color';
 import { Chip } from './Chip';
-import { RouteDot } from './RouteBadge';
+import { RouteMark } from './RouteBadge';
 
 interface RouteFilterButtonsProps {
   routes: Route[];
@@ -24,7 +25,8 @@ export function RouteFilterButtons({
   }
 
   return (
-    <div className="flex flex-wrap gap-1.5">
+    // One row to swipe on phones, wrapping where there's a mouse. Padded so focus rings aren't cut off
+    <div className="no-scrollbar -mx-5 -my-1 flex gap-1.5 overflow-x-auto px-5 py-1 beside:mx-0 beside:flex-wrap beside:overflow-visible beside:px-0">
       <Chip selected={!selectedRoute} onClick={() => onFilterChange(undefined)}>
         {allLabel}
       </Chip>
@@ -33,8 +35,13 @@ export function RouteFilterButtons({
           key={route.route_id}
           selected={selectedRoute === route.route_id}
           onClick={() => onFilterChange(route.route_id)}
+          style={
+            selectedRoute === route.route_id
+              ? { background: `#${route.route_color}`, color: inkOn(route.route_color) }
+              : undefined
+          }
         >
-          <RouteDot route={route} />
+          {selectedRoute !== route.route_id && <RouteMark route={route} />}
           {route.route_short_name}
         </Chip>
       ))}

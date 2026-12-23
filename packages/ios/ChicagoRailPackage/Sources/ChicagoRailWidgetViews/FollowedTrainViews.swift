@@ -27,7 +27,7 @@ public struct FollowedTrainCard<Refresh: View>: View {
         .padding(.horizontal, 16)
         .padding(.vertical, 13)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .foregroundStyle(.primary)
+        .foregroundStyle(Color.primary)
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
     }
 }
@@ -75,6 +75,7 @@ public struct FollowedTrainRide: View {
     private let train: FollowedTrain
     private let moment: FollowedTrainMoment
     private let size: CGFloat
+    @Environment(\.isPicture) private var isPicture
 
     public init(_ train: FollowedTrain, _ moment: FollowedTrainMoment, size: CGFloat = 42) {
         self.train = train
@@ -111,7 +112,12 @@ public struct FollowedTrainRide: View {
 
     @ViewBuilder private var bar: some View {
         let track = Color.primary.opacity(0.12)
-        if let progress = moment.ride.progress {
+        if isPicture, let progress = moment.ride.progress {
+            let gone = Date().timeIntervalSince(progress.lowerBound) / progress.upperBound.timeIntervalSince(progress.lowerBound)
+            Capsule().fill(track).frame(height: 4).overlay(alignment: .leading) {
+                GeometryReader { Capsule().fill(Color(train.line.color)).frame(width: $0.size.width * min(1, max(0, gone))) }
+            }
+        } else if let progress = moment.ride.progress {
             // Drawn by the system as time passes, and empty until the train leaves
             ProgressView(timerInterval: progress, countsDown: false) { EmptyView() } currentValueLabel: { EmptyView() }
                 .progressViewStyle(.linear)
@@ -182,7 +188,7 @@ public struct FollowedTrainIslandLine: View {
 
     public var body: some View {
         HStack(spacing: 5) {
-            LineBar(line: train.line).frame(height: 13)
+            LineBar(line: train.line).frame(height: 12)
             Text(train.line.text).font(.system(size: 14, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7)
         }
         .padding(.leading, 3)
