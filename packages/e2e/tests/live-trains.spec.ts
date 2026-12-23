@@ -13,8 +13,8 @@ const rows = (page: import('@playwright/test').Page) =>
   page
     .locator('section')
     .filter({ has: page.getByRole('tablist') })
-    .getByRole('button')
-    .filter({ hasText: / to / });
+    .getByRole('listitem')
+    .getByRole('button');
 
 test.describe('Live trains', () => {
   test('counts trains in service, leaving out one parked long after its last stop', async ({ page }) => {
@@ -45,10 +45,12 @@ test.describe('Live trains', () => {
     await liveTrains(page).click();
     // Arrivals at the last stop: 1301 5:32, 1299 5:34 (5:12 + 22 late), 2101 6:23 (6:20 + 3 late)
     await expect(rows(page)).toHaveText([
-      /1301 to Aurora.*5:32.*Lisle in 9 min/,
-      /1299 to Aurora.*5:34.*Lisle in 11 min/,
-      /2101 to Fox Lake.*6:23.*Glenview in 22 min/,
+      /Aurora.*5:32.*BNSF 1301 · Lisle in 9 min$/,
+      /Aurora.*5:34.*BNSF 1299 · Lisle in 11 min22 min late$/,
+      /Fox Lake.*6:23.*MD-N 2101 · Glenview in 22 min3 min late$/,
     ]);
+    // Only being late is worth a word
+    await expect(rows(page).getByText(/On time|Scheduled/)).toHaveCount(0);
   });
 
   test('switching direction shows the other trains, also soonest first', async ({ page }) => {
@@ -57,7 +59,7 @@ test.describe('Live trains', () => {
     await liveTrains(page).click();
     await page.getByRole('tab', { name: /Inbound/ }).click();
     // 1200 reaches Union Station 5:28 (5:22 + 6), 2100 at 5:30
-    await expect(rows(page)).toHaveText([/1200 to Chicago Union Station.*5:28/, /2100 to Chicago Union Station.*5:30/]);
+    await expect(rows(page)).toHaveText([/Chicago Union Station.*5:28.*1200/, /Chicago Union Station.*5:30.*2100/]);
   });
 
   test('says "Arriving" rather than repeating the destination for a train on its last leg', async ({ page }) => {
@@ -88,7 +90,7 @@ test.describe('Live trains', () => {
     await page.goto('/');
     await liveTrains(page).click();
     await page.getByRole('button', { name: 'MD-N', exact: true }).click();
-    await expect(rows(page)).toHaveText([/2101 to Fox Lake/]);
+    await expect(rows(page)).toHaveText([/Fox Lake.*2101/]);
     await page.getByRole('button', { name: 'All lines' }).click();
     await expect(rows(page)).toHaveCount(3);
   });
@@ -137,7 +139,7 @@ test.describe('Search', () => {
     await page.getByRole('button', { name: 'Station lookup' }).click();
     await search(page).fill('2101');
     await expect(page.getByRole('group', { name: 'Trains' })).toBeVisible();
-    await expect(page.getByRole('option', { name: /2101 to Fox Lake/ })).toBeVisible();
+    await expect(page.getByRole('option', { name: /Fox Lake.*2101/ })).toBeVisible();
     await expect(page.getByRole('option', { name: /1299 to Aurora/ })).toHaveCount(0);
   });
 

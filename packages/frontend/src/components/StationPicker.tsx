@@ -270,7 +270,7 @@ export function StationSearch({
                     key={`${v.trip_id}-${v.service_date}`}
                     value={`train-${v.trip_id}-${v.service_date}`}
                     onSelect={() => lookup.openTrain(v.trip_id, v.service_date)}
-                    className="cursor-pointer scroll-mt-36 items-start gap-3 rounded-2xl px-2 py-3 data-[selected=true]:bg-accent [&>svg:last-child]:hidden"
+                    className="cursor-pointer scroll-mt-36 items-center gap-3.5 rounded-2xl px-2 py-2.5 data-[selected=true]:bg-accent [&>svg:last-child]:hidden"
                   >
                     <TrainRowContent v={v} />
                   </CommandItem>

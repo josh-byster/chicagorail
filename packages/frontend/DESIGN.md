@@ -23,6 +23,7 @@ A plain, heavy C with round ends, like a line on the map: the color of the text 
 ## Panel
 
 - Start: a search bar (stations, trains and lines), Live trains, Plan a trip, and alerts, quietly. On a phone that's the search bar and then one plain line each (Plan a trip, Live trains with how many, alerts), no cards, forms or carousels: the map above already shows the trains. Hide Live trains when nothing is running.
+- A running train in a list: a bar in its line's color, where it's going and when it gets in, then its number and next stop in gray. No progress bar, struck-out time or "On time": only a late train says so, in amber, by how late it gets in.
 - The live list is a screen in the same panel, over the same map. Deeper screens come in from the right, and Back from the left.
 - Plan a trip: From and To, the service day, Find trains. Default to today in Chicago. Show results as soon as both ends are set. The branching lines are decorative and draw once.
 - Once answered, the question is one line under Back, the full width of what follows ("Clark/Lake → Anywhere"), each part a button that changes it, with a slim day control under it.

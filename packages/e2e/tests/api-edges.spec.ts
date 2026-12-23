@@ -11,8 +11,8 @@ const liveRows = (page: Page) =>
   page
     .locator('section')
     .filter({ has: page.getByRole('tablist') })
-    .getByRole('button')
-    .filter({ hasText: / to / });
+    .getByRole('listitem')
+    .getByRole('button');
 const boardRows = (page: Page) => page.getByRole('list', { name: 'Destination' }).getByRole('listitem');
 const stop = (page: Page, name: string) =>
   page
@@ -28,9 +28,9 @@ test.describe('Realtime Metra gets wrong or leaves out', () => {
     await expect(liveTrains(page)).toHaveAccessibleName(/Live trains\s*3/);
     await liveTrains(page).click();
     await expect(liveRows(page)).toHaveText([
-      /1299 to Aurora.*5:12/, // no trip update: on schedule
-      /1301 to Aurora.*5:30/, // two minutes early: 5:32 → 5:30
-      /2101 to Fox Lake.*6:23/,
+      /Aurora.*5:12.*1299/, // no trip update: on schedule
+      /Aurora.*5:30.*1301/, // two minutes early: 5:32 → 5:30
+      /Fox Lake.*6:23.*2101/,
     ]);
   });
 
@@ -139,7 +139,7 @@ test.describe('Realtime Metra gets wrong or leaves out', () => {
     await expect(liveTrains(page)).toHaveAccessibleName(/Live trains\s*1/);
     await liveTrains(page).click();
     // Friday's 2107, due at Fox Lake 1:10 AM, 15 minutes late
-    await expect(liveRows(page)).toHaveText([/2107 to Fox Lake.*1:25/]);
+    await expect(liveRows(page)).toHaveText([/Fox Lake.*1:25.*2107/]);
     await liveRows(page).click();
     await expect(page).toHaveURL(/service_date=2026-11-27/);
     await expect(page.getByText('15 min late').first()).toBeVisible();

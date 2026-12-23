@@ -9,8 +9,7 @@ import { format } from 'date-fns';
 import { Calendar } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { StatusText } from '@/components/Realtime';
-import { RouteMark } from '@/components/RouteBadge';
-import { RunBar } from '@/components/RunBar';
+import { LineBar } from '@/components/RouteBadge';
 import { LineBars } from '@/components/LineBars';
 import { Ticker } from '@/components/Ticker';
 import { useNow } from '@/hooks/useNow';
@@ -21,8 +20,7 @@ import { cn } from '@/lib/utils';
 import { numberOf } from '@/lib/vehicles';
 import { calendarDate, tomorrow } from '@/lib/serviceDay';
 import { chicagoToday, formatClock, relativeDeparture } from '@/lib/time';
-import { expected, expectedMs, isOverdue, isShifted } from '@/lib/liveTime';
-import { journeyFraction } from '@/lib/trainInfo';
+import { expected, isOverdue } from '@/lib/liveTime';
 import type { RunningTrain, Stop } from '@/types/transit';
 
 interface TripFieldsProps {
@@ -288,14 +286,14 @@ function DateSegment({ selectedDate, isPreset, onDateChange }: DateSegmentProps)
   );
 }
 
-/** A running train: its line, number, destination, next stop and how it's running */
+/** A running train, which opens */
 export function TrainRow({ v, active, onSelect }: { v: RunningTrain; active: boolean; onSelect: (v: RunningTrain) => void }) {
   return (
     <button
       type="button"
       onClick={() => onSelect(v)}
       className={cn(
-        'pressable flex w-full items-start gap-3 rounded-2xl px-2 py-3 text-left outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50',
+        'pressable flex w-full items-center gap-3.5 rounded-2xl px-2 py-2.5 text-left outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50',
         active && 'bg-accent'
       )}
     >
@@ -304,39 +302,32 @@ export function TrainRow({ v, active, onSelect }: { v: RunningTrain; active: boo
   );
 }
 
+/**
+ * Where a train is going, when it gets there, and where it is now. Its line is the bar's colour and
+ * nothing else is coloured unless it's late: a screenful of these is read by going down it.
+ */
 export function TrainRowContent({ v }: { v: RunningTrain }) {
   const now = useNow();
   const { next } = v;
   const arrives = expected(v.arrives);
   const overdue = next && isOverdue(next, now);
   const nextIn = next && (overdue ? `due ${formatClock(expected(next))}` : relativeDeparture(expected(next), now));
-  // Metra often says nothing more about a stop once its time has gone, but still does about the ones after
-  const running = next?.realtime ?? v.arrives.realtime;
-  // By time, the same way as the train view's bar
-  const progress = journeyFraction(expectedMs(v.departs), expectedMs(v.arrives), now);
+  // How late it gets in, which is the time shown; how late it is now only when that isn't known
+  const running = v.arrives.realtime ?? next?.realtime;
   return (
     <>
-      <span className="flex min-w-0 flex-1 flex-col leading-tight">
-        <span className="flex items-baseline gap-3">
-          <span className="min-w-0 flex-1 truncate text-[15px]">
-            <span className="font-semibold tabular-nums">{numberOf(v)}</span>
-            <span className="text-muted-foreground"> to </span>
-            <span className="font-semibold">{v.headsign}</span>
-          </span>
-          {/* Arrival at its last stop (predicted when Metra has a prediction) */}
-          <span className="shrink-0 text-[15px] font-semibold tabular-nums" title={`Arrives ${formatClock(arrives)}`}>
+      <LineBar route={v.route} />
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span className="flex items-baseline gap-3 text-[17px] leading-6 font-semibold tracking-tight">
+          <span className="min-w-0 flex-1 truncate">{v.headsign}</span>
+          <span className="shrink-0 tabular-nums" title={`Arrives ${formatClock(arrives)}`}>
             <span className="sr-only">arrives </span>
-            {isShifted(v.arrives) && (
-              <s className="mr-1.5 text-[13px] font-normal text-muted-foreground">{formatClock(v.arrives.scheduled)}</s>
-            )}
             <Ticker>{formatClock(arrives)}</Ticker>
           </span>
         </span>
-        <RunBar className="mt-2 mb-1.5" fraction={progress} color={`#${v.route.route_color}`} />
-        <span className="flex items-baseline gap-3 text-[13px] text-muted-foreground">
+        <span className="flex items-baseline gap-3 text-[13px] leading-5 text-muted-foreground">
           <span className="min-w-0 flex-1 truncate">
-            <RouteMark route={v.route} className="mr-1.5 inline-block align-[-1.5px]" />
-            {v.route.route_short_name}
+            {v.route.route_short_name} {numberOf(v)}
             {next && (
               <>
                 {' · '}
@@ -345,7 +336,7 @@ export function TrainRowContent({ v }: { v: RunningTrain }) {
               </>
             )}
           </span>
-          {running ? <StatusText realtime={running} /> : next && !next.live && <span>Scheduled</span>}
+          {running?.status === 'late' && <StatusText realtime={running} />}
         </span>
       </span>
     </>

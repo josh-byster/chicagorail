@@ -35,7 +35,7 @@ test('on a phone the live trains list opens and a train opens @phone', async ({ 
   await at(page);
   await page.goto('/');
   await page.getByRole('button', { name: /^Live trains/ }).click();
-  await page.getByRole('button', { name: /1299 to Aurora/ }).click();
+  await page.getByRole('button', { name: /Aurora.*1299/ }).click();
   await expect(page.getByRole('heading', { name: 'Chicago Union Station → Aurora' })).toBeVisible();
 });
 
@@ -125,7 +125,7 @@ test.describe('Phone sheet @phone-only', () => {
     await page.keyboard.press('ArrowDown');
     await expect(handle(page)).toHaveAttribute('aria-valuetext', 'Low');
     // Trains on the map open the same way as from the list
-    await page.getByRole('button', { name: /1299 to Aurora/ }).click();
+    await page.getByRole('button', { name: /Aurora.*1299/ }).click();
     await expect(page.getByRole('heading', { name: 'Chicago Union Station → Aurora' })).toBeVisible();
   });
 
