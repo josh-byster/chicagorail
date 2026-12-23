@@ -7,14 +7,12 @@
  */
 
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { formatTime, relativeDeparture } from '@/lib/time';
 import type { BoardRow } from '@/types/transit';
 import { AlertMark } from './Alerts';
 import { DayDivider } from './DayDivider';
 import { LineBar } from './RouteBadge';
 import { Card } from './ui/card';
-import { Button } from './ui/button';
 import { StatusText } from './Realtime';
 import { Ticker } from './Ticker';
 import { Wait } from './Wait';
@@ -23,9 +21,9 @@ import { dayBreak } from '@/lib/dayBreak';
 import { expected, expectedMs, isOff } from '@/lib/liveTime';
 import { trainPath } from '@/lib/links';
 import { cn } from '@/lib/utils';
+import { useSteps } from '@/hooks/useSteps';
 import { useFlip } from '@/hooks/useFlip';
 import { useNow } from '@/hooks/useNow';
-import { APP_CONFIG } from '@/config';
 import { DirectionSwitch } from './DirectionSwitch';
 import { defaultInbound } from '@/lib/vehicles';
 
@@ -56,7 +54,6 @@ export function ScheduleBoard({
   isToday = true,
   contextSearch = '',
 }: ScheduleBoardProps) {
-  const [visible, setVisible] = useState<number>(APP_CONFIG.limits.departuresPageSize);
   const [inbound, setInbound] = useState(defaultInbound);
   const now = useNow();
   // The answer can be old, more so when refreshing fails: "Now" mustn't outlast the train
@@ -84,38 +81,21 @@ export function ScheduleBoard({
   };
   const split = counts.inbound > 0 && counts.outbound > 0;
   const pool = split ? rows.filter((r) => r.inbound === inbound) : rows;
-  const shown = pool.slice(0, visible);
   // Every train on one line: the heading above already says which, so rows only wear its colour
   const oneLine = new Set(rows.map((r) => r.route.route_id)).size === 1;
 
   return (
     <div className="flex flex-col gap-2">
       {split && <DirectionSwitch inbound={inbound} onChange={setInbound} counts={counts} />}
-      <div>
-        <Trains
-          // Another direction or line is another list, there at once rather than arriving row by row
-          key={`${split && inbound}-${oneLine && rows[0].route.route_id}`}
-          label={placeHeading}
-          rows={shown}
-          oneLine={oneLine}
-          now={isToday ? now : null}
-          contextSearch={contextSearch}
-        />
-        <div className="flex min-h-11 items-center justify-between gap-3 pt-2 pl-4">
-          <span className="text-[13px] text-muted-foreground tabular-nums">
-            Showing {shown.length} of {pool.length}
-          </span>
-          {shown.length < pool.length && (
-            <Button
-              variant="secondary"
-              className="pressable h-11 px-5"
-              onClick={() => setVisible((count) => count + APP_CONFIG.limits.departuresPageSize)}
-            >
-              Show more
-            </Button>
-          )}
-        </div>
-      </div>
+      <Trains
+        // Another direction or line is another list, there at once rather than arriving row by row
+        key={`${split && inbound}-${oneLine && rows[0].route.route_id}`}
+        label={placeHeading}
+        rows={pool}
+        oneLine={oneLine}
+        now={isToday ? now : null}
+        contextSearch={contextSearch}
+      />
     </div>
   );
 }
@@ -130,7 +110,7 @@ interface TrainsProps {
 }
 
 function Trains({ label, rows, oneLine, now, contextSearch }: TrainsProps) {
-  const navigate = useNavigate();
+  const { go } = useSteps();
   const list = useFlip<HTMLUListElement>();
   const next = now !== null ? rows.find((row) => !isOff(row.call)) : undefined;
   return (
@@ -147,7 +127,7 @@ function Trains({ label, rows, oneLine, now, contextSearch }: TrainsProps) {
               isNext={row === next}
               oneLine={oneLine}
               now={now}
-              onOpen={() => navigate(trainPath(row.tripId, row.serviceDate, contextSearch), { viewTransition: true })}
+              onOpen={() => go(trainPath(row.tripId, row.serviceDate, contextSearch), { viewTransition: true })}
             />
           </li>
         );

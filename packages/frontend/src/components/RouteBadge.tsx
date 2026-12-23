@@ -12,8 +12,9 @@ interface RouteProps {
 /** For `line-fill`, which lightens the darkest colours in the dark */
 const line = (route: Route) => ({ '--line': `#${route.route_color}` }) as CSSProperties;
 
-export function RouteDot({ route, className }: RouteProps) {
-  return <span aria-hidden="true" className={cn('line-fill size-2 shrink-0 rounded-full', className)} style={line(route)} />;
+/** A line's colour beside its name: upright like `LineBar`, since a round dot means live */
+export function RouteMark({ route, className }: RouteProps) {
+  return <span aria-hidden="true" className={cn('line-fill h-3 w-1 shrink-0 rounded-full', className)} style={line(route)} />;
 }
 
 /** A line's short name beside its colour */
@@ -23,7 +24,7 @@ export function RouteBadge({ route, className }: RouteProps) {
       className={cn('inline-flex items-center gap-1.5 text-[13px] leading-5 font-semibold whitespace-nowrap', className)}
       title={route.route_long_name}
     >
-      <RouteDot route={route} />
+      <RouteMark route={route} />
       {route.route_short_name}
     </span>
   );

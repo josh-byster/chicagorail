@@ -1,4 +1,4 @@
-/** The small print under the start page and Saved: where times come from, and how fresh the schedule is */
+/** The small print under the start page: where times come from, and how fresh the schedule is */
 
 import { useQuery } from '@tanstack/react-query';
 import { queries } from '@/lib/queries';

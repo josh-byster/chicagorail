@@ -2,15 +2,10 @@
 
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { NavigationType, useLocation, useNavigationType } from 'react-router-dom';
+import type { NavigationState } from './useSteps';
 
 /** Deeper comes in from the right; back from the left */
 export type Way = 'forward' | 'back';
-
-/** What a navigation says about itself */
-export interface NavigationState {
-  /** Pushed like any other, but a step out: the page's own Back button */
-  back?: boolean;
-}
 
 /** Where the router says an entry is in the browser's history */
 const historyIndex = (): number => (window.history.state as { idx?: number } | null)?.idx ?? 0;

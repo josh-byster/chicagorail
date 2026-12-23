@@ -6,13 +6,13 @@ Chicago Rail's website is a live map of Metra and the L with everything else flo
 
 - **The answer is the biggest thing on the screen.** Usually that's a wait ("4 min") or a time. Forms shrink to a line once they've been answered.
 - **Flat.** No blur, translucency, gradients, glows or drop shadows to show depth. Surfaces are told apart by their fill and a hairline; the hierarchy comes from size, weight and space.
-- **Line color is an accent, never a fill.** It says which train: a thin bar down the side of a row, a dot beside a line's name, a progress bar, the stop diagram. No tiles, badges or headings in it; big blocks of it shout, above all in the dark. Only a train marker is filled, on the map and on the stop diagram.
+- **Line color is an accent, never a fill.** It says which train: a thin bar down the side of a row, a short upright bar beside a line's name, a small bar for each line at a station in a search with their names in plain text after, a progress bar, the stop diagram. No tiles or headings in it; big blocks of it shout, above all in the dark. Only a train marker is filled, on the map and on the stop diagram.
 - **Motion explains a change.** Something moved, arrived, or was touched. Nothing loops except the live dot.
 
 ## Layout
 
 - The map fills the window. From 700 px wide, and on a phone on its side (`beside:`), a panel (400 px, 340 below 900) floats 10 px from the left edge; the button beside it tucks it away, and asking for something new brings it back. On an upright phone the panel is a sheet with three heights: the start page opens at the middle, an answer opens nearly full.
-- The wordmark sits over the map on a solid pill, so lines never run through it. It goes when a short screen's sheet would cover it. Saved, the theme and Hide map share one vertical pill at the top right; zoom is another at the bottom right.
+- The wordmark sits over the map on a solid pill, so lines never run through it. It goes when a short screen's sheet would cover it. The theme and Hide map share one vertical pill at the top right; zoom is another at the bottom right, except on touch screens, which pinch.
 - Hide map gives the same panel as a plain page, and the browser remembers it. The planner must work without the map: it loads separately, and a browser that can't draw it still gets everything else.
 - Camera framing leaves out what the panel or sheet covers.
 
@@ -22,12 +22,15 @@ A plain, heavy C with round ends, like a line on the map: the color of the text 
 
 ## Panel
 
-- Start: a search bar (stations, trains and lines), then Your trains (saved trips and recent stations, each with its next train; nothing at all on a first visit), Live trains, Plan a trip, and alerts, quietly. On a phone live trains show at the sheet's middle height. Hide Live trains when nothing is running.
-- Saved and the live list are screens in the same panel, over the same map. Deeper screens come in from the right, and Back from the left.
+- Start: a search bar (stations, trains and lines), Live trains, Plan a trip, and alerts, quietly. On a phone that's the search bar and then one plain line each (Plan a trip, Live trains with how many, alerts), no cards, forms or carousels: the map above already shows the trains. Hide Live trains when nothing is running.
+- The live list is a screen in the same panel, over the same map. Deeper screens come in from the right, and Back from the left.
 - Plan a trip: From and To, the service day, Find trains. Default to today in Chicago. Show results as soon as both ends are set. The branching lines are decorative and draw once.
 - Once answered, the question is one line beside Back ("Clark/Lake → Anywhere"), each part a button that changes it, with a slim day control under it.
 - Station: its name, line filters, then the trains. The big figure is the wait within an hour and the clock time after that; how it's running sits under the destination. The next train gets a larger gray tile.
 - L station: one gray card per line, its color in a bar down the side, with each destination and its wait, "then 11, 19 min" below. A green dot marks a wait counted from where the train really is; without one it's the timetable's.
+- Lists show every train; nothing hides behind "Show more". A round dot only ever means live.
+- The URL says what's on screen, and Back is the browser's own history (`useSteps`): it goes to the screen the rider was on, past any search that got its answer. Picking a date or line, or swapping a trip, takes the screen's place instead of adding one.
+- A search opens in place: its box stands where the start's was, beside Back, and only the results come in.
 - Trips: the next train a rider can actually catch is the one filled card. Canceled trains are quiet rows above it, trains already on the way slim progress rows, later ones compact rows. Any row opens its train.
 - A run's progress bar never shows how late it is: the status and the crossed-out time do.
 - Train: the train, where it's going, the next stop and, biggest of all, the wait, with its progress in the line's color. A slim version stays while scrolling. Below it the stops are a line diagram, with the train between the stops it's between.
@@ -59,7 +62,7 @@ Keep transitions to about a third of a second (a train gliding on the map takes 
 
 ## Acceptance checks
 
-Exercise both station orders, a future date, keyboard selection, browser history, empty live data, saved trips, and hiding the map and the panel, on desktop and phone, in light and dark. Shared trip links must show the requested stations and day.
+Exercise both station orders, a future date, keyboard selection, browser history, empty live data, and hiding the map and the panel, on desktop and phone, in light and dark. Shared trip links must show the requested stations and day.
 
 ## The L
 

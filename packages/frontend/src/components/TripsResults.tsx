@@ -7,9 +7,7 @@
  * day. All of them open the train.
  */
 
-import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { ArrowRight, Bookmark, BookmarkCheck, TrainTrack } from 'lucide-react';
+import { ArrowRight, TrainTrack } from 'lucide-react';
 import type { DirectTrip, LiveCall, Stop } from '@/types/transit';
 import { formatDuration, formatTime, relativeDeparture } from '@/lib/time';
 import { RouteFilterButtons } from './RouteFilterButtons';
@@ -19,8 +17,8 @@ import { Card } from './ui/card';
 import { Button } from './ui/button';
 import { AlertMark, LineAlerts, TrainAlerts } from './Alerts';
 import { LiveStatus } from './LiveStatus';
+import { useSteps } from '@/hooks/useSteps';
 import { useDirectTrips, useTripsUnderway } from '@/hooks/useTrips';
-import { useSavedTrips } from '@/hooks/useSavedTrips';
 import { expected, expectedMs, isShifted, nextTrip, rideMinutes, tripTrouble, tripsUnderway } from '@/lib/liveTime';
 import { shortWait } from '@/lib/countdowns';
 import { dayBreak } from '@/lib/dayBreak';
@@ -34,8 +32,6 @@ import { LiveDot, StatusText } from './Realtime';
 import { Ticker } from './Ticker';
 import { Wait } from './Wait';
 
-/** Later trains are a fallback, not the answer — only a few earn a row up front */
-const LATER_SHOWN = 5;
 
 const keyOf = (trip: DirectTrip) => `${trip.trip_id}-${trip.service_date}`;
 const nameOf = (trip: DirectTrip) => (trip.train_number ? `Train ${trip.train_number}` : trip.route.route_long_name);
@@ -66,8 +62,7 @@ export function TripsResults({
   isToday,
   contextSearch,
 }: TripsResultsProps) {
-  const navigate = useNavigate();
-  const [visibleLater, setVisibleLater] = useState(LATER_SHOWN);
+  const { go } = useSteps();
   const { trips, alerts, error, updatedAt, live, retry, isFetching } = useDirectTrips(from, to, date);
   const now = useNow();
   const next = trips
@@ -79,7 +74,7 @@ export function TripsResults({
     (t) => (!routeId || t.route.route_id === routeId) && (!next || keyOf(t) !== keyOf(next))
   );
   const openTrain = (trip: DirectTrip) =>
-    navigate(trainPath(trip.trip_id, trip.service_date, contextSearch), { viewTransition: true });
+    go(trainPath(trip.trip_id, trip.service_date, contextSearch), { viewTransition: true });
   const onTheWay = underway.length > 0 && (
     <section aria-label="On their way" className="flex flex-col">
       <h3 className="px-4 pb-1 text-[13px] font-medium text-muted-foreground">Already on the way</h3>
@@ -143,7 +138,6 @@ export function TripsResults({
   const at = next ? shown.indexOf(next) : shown.length;
   const missed = shown.slice(0, at).filter((t) => tripTrouble(t) !== null);
   const later = shown.slice(at + 1);
-  const listed = later.slice(0, visibleLater);
   const lastTrip = shown[shown.length - 1];
   const places = { origin: fromStop?.stop_name, destination: toStop?.stop_name };
   const rowProps = { oneLine: lines.length === 1, now: isToday ? now : null, places };
@@ -152,7 +146,6 @@ export function TripsResults({
     <div className="flex flex-col gap-4">
       <div className="-mb-1 flex h-9 items-center justify-between gap-3 pl-4">
         {isToday ? <LiveStatus updatedAt={updatedAt} live={live} /> : <p className="text-sm text-muted-foreground">{dateLabel}</p>}
-        <SaveTrip fromStop={fromStop} toStop={toStop} />
       </div>
       {lines.length > 1 && (
         <RouteFilterButtons routes={lines} selectedRoute={routeId} onFilterChange={onRouteChange} allLabel="All lines" />
@@ -188,16 +181,7 @@ export function TripsResults({
               </span>
             )}
           </div>
-          <Later key={routeId} trips={listed} after={next} {...rowProps} onOpen={openTrain} />
-          {later.length > visibleLater && (
-            <Button
-              variant="secondary"
-              className="pressable mt-2 h-11 w-full"
-              onClick={() => setVisibleLater(later.length)}
-            >
-              Show all {later.length}
-            </Button>
-          )}
+          <Later key={routeId} trips={later} after={next} {...rowProps} onOpen={openTrain} />
         </section>
       )}
     </div>
@@ -417,27 +401,6 @@ function UnderwayRow({ trip, now, onOpen }: UnderwayRowProps) {
   );
 }
 
-function SaveTrip({ fromStop, toStop }: { fromStop: Stop | null; toStop: Stop | null }) {
-  const { saveTrip, removeTrip, isSaved } = useSavedTrips();
-  const saved = !!fromStop && !!toStop && isSaved(fromStop.stop_id, toStop.stop_id);
-  const toggle = () => {
-    if (!fromStop || !toStop) return;
-    if (saved) removeTrip(fromStop.stop_id, toStop.stop_id);
-    else saveTrip({ origin: fromStop, destination: toStop });
-  };
-  return (
-    <Button
-      variant="ghost"
-      className="pressable relative ml-auto px-4 after:absolute after:inset-x-0 after:-inset-y-1"
-      onClick={toggle}
-      disabled={!fromStop || !toStop}
-      aria-pressed={saved}
-    >
-      {saved ? <BookmarkCheck /> : <Bookmark />}
-      {saved ? 'Saved' : 'Save trip'}
-    </Button>
-  );
-}
 
 /** The results' shape while they load. Fast answers never show it (`trip-loading` waits a moment). */
 function TripsLoading() {

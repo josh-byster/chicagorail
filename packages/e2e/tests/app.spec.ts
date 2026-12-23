@@ -75,10 +75,10 @@ test.describe('Phone sheet @phone-only', () => {
     }).toPass();
   });
 
-  test('live trains show without scrolling, and the sheet comes up and down by its contents', async ({ page }) => {
+  test('everything on the start page shows without scrolling, and the sheet comes up and down by its contents', async ({ page }) => {
     await at(page);
     await page.goto('/');
-    const card = page.getByRole('button', { name: /^Open BNSF 1200/ });
+    const card = page.getByRole('button', { name: /^Live trains/ });
     await expect(card).toBeInViewport({ ratio: 1 });
     const touch = await page.context().newCDPSession(page);
     const pull = async (from: number, to: number) => {
@@ -134,15 +134,13 @@ test.describe('Phone sheet @phone-only', () => {
     await page.goto('/?from=CUS');
     await expect(page.getByRole('list', { name: 'Destination' }).getByRole('listitem').first()).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight)).toBeLessThanOrEqual(0);
-    await page.getByRole('button', { name: 'Show more' }).click();
     await expect(page.getByRole('list', { name: 'Destination' }).getByRole('listitem')).toHaveCount(16);
   });
 });
 
 test('plan destination first and keep the trip when toggling the map @phone', async ({ page }) => {
   await at(page);
-  await page.goto('/');
-  await page.getByRole('button', { name: /To choose station/i }).click();
+  await page.goto('/?view=destination');
   await page.getByRole('combobox').fill('deer');
   await page.getByRole('option', { name: /^Deerfield/ }).click();
   await page.getByRole('combobox').fill('northb');
@@ -192,7 +190,7 @@ test('without WebGL the planner still works', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Northbrook Station' })).toBeVisible();
 });
 
-test('ticket date carries into guided planning with reduced motion @phone', async ({ page }) => {
+test('ticket date carries into guided planning with reduced motion', async ({ page }) => {
   await at(page);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/');

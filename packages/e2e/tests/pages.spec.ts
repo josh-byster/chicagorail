@@ -13,7 +13,6 @@ test.describe('Page titles', () => {
     ['/?from=NBROOK', 'Northbrook Departures - Metra Schedule | Chicago Rail'],
     ['/?from=NBROOK&to=DEERFIELD', 'Northbrook to Deerfield - Metra Schedule | Chicago Rail'],
     ['/?train=MD-N_MN2101_V1_A&service_date=2026-11-27', 'MD-N train #2101 to Fox Lake - Metra Schedule | Chicago Rail'],
-    ['/saved', 'Saved trips | Chicago Rail'],
   ] as const) {
     test(`${url} is titled "${title}"`, async ({ page }) => {
       await at(page);
@@ -72,6 +71,38 @@ test.describe('Links from the old site', () => {
 });
 
 test.describe('The browser’s Back and Forward', () => {
+  test('the page’s own Back goes where the rider was, one screen at a time @phone', async ({ page }) => {
+    await at(page);
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Station lookup' }).click();
+    await page.getByRole('combobox', { name: 'Search stations, trains or lines' }).fill('north');
+    await page.getByRole('option', { name: /^Northbrook/ }).click();
+    await page.getByRole('list', { name: 'Destination' }).getByRole('button').first().click();
+    const train = page.getByRole('heading', { name: 'Chicago Union Station → Fox Lake' });
+    await expect(train).toBeVisible();
+    await page.locator('main ol').getByRole('button').filter({ hasText: 'Deerfield' }).click();
+    await expect(page.getByRole('heading', { name: 'Deerfield Station' })).toBeVisible();
+
+    const back = page.getByRole('button', { name: 'Back', exact: true });
+    await back.click();
+    await expect(train).toBeVisible();
+    await back.click();
+    await expect(page.getByRole('heading', { name: 'Northbrook Station' })).toBeVisible();
+    // Past the search that found it
+    await back.click();
+    await expect(page.getByRole('heading', { name: 'Plan a trip' })).toBeVisible();
+    // It moved through the browser's history rather than adding to it
+    await page.goForward();
+    await expect(page.getByRole('combobox', { name: 'Search stations, trains or lines' })).toBeVisible();
+  });
+
+  test('Back from a train opened by a link leads out to the start', async ({ page }) => {
+    await at(page);
+    await page.goto('/?train=MD-N_MN2101_V1_A&service_date=2026-11-27');
+    await page.getByRole('button', { name: 'Back', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Plan a trip' })).toBeVisible();
+  });
+
   test('walk through start → lookup → board → train → station and back again', async ({ page }) => {
     await at(page);
     await page.goto('/');

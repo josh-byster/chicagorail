@@ -35,7 +35,6 @@ test.describe('Station board', () => {
     await expect(boardRows(page)).toHaveCount(1);
     await expect(boardRows(page).first()).toContainText('6:24 PM');
     await expect(boardRows(page).first()).toContainText('Chicago Union Station');
-    await expect(page.getByText('Showing 1 of 1')).toBeVisible();
   });
 
   test('has no direction switch where every train goes the same way', async ({ page }) => {
@@ -75,14 +74,10 @@ test.describe('Station board', () => {
     await expect(canceled).toContainText('Canceled');
   });
 
-  test('pages through a long board', async ({ page }) => {
+  test('shows every train left today', async ({ page }) => {
     await at(page);
     await page.goto('/?from=CUS');
-    await expect(boardRows(page)).toHaveCount(12);
-    await expect(page.getByText('Showing 12 of 16')).toBeVisible();
-    await page.getByRole('button', { name: 'Show more' }).click();
     await expect(boardRows(page)).toHaveCount(16);
-    await expect(page.getByRole('button', { name: 'Show more' })).toHaveCount(0);
   });
 
   test('shows which line only where more than one line stops', async ({ page }) => {
@@ -103,7 +98,7 @@ test.describe('Station board', () => {
     await expect(boardRows(page)).toHaveCount(3);
     for (const row of await boardRows(page).all()) await expect(row).toContainText('Fox Lake');
     await page.getByRole('button', { name: 'All lines' }).click();
-    await expect(boardRows(page)).toHaveCount(12);
+    await expect(boardRows(page)).toHaveCount(16);
   });
 
   test('a link to one line still offers the others', async ({ page }) => {
@@ -111,7 +106,7 @@ test.describe('Station board', () => {
     await page.goto('/?from=CUS&route=MD-N');
     await expect(boardRows(page)).toHaveCount(3);
     await page.getByRole('button', { name: 'All lines' }).click();
-    await expect(boardRows(page)).toHaveCount(12);
+    await expect(boardRows(page)).toHaveCount(16);
   });
 
   test('an empty board for another day does not say today', async ({ page }) => {

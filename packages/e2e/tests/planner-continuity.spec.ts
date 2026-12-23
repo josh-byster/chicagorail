@@ -88,7 +88,7 @@ test('Union Station only shows connection status for a slow lookup @phone', asyn
   });
   try {
     await page.goto('/');
-    await page.getByRole('button', { name: /From choose station/i }).click();
+    await page.getByRole('button', { name: /^Plan a trip|From choose station/i }).click();
     await page.getByRole('combobox').fill('union');
     await page.clock.pauseAt(FRIDAY_5PM + 60_000);
     await page.getByRole('option', { name: /^Chicago Union Station/ }).click();
