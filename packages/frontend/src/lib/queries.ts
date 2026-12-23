@@ -7,8 +7,9 @@
  * on screen.
  */
 
-import { queryOptions } from '@tanstack/react-query';
+import { queryOptions, type QueryClient } from '@tanstack/react-query';
 import { api } from './api';
+import { screen, type Question } from './homeQuestion';
 
 const SCHEDULE = { staleTime: 5 * 60_000 };
 const LIVE = { staleTime: 10_000, refetchInterval: 30_000 };
@@ -96,3 +97,19 @@ export const queries = {
       queryFn: ({ signal }) => api.getScheduleLoadedAt({ signal }),
     }),
 };
+
+/** What the screen a question opens is waiting for, in good time. Nothing is asked for that's still fresh. */
+export function askAhead(client: QueryClient, question: Question): void {
+  const { date, route } = question;
+  const shown = screen(question);
+  switch (shown.kind) {
+    case 'train':
+      void client.prefetchQuery(queries.train(shown.tripId, shown.serviceDate ?? undefined));
+      break;
+    case 'board':
+      void client.prefetchQuery(queries.board(shown.stopId, date, route));
+      break;
+    case 'trip':
+      void client.prefetchQuery(queries.directTrips(shown.from, shown.to, date));
+  }
+}

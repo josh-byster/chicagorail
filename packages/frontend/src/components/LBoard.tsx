@@ -7,6 +7,7 @@
  */
 
 import type { CSSProperties } from 'react';
+import { useAhead } from '@/hooks/useAhead';
 import { useSteps } from '@/hooks/useSteps';
 import { useFlip } from '@/hooks/useFlip';
 import { useNow } from '@/hooks/useNow';
@@ -24,6 +25,7 @@ const ROW = 'h-[68px]';
 export function LBoard({ rows, contextSearch }: { rows: BoardRow[]; contextSearch: string }) {
   const now = useNow();
   const { go } = useSteps();
+  const ahead = useAhead();
   const list = useFlip<HTMLUListElement>();
   return (
     <ul ref={list} aria-label="Destination" className="relative">
@@ -51,6 +53,7 @@ export function LBoard({ rows, contextSearch }: { rows: BoardRow[]; contextSearc
           </span>
           <button
             type="button"
+            {...ahead({ type: 'openTrain', tripId: next.tripId, serviceDate: next.serviceDate })}
             onClick={() => go(trainPath(next.tripId, next.serviceDate, contextSearch), { viewTransition: true })}
             className={cn(
               'pressable grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] content-center items-center gap-x-3 pr-4 pl-2 text-left outline-none',

@@ -17,6 +17,7 @@ import { Card } from './ui/card';
 import { Button } from './ui/button';
 import { AlertMark, LineAlerts, TrainAlerts } from './Alerts';
 import { LiveStatus } from './LiveStatus';
+import { useAhead } from '@/hooks/useAhead';
 import { useSteps } from '@/hooks/useSteps';
 import { useDirectTrips, useTripsUnderway } from '@/hooks/useTrips';
 import { expected, expectedMs, isShifted, nextTrip, rideMinutes, tripTrouble, tripsUnderway } from '@/lib/liveTime';
@@ -34,6 +35,7 @@ import { Wait } from './Wait';
 
 
 const keyOf = (trip: DirectTrip) => `${trip.trip_id}-${trip.service_date}`;
+const opening = (trip: DirectTrip) => ({ type: 'openTrain', tripId: trip.trip_id, serviceDate: trip.service_date }) as const;
 const nameOf = (trip: DirectTrip) => (trip.train_number ? `Train ${trip.train_number}` : trip.route.route_long_name);
 
 interface TripsResultsProps {
@@ -201,12 +203,14 @@ interface NextTrainProps {
 
 /** The one to catch: how long there is to get to it, then when it leaves and gets in */
 function NextTrain({ trip, now, onOpen }: NextTrainProps) {
+  const ahead = useAhead();
   const departs = expected(trip.departure);
   const wait = now === null ? null : shortWait(departs, now);
   return (
     <div role="group" aria-label="Next train" className="@container flex flex-col gap-4 rounded-2xl bg-card p-4 transition-colors has-[>button:hover]:bg-accent">
       <button
         type="button"
+        {...ahead(opening(trip))}
         onClick={onOpen}
         className="pressable flex w-full flex-col gap-5 rounded-lg text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:ring-offset-4 focus-visible:ring-offset-card"
       >
@@ -305,6 +309,7 @@ function Later({ trips, after, onOpen, ...row }: RowProps & { trips: DirectTrip[
 
 /** One train in a line or two: when it leaves and gets in, the ride, how it's running */
 function TripRow({ trip, oneLine, now, places, onOpen }: RowProps & { trip: DirectTrip; onOpen: () => void }) {
+  const ahead = useAhead();
   const trouble = tripTrouble(trip);
   const Time = trouble ? 's' : 'span';
   const departs = expected(trip.departure);
@@ -312,6 +317,7 @@ function TripRow({ trip, oneLine, now, places, onOpen }: RowProps & { trip: Dire
   return (
     <button
       type="button"
+      {...ahead(opening(trip))}
       onClick={onOpen}
       className={cn(
         'pressable grid min-h-16 w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3.5 rounded-2xl px-4 py-2 text-left outline-none hover:bg-accent/60 focus-visible:ring-[3px] focus-visible:ring-ring'
@@ -364,6 +370,7 @@ interface UnderwayRowProps {
 
 /** A train that has left the origin and is still on its way: how far along, and when it gets in */
 function UnderwayRow({ trip, now, onOpen }: UnderwayRowProps) {
+  const ahead = useAhead();
   const departed = expectedMs(trip.departure);
   const leftMinutes = Math.max(0, Math.floor((now - departed) / 60000));
   const arrives = expectedMs(trip.arrival);
@@ -372,6 +379,7 @@ function UnderwayRow({ trip, now, onOpen }: UnderwayRowProps) {
   return (
     <button
       type="button"
+      {...ahead(opening(trip))}
       onClick={onOpen}
       className="pressable flex w-full flex-col gap-2 rounded-2xl px-4 py-3 text-left text-[13px] leading-5 text-muted-foreground tabular-nums outline-none hover:bg-accent/60 focus-visible:ring-[3px] focus-visible:ring-ring"
     >

@@ -21,6 +21,7 @@ import { dayBreak } from '@/lib/dayBreak';
 import { expected, expectedMs, isOff } from '@/lib/liveTime';
 import { trainPath } from '@/lib/links';
 import { cn } from '@/lib/utils';
+import { useAhead } from '@/hooks/useAhead';
 import { useSteps } from '@/hooks/useSteps';
 import { useFlip } from '@/hooks/useFlip';
 import { useNow } from '@/hooks/useNow';
@@ -145,12 +146,14 @@ interface TrainProps {
 }
 
 function Train({ row, isNext, oneLine, now, onOpen }: TrainProps) {
+  const ahead = useAhead();
   const time = expected(row.call);
   const off = isOff(row.call);
   const wait = now !== null && !off ? shortWait(time, now) : null;
   return (
     <button
       type="button"
+      {...ahead({ type: 'openTrain', tripId: row.tripId, serviceDate: row.serviceDate })}
       onClick={onOpen}
       className={cn(
         'pressable grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3.5 text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring',

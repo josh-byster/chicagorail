@@ -16,6 +16,7 @@ import { LineAlerts, TrainAlerts } from '@/components/Alerts';
 import { JourneyBar } from '@/components/JourneyBar';
 import { LineBar, TrainMarker } from '@/components/RouteBadge';
 import { Ticker } from '@/components/Ticker';
+import { useAhead } from '@/hooks/useAhead';
 import { useFlip } from '@/hooks/useFlip';
 import { useNow } from '@/hooks/useNow';
 import { useSEO } from '@/hooks/useSEO';
@@ -401,6 +402,7 @@ function StopRow({
   trainAt,
   onSelect,
 }: StopRowProps) {
+  const ahead = useAhead();
   const skipped = stop.call.realtime?.status === 'skipped';
   const quiet = isPast || skipped || trip.canceled;
   const name = withoutLines(stop.stop.stop_name);
@@ -473,6 +475,7 @@ function StopRow({
       {onSelect ? (
         <button
           type="button"
+          {...ahead({ type: 'pickStation', stopId: stop.stop.stop_id })}
           onClick={() => onSelect(stop.stop.stop_id)}
           title={`${stop.stop.stop_name} departures`}
           className={cn(box, 'pressable outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring')}
