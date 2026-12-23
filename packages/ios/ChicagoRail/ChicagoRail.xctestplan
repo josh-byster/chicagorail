@@ -19,6 +19,13 @@
     {
       "target" : {
         "containerPath" : "container:ChicagoRailPackage",
+        "identifier" : "ChicagoRailKitTests",
+        "name" : "ChicagoRailKitTests"
+      }
+    },
+    {
+      "target" : {
+        "containerPath" : "container:ChicagoRailPackage",
         "identifier" : "ChicagoRailFeatureTests",
         "name" : "ChicagoRailFeatureTests"
       }

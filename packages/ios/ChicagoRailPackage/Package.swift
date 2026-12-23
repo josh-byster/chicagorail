@@ -1,5 +1,4 @@
 // swift-tools-version: 6.1
-// The swift-tools-version declares the minimum version of Swift required to build this package.
 
 import PackageDescription
 
@@ -7,26 +6,34 @@ let package = Package(
     name: "ChicagoRailFeature",
     platforms: [.iOS(.v17)],
     products: [
-        .library(
-            name: "ChicagoRailFeature",
-            targets: ["ChicagoRailFeature"]
-        ),
-        .library(
-            name: "ChicagoRailShared",
-            targets: ["ChicagoRailShared"]
-        ),
+        // The API, the display rules and what riders saved: for the app and its widgets. Foundation only.
+        .library(name: "ChicagoRailKit", targets: ["ChicagoRailKit"]),
+        // Recorded answers, for UI tests and previews
+        .library(name: "ChicagoRailFixtures", targets: ["ChicagoRailFixtures"]),
     ],
     targets: [
+        .target(name: "ChicagoRailKit", resources: [.process("Bundled")]),
         .target(
-            name: "ChicagoRailShared"
+            name: "ChicagoRailFixtures",
+            dependencies: ["ChicagoRailKit"],
+            resources: [.copy("Recorded")]
         ),
-        .target(
-            name: "ChicagoRailFeature",
-            dependencies: ["ChicagoRailShared"]
-        ),
-        .testTarget(
-            name: "ChicagoRailFeatureTests",
-            dependencies: ["ChicagoRailFeature"]
-        ),
+        .testTarget(name: "ChicagoRailKitTests", dependencies: ["ChicagoRailKit", "ChicagoRailFixtures"]),
     ]
 )
+
+// The screens need SwiftUI, so on Linux this package is the Kit alone and `swift test` works there
+#if !os(Linux)
+package.products += [
+    .library(name: "ChicagoRailFeature", targets: ["ChicagoRailFeature"]),
+    .library(name: "ChicagoRailShared", targets: ["ChicagoRailShared"]),
+]
+package.targets += [
+    .target(name: "ChicagoRailShared"),
+    .target(
+        name: "ChicagoRailFeature",
+        dependencies: ["ChicagoRailShared", "ChicagoRailKit", "ChicagoRailFixtures"]
+    ),
+    .testTarget(name: "ChicagoRailFeatureTests", dependencies: ["ChicagoRailFeature"]),
+]
+#endif
