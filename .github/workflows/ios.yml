@@ -1,0 +1,48 @@
+name: iPhone app
+
+# On every branch: it can only be built on a Mac, so this is how a change made elsewhere is checked
+on:
+  push:
+    paths:
+      - 'packages/ios/**'
+      - '.github/workflows/ios.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: macos-26
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: packages/ios
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Pick a simulator
+        run: |
+          xcodebuild -version
+          id=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[] | select(.key | contains("iOS")) | .value[] | select(.name | test("^iPhone 1[67] Pro$"))] | last | .udid')
+          echo "SIMULATOR=$id" >> "$GITHUB_ENV"
+          xcrun simctl boot "$id"
+      - name: Build and test
+        run: |
+          set -o pipefail
+          xcodebuild test -workspace ChicagoRail.xcworkspace -scheme ChicagoRail \
+            -destination "id=$SIMULATOR" -resultBundlePath "$RUNNER_TEMP/result.xcresult" \
+            -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO \
+            | grep -vE '^(    |$)|^(CompileSwift|SwiftCompile|SwiftDriver|Copy|Create|Process|Write|Touch|Ld|CodeSign|Validate|Register)'
+      - name: Screenshots the tests took
+        if: always()
+        run: xcrun xcresulttool export attachments --path "$RUNNER_TEMP/result.xcresult" --output-path "$RUNNER_TEMP/screens"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: screens
+          path: ${{ runner.temp }}/screens
+          retention-days: 7
