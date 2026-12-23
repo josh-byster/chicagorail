@@ -14,7 +14,7 @@ permissions:
 jobs:
   test:
     runs-on: macos-15
-    timeout-minutes: 45
+    timeout-minutes: 75
     defaults:
       run:
         working-directory: packages/ios
@@ -34,20 +34,25 @@ jobs:
             -destination "id=$SIMULATOR" -resultBundlePath "$RUNNER_TEMP/result.xcresult" \
             -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO \
             | grep -vE '^(    |$)|^(CompileSwift|SwiftCompile|SwiftDriver|Copy|Create|Process|Write|Touch|Ld|CodeSign|Validate|Register)'
-      - name: The same screens on a small iPhone and an iPad
+      - name: The same screens on an iPad and a small iPhone
         if: success() || failure()
+        timeout-minutes: 30
         run: |
-          for device in "iPhone SE (3rd generation)" "iPad mini (A17 Pro)"; do
+          for device in "iPad mini (A17 Pro)" "iPhone SE (3rd generation)"; do
+            xcrun simctl shutdown all
             name=$(tr -dc 'a-zA-Z' <<< "$device")
+            id=$(xcrun simctl create "$name" "$device")
+            xcrun simctl bootstatus "$id" -b > /dev/null
             xcodebuild test-without-building -workspace ChicagoRail.xcworkspace -scheme ChicagoRail \
-              -destination "id=$(xcrun simctl create "$name" "$device")" -resultBundlePath "$RUNNER_TEMP/$name.xcresult" \
+              -destination "id=$id" -resultBundlePath "$RUNNER_TEMP/$name.xcresult" \
               -parallel-testing-enabled NO -only-testing:ChicagoRailUITests/ChicagoRailUITests/testLayouts | grep -E 'error:|Executed|\*\*'
           done
       - name: Screenshots the tests took
         if: always()
         run: |
           for result in "$RUNNER_TEMP"/*.xcresult; do
-            xcrun xcresulttool export attachments --path "$result" --output-path "$RUNNER_TEMP/screens/$(basename "$result" .xcresult)"
+            # A run that was cut off leaves a bundle that can't be read
+            xcrun xcresulttool export attachments --path "$result" --output-path "$RUNNER_TEMP/screens/$(basename "$result" .xcresult)" || true
           done
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
