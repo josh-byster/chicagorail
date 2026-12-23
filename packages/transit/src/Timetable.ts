@@ -134,12 +134,13 @@ export const stopEvents = (
     routeId: query.routeId,
     limit: Number.POSITIVE_INFINITY
   })
+  const alertsOf = Alerts.forTrains(timetable.feed, timetable.snapshot)
   return asExpected(
     timetable,
     scheduled.map(({ index, serviceDate, trip }) => ({
       trip,
       serviceDate,
-      alerts: Alerts.forTrain(timetable.feed, timetable.snapshot, trip, serviceDate),
+      alerts: alertsOf(trip, serviceDate),
       ...callAt(timetable, trip, serviceDate, index, kind)
     })),
     (e) => e.time,
@@ -162,8 +163,9 @@ export const directTrips = (
   origin: StopId,
   destination: StopId,
   query: When & { readonly limit: number }
-): ReadonlyArray<DirectTrip> =>
-  asExpected(
+): ReadonlyArray<DirectTrip> => {
+  const alertsOf = Alerts.forTrains(timetable.feed, timetable.snapshot)
+  return asExpected(
     timetable,
     Queries.directTrips(timetable.feed, origin, destination, {
       window: widen(query.window),
@@ -174,11 +176,12 @@ export const directTrips = (
       departure: callAt(timetable, trip, serviceDate, fromIndex, "departure"),
       arrival: callAt(timetable, trip, serviceDate, toIndex, "arrival"),
       stopsBetween: toIndex - fromIndex - 1,
-      alerts: Alerts.forTrain(timetable.feed, timetable.snapshot, trip, serviceDate)
+      alerts: alertsOf(trip, serviceDate)
     })),
     (t) => t.departure.time,
     query
   )
+}
 
 /** One stop of a train run */
 export interface RunCall {
@@ -260,7 +263,7 @@ export const trainRun = (
       calls,
       vehicle,
       progress: progressOf(canceled, calls, vehicle, at),
-      alerts: Alerts.forTrain(feed, snapshot, trip, serviceDate),
+      alerts: Alerts.forTrains(feed, snapshot)(trip, serviceDate),
       lineAlerts: Alerts.forLines(
         feed,
         snapshot,

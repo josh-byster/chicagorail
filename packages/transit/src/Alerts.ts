@@ -51,19 +51,22 @@ export const trainNumbersIn = (headline: string): ReadonlySet<string> =>
 /** Whether an alert is about a train rather than its whole line */
 export const namesTrain = (alert: Alert): boolean => alert.tripIds.length > 0 || trainNumbersIn(alert.title).size > 0
 
-/** Alerts about one train on one day. An alert that gives no date is about today's. */
-export const forTrain = (
-  feed: Feed,
-  snapshot: Snapshot,
-  trip: Trip,
-  serviceDate: ServiceDate
-): ReadonlyArray<Alert> => {
-  if (serviceDate !== today(feed, snapshot)) return []
-  const number = trainNumber(trip)
-  return current(snapshot).filter((alert) =>
-    alert.tripIds.includes(trip.id) ||
-    (number !== undefined && alert.routeIds.includes(trip.routeId) && trainNumbersIn(alert.title).has(number))
-  )
+/**
+ * Alerts about one train on one day, for any number of trains: what's in force
+ * and the trains it names are worked out once. An alert that gives no date is
+ * about today's.
+ */
+export const forTrains = (feed: Feed, snapshot: Snapshot) => {
+  const day = today(feed, snapshot)
+  const alerts = current(snapshot).map((alert) => ({ alert, named: trainNumbersIn(alert.title) }))
+  return (trip: Trip, serviceDate: ServiceDate): ReadonlyArray<Alert> => {
+    if (alerts.length === 0 || serviceDate !== day) return []
+    const number = trainNumber(trip)
+    return alerts.filter(({ alert, named }) =>
+      alert.tripIds.includes(trip.id) ||
+      (number !== undefined && alert.routeIds.includes(trip.routeId) && named.has(number))
+    ).map(({ alert }) => alert)
+  }
 }
 
 /** Whether an alert names no line, station or train: it's about the whole railroad */

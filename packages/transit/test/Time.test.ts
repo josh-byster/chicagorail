@@ -85,3 +85,20 @@ describe("instants in America/Chicago", () => {
     assert.strictEqual(Time.localDateOf(lateEvening, chicago), "2026-11-27")
   })
 })
+
+describe("serviceDayStart, which remembers its answers", () => {
+  it("keeps time zones and dates apart, however many it's asked for", () => {
+    const newYork = DateTime.zoneMakeNamedUnsafe("America/New_York")
+    const starts = () =>
+      ["2026-03-08", "2026-11-01", "2026-12-25"].map((d) => [chicago, newYork].map((zone) => Time.serviceDayStart(date(d), zone)))
+    const expected = [
+      // Clocks go forward that morning, so noon minus 12 hours is 11 PM the night before
+      ["2026-03-08T05:00:00Z", "2026-03-08T04:00:00Z"],
+      ["2026-11-01T06:00:00Z", "2026-11-01T05:00:00Z"],
+      ["2026-12-25T06:00:00Z", "2026-12-25T05:00:00Z"]
+    ].map((zones) => zones.map((iso) => DateTime.toEpochMillis(DateTime.makeUnsafe(iso))))
+    assert.deepStrictEqual(starts(), expected)
+    for (let n = 0; n < 2500; n++) Time.serviceDayStart(Time.serviceDateFromDays(n), chicago)
+    assert.deepStrictEqual(starts(), expected)
+  })
+})

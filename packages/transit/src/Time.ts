@@ -143,20 +143,35 @@ export type Instant = number & { readonly Instant: unique symbol }
 
 export const instantFromMillis = (millis: number): Instant => millis as Instant
 
-/**
- * The instant GTFS times on `date` count from: noon minus 12 hours.
- *
- * This is midnight except on days a daylight saving change happens before
- * noon, where it is 23:00 or 01:00 local time. That is what makes 08:00:00 on
- * a DST day mean 08:00 on the clock.
- */
-export const serviceDayStart = (date: ServiceDate, zone: DateTime.TimeZone): Instant => {
+const findServiceDayStart = (date: ServiceDate, zone: DateTime.TimeZone): Instant => {
   const { day, month, year } = parseCivil(date) as CivilDate
   const noon = DateTime.makeZonedUnsafe(
     { year, month, day, hour: 12, minute: 0, second: 0, millisecond: 0 },
     { timeZone: zone, adjustForTimeZone: true }
   )
   return instantFromMillis(DateTime.toEpochMillis(noon) - 12 * 3600 * 1000)
+}
+
+/** More dates than this were never about trains: it's someone asking for the year 4000 */
+const MOST_DAY_STARTS = 1000
+const dayStarts = new WeakMap<DateTime.TimeZone, Map<ServiceDate, Instant>>()
+
+/**
+ * The instant GTFS times on `date` count from: noon minus 12 hours.
+ *
+ * This is midnight except on days a daylight saving change happens before
+ * noon, where it is 23:00 or 01:00 local time. That is what makes 08:00:00 on
+ * a DST day mean 08:00 on the clock.
+ *
+ * Remembered, because time zone rules are slow to consult and one answer about
+ * a busy station asks for the same few days thousands of times.
+ */
+export const serviceDayStart = (date: ServiceDate, zone: DateTime.TimeZone): Instant => {
+  const known = dayStarts.get(zone) ?? new Map<ServiceDate, Instant>()
+  const start = known.get(date) ?? findServiceDayStart(date, zone)
+  if (known.size >= MOST_DAY_STARTS) known.clear()
+  dayStarts.set(zone, known.set(date, start))
+  return start
 }
 
 /** When a GTFS time on a service date happens */
