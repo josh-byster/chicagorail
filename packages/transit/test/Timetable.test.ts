@@ -181,6 +181,48 @@ describe("trainRun", () => {
   })
 })
 
+describe("the stop a train is at", () => {
+  // At Naperville (B, due 18:40), which Metra has stopped predicting; it says Western Ave (C) is four minutes late
+  const now = at("2026-11-27", "18:44")
+  const snapshot = (stopTimeUpdates: ReadonlyArray<R.StopTimeUpdate>): R.Snapshot => ({
+    ...withUpdates(now, { tripId: trip("T1"), startDate: friday, canceled: false, stopTimeUpdates }),
+    vehicles: new Map([[trip("T1"), [{
+      tripId: trip("T1"),
+      startDate: friday,
+      latitude: 41.78,
+      longitude: -88.15,
+      timestamp: now
+    }]]])
+  })
+  const lateAtC: R.StopTimeUpdate = { stopSequence: 3, arrival: { delay: 240 }, relationship: "scheduled" }
+  const states = (updates: ReadonlyArray<R.StopTimeUpdate>) => {
+    const timetable = { feed, snapshot: snapshot(updates) }
+    const run = Result.getOrThrow(T.trainRun(timetable, trip("T1"), friday, now))
+    const [listed] = T.runningTrains(timetable)
+    assert.strictEqual(listed?.next?.index, 1)
+    assert.deepStrictEqual(listed?.next?.time, run.calls[1]?.time)
+    return run.calls.map((c) => c.time.prediction)
+  }
+
+  it("is as late as the next one Metra gives a time for", () => {
+    const [origin, here, next] = states([lateAtC])
+    assert.deepStrictEqual(here, { state: "late", delaySeconds: 240, predictedAt: at("2026-11-27", "18:44") })
+    assert.strictEqual(next?.state, "late")
+    // Stops it has left are left alone
+    assert.deepStrictEqual(origin, { state: "scheduled" })
+  })
+
+  it("is no earlier than the train was seen there, though it's due to make up time", () => {
+    const onTimeAtC: R.StopTimeUpdate = { stopSequence: 3, arrival: { delay: 0 }, relationship: "scheduled" }
+    assert.deepStrictEqual(states([onTimeAtC])[1], { state: "late", delaySeconds: 240, predictedAt: now })
+  })
+
+  it("has no live time when Metra says it has none, or gives none further on", () => {
+    assert.deepStrictEqual(states([{ stopSequence: 2, relationship: "no_data" }, lateAtC])[1], { state: "scheduled" })
+    assert.deepStrictEqual(states([])[1], { state: "scheduled" })
+  })
+})
+
 describe("lineAlerts", () => {
   const lineAlert: R.Alert = {
     id: "line", title: "R1 works", text: "", activePeriods: [], routeIds: [route("R1")], stopIds: [], tripIds: []

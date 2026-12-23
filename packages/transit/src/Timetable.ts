@@ -46,14 +46,15 @@ const callAt = (
   trip: Trip,
   serviceDate: ServiceDate,
   index: number,
-  kind: Kind
+  kind: Kind,
+  predict = Realtime.predict
 ): LiveCall => {
   const stopTime = trip.stopTimes[index] as StopTime
   return {
     stopTime,
     time: {
       scheduled: Time.instantOf(serviceDate, stopTime[kind], feed.timeZone),
-      prediction: Realtime.predict(feed, snapshot, trip, serviceDate, index, kind)
+      prediction: predict(feed, snapshot, trip, serviceDate, index, kind)
     }
   }
 }
@@ -250,12 +251,15 @@ export const trainRun = (
   const { feed, snapshot } = timetable
   return Result.map(Queries.tripInstance(feed, tripId, serviceDate), ({ calls: stops, trip }) => {
     const canceled = Realtime.updateFor(feed, snapshot, trip, serviceDate)?.canceled === true
+    const vehicle = Positions.vehicleFor(feed, snapshot, trip, serviceDate)
     const calls = stops.map(({ index, stopTime }): RunCall => {
-      const arrival = callAt(timetable, trip, serviceDate, index, "arrival").time
-      const departure = callAt(timetable, trip, serviceDate, index, "departure").time
+      const predict = vehicle !== undefined && index === vehicle.stopIndex
+        ? Realtime.predictWhereItIs(vehicle.vehicle.timestamp)
+        : Realtime.predict
+      const arrival = callAt(timetable, trip, serviceDate, index, "arrival", predict).time
+      const departure = callAt(timetable, trip, serviceDate, index, "departure", predict).time
       return { stopTime, arrival, departure, time: index === 0 ? departure : arrival }
     })
-    const vehicle = Positions.vehicleFor(feed, snapshot, trip, serviceDate)
     return {
       trip,
       serviceDate,
@@ -324,7 +328,7 @@ export const runningTrains = (timetable: Timetable): ReadonlyArray<RunningTrain>
     vehicle,
     next: stopIndex === undefined
       ? undefined
-      : { index: stopIndex, ...callAt(timetable, trip, serviceDate, stopIndex, "arrival") },
+      : { index: stopIndex, ...callAt(timetable, trip, serviceDate, stopIndex, "arrival", Realtime.predictWhereItIs(vehicle.timestamp)) },
     origin: callAt(timetable, trip, serviceDate, 0, "departure"),
     destination: callAt(timetable, trip, serviceDate, trip.stopTimes.length - 1, "arrival")
   }))
