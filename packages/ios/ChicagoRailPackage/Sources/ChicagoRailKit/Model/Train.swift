@@ -14,6 +14,9 @@ public struct Train: Hashable, Sendable {
 
     /// "Train 1251", or on the L its line's name
     func title(on line: Line) -> String { number.map { "Train \($0)" } ?? line.name }
+
+    /// "BNSF 1251", or on the L "Blue Line"
+    public func label(on line: Line) -> String { number.map { "\(line.badge) \($0)" } ?? line.name }
 }
 
 extension Train: Decodable {

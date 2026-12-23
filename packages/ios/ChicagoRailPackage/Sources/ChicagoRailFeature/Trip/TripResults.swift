@@ -108,43 +108,32 @@ struct TripResults: View {
     }
 }
 
-/// The one to catch: how long there is to get to it, then when it leaves and gets in
+/// The one to catch: a row like the later ones, larger
 private struct NextTrip: View {
     let trip: Trip
     let now: Date
-    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
+        let wait = trip.departure.wait(now: now)
         NavigationLink(value: Screen.train(trip.run)) {
-            VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 14) {
                     LineBar(line: trip.line)
                     Sides {
                         VStack(alignment: .leading, spacing: 3) {
-                            Text(trip.title).font(.title3.weight(.semibold))
-                            HStack(spacing: 6) {
-                                if !trip.line.isL { Text(trip.line.badge).foregroundStyle(Palette.quiet) }
-                                StatusText(status: trip.departure.status)
-                            }
-                            .font(.footnote)
+                            TripTimes(trip: trip).font(.title3.weight(.semibold))
+                            TripDetails(trip.train.label(on: trip.line), status: trip.status)
                         }
                     } trailing: {
-                        FigureText(trip.departure.figure(now: now), size: 48)
+                        // The time itself is already beside it, so an hour or more is still a wait
+                        if wait.minutes < 60 {
+                            FigureText(Figure(wait.text), size: 44)
+                        } else {
+                            Ticking(wait.phrase).font(.title3.weight(.semibold)).lineLimit(1)
+                        }
                     }
                 }
                 .fixedSize(horizontal: false, vertical: true)
-                if typeSize.isAccessibilitySize {
-                    VStack(alignment: .leading, spacing: 10) {
-                        end("Departs", trip.departure, .leading)
-                        end("Arrives", trip.arrival, .leading)
-                    }
-                } else {
-                    HStack(alignment: .bottom, spacing: 12) {
-                        end("Departs", trip.departure, .leading)
-                        ride
-                        end("Arrives", trip.arrival, .trailing)
-                    }
-                }
                 ForEach(trip.alerts) { alert in
                     Label(alert.title, systemImage: "exclamationmark.triangle").font(.footnote.weight(.medium)).foregroundStyle(Palette.warning)
                 }
@@ -158,38 +147,57 @@ private struct NextTrip: View {
         .accessibilityLabel("Next: " + trip.spoken(now: now) + trip.alerts.map { ". \($0.title)" }.joined())
         .accessibilityAddTraits(.isButton)
     }
+}
 
-    private func end(_ label: String, _ timing: Timing, _ alignment: HorizontalAlignment) -> some View {
-        VStack(alignment: alignment, spacing: 2) {
-            HStack(spacing: 5) {
-                Text(label)
-                if let replaced = timing.replacedTime { Text(ChicagoTime.clock(replaced)).strikethrough() }
-            }
-            .font(.footnote)
-            .foregroundStyle(Palette.quiet)
-            Ticking(ChicagoTime.clock(timing.expected)).font(.title3.weight(.semibold))
+/// "5:29 → 5:35 PM", crossed out when it can't be taken
+private struct TripTimes: View {
+    let trip: Trip
+
+    var body: some View {
+        let ends = ChicagoTime.ends(trip.departure.expected, trip.arrival.expected)
+        HStack(spacing: 7) {
+            Ticking(ends.from).strikethrough(trip.trouble != nil)
+            Image(systemName: "arrow.right").font(.footnote.weight(.medium)).foregroundStyle(Palette.quiet)
+            Ticking(ends.to).strikethrough(trip.trouble != nil)
         }
         .lineLimit(1)
-        .layoutPriority(1)
-    }
-
-    private var ride: some View {
-        VStack(spacing: 5) {
-            Text(Wait.duration(minutes: trip.rideMinutes)).font(.footnote).foregroundStyle(Palette.quiet).lineLimit(1).minimumScaleFactor(0.7)
-            Capsule().fill(Color(trip.line.color)).frame(height: 4)
-        }
-        .padding(.bottom, 9)
+        .minimumScaleFactor(0.6)
+        .foregroundStyle(trip.trouble == nil ? Palette.ink : Palette.quiet)
     }
 }
 
-/// A later train: when it leaves and gets in, the ride, and how it's running
+/// "BNSF 1265 · 2 min late": how it's running is said only when that's not as planned
+private struct TripDetails: View {
+    let text: String
+    let news: String?
+    let tone: RunningStatus.Tone
+
+    init(_ text: String, status: RunningStatus, news: String? = nil) {
+        self.text = text
+        self.news = news ?? (status.isNews ? status.label : nil)
+        tone = status.tone
+    }
+
+    var body: some View {
+        Group {
+            if let news {
+                Text("\(text) · \(Text(news).fontWeight(.medium).foregroundStyle(tone.color))")
+            } else {
+                Text(text)
+            }
+        }
+        .font(.footnote)
+        .foregroundStyle(Palette.quiet)
+    }
+}
+
+/// A later train: when it leaves and gets in, and the ride. How long until it leaves only when that's within the hour.
 private struct TripRow: View {
     let trip: Trip
     /// Nil on another day
     let now: Date?
     let origin: String
     let destination: String
-    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         NavigationLink(value: Screen.train(trip.run)) {
@@ -197,22 +205,18 @@ private struct TripRow: View {
                 LineBar(line: trip.line).opacity(trip.trouble == nil ? 1 : 0.4)
                 Sides {
                     VStack(alignment: .leading, spacing: 3) {
-                        times
-                        HStack(spacing: 6) {
-                            Text([trip.line.badge, trip.train.number].compactMap(\.self).joined(separator: " ")).foregroundStyle(Palette.quiet)
-                            news
-                        }
-                        .font(.footnote)
-                    }
-                } trailing: {
-                    if trip.trouble == nil {
-                        VStack(alignment: .farSide(typeSize), spacing: 3) {
-                            if let now {
-                                Ticking(trip.departure.wait(now: now).phrase).font(.subheadline.weight(.semibold))
+                        HStack(spacing: 7) {
+                            TripTimes(trip: trip).font(.callout.weight(.semibold))
+                            if !trip.alerts.isEmpty {
+                                Image(systemName: "exclamationmark.triangle").font(.footnote).foregroundStyle(Palette.warning)
                             }
-                            Text("\(Wait.duration(minutes: trip.rideMinutes)) ride").font(.footnote).foregroundStyle(Palette.quiet)
                         }
-                        .lineLimit(1)
+                        TripDetails(details, status: trip.status, news: missed)
+                    }
+                    .multilineTextAlignment(.leading)
+                } trailing: {
+                    if trip.trouble == nil, let wait = now.map(trip.departure.wait(now:)), wait.minutes < 60 {
+                        Ticking(wait.phrase).font(.subheadline.weight(.semibold)).lineLimit(1)
                     }
                 }
             }
@@ -226,28 +230,15 @@ private struct TripRow: View {
         .accessibilityAddTraits(.isButton)
     }
 
-    private var times: some View {
-        HStack(spacing: 7) {
-            Text(ChicagoTime.clock(trip.departure.expected)).strikethrough(trip.trouble != nil)
-            Image(systemName: "arrow.right").imageScale(.small).foregroundStyle(Palette.quiet)
-            Text(ChicagoTime.clock(trip.arrival.expected)).strikethrough(trip.trouble != nil)
-            if !trip.alerts.isEmpty {
-                Image(systemName: "exclamationmark.triangle").font(.footnote).foregroundStyle(Palette.warning)
-            }
-        }
-        .font(.callout.weight(.semibold))
-        .monospacedDigit()
-        .lineLimit(1)
-        .minimumScaleFactor(0.6)
-        .foregroundStyle(trip.trouble == nil ? Palette.ink : Palette.quiet)
+    private var details: String {
+        trip.trouble == nil ? "\(trip.title) · \(Wait.duration(minutes: trip.rideMinutes)) ride" : trip.title
     }
 
-    @ViewBuilder private var news: some View {
+    private var missed: String? {
         switch trip.trouble {
-        case .skipsOrigin: Text("Not stopping at \(origin)").fontWeight(.medium).foregroundStyle(Palette.bad)
-        case .skipsDestination: Text("Not stopping at \(destination)").fontWeight(.medium).foregroundStyle(Palette.bad)
-        case .canceled: StatusText(status: .canceled)
-        case nil: if trip.status.isLive { StatusText(status: trip.status) }
+        case .skipsOrigin: "Not stopping at \(origin)"
+        case .skipsDestination: "Not stopping at \(destination)"
+        case .canceled, nil: nil
         }
     }
 }

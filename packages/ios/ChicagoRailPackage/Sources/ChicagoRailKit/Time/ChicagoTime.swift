@@ -30,6 +30,11 @@ public enum ChicagoTime {
         hour(date) < 12 ? "AM" : "PM"
     }
 
+    /// "5:29" and "5:35 PM": AM or PM is said once, unless it changes on the way
+    public static func ends(_ from: Date, _ to: Date) -> (from: String, to: String) {
+        (period(from) == period(to) ? clockDigits(from) : clock(from), clock(to))
+    }
+
     /// 0 to 23
     public static func hour(_ date: Date) -> Int {
         calendar.component(.hour, from: date)

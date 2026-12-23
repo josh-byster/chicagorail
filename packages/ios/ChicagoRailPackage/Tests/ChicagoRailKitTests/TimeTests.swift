@@ -1,4 +1,5 @@
 import ChicagoRailKit
+import ChicagoRailFixtures
 import Foundation
 import Testing
 
@@ -61,6 +62,12 @@ import Testing
         #expect(ServiceDay(containing: day.noon) == day)
         #expect(ChicagoTime.clock(night) == "11:30 PM")
         #expect(Direction.likely(now: night) == .outbound)
+    }
+
+    @Test func aRideSaysAMOrPMOnce() {
+        let noon = Fixtures.now.adding(minutes: -309)
+        #expect(ChicagoTime.ends(noon.adding(minutes: 5), noon.adding(minutes: 11)) == ("12:05", "12:11 PM"))
+        #expect(ChicagoTime.ends(noon.adding(minutes: -5), noon.adding(minutes: 11)) == ("11:55 AM", "12:11 PM"))
     }
 
     @Test func daysAreRealDates() throws {
