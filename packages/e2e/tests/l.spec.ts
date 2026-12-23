@@ -67,8 +67,7 @@ test.describe('The L @phone', () => {
   test('a trip between two L stations', async ({ page }) => {
     await at(page);
     await page.goto(`/?from=${BELMONT}&to=40900`);
-    await expect(page.getByText('5:30 PM').first()).toBeVisible();
-    await expect(page.getByText('5:45 PM').first()).toBeVisible();
+    await expect(page.getByRole('group', { name: 'Next train' })).toContainText(/5:30\s*5:45 PM/);
   });
 
   test('the start page has CTA’s alerts beside Metra’s', async ({ page }) => {

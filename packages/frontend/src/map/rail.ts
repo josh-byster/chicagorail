@@ -8,7 +8,10 @@ export type Point = readonly [lon: number, lat: number];
 const KM_PER_DEGREE = 111.2;
 /** East-west degrees are this much shorter than north-south ones around Chicago */
 const SQUEEZE = Math.cos((41.9 * Math.PI) / 180);
-const kmBetween = (a: Point, b: Point) => Math.hypot((a[0] - b[0]) * SQUEEZE, a[1] - b[1]) * KM_PER_DEGREE;
+const kmBetween = (a: Point, b: Point) => {
+  const [east, north] = [(a[0] - b[0]) * SQUEEZE, a[1] - b[1]];
+  return Math.sqrt(east * east + north * north) * KM_PER_DEGREE;
+};
 const mix = (a: Point, b: Point, t: number): Point => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
 
 /** One stretch of track */
@@ -69,16 +72,31 @@ export function pointAt({ rail, km }: Spot, level?: number): Point {
 export function spotsNear(track: Track, point: Point, reachKm: number): (Spot & { off: number })[] {
   return track
     .map((rail) => {
-      let best = { rail, km: 0, off: Infinity };
-      for (let i = 1; i < rail.path.length; i++) {
-        const [a, b] = [rail.path[i - 1], rail.path[i]];
-        const [east, north] = [(b[0] - a[0]) * SQUEEZE, b[1] - a[1]];
-        const t = ((point[0] - a[0]) * SQUEEZE * east + (point[1] - a[1]) * north) / (east ** 2 + north ** 2 || 1);
-        const within = Math.min(1, Math.max(0, t));
-        const off = kmBetween(point, mix(a, b, within));
-        if (off < best.off) best = { rail, km: rail.along[i - 1] + (rail.along[i] - rail.along[i - 1]) * within, off };
+      const { path, along } = rail;
+      const [lon, lat] = point;
+      // Thousands of times over for every report, so in plain numbers, and squares until the end
+      let [closest, km] = [Infinity, 0];
+      let [lonA, latA] = path[0];
+      for (let i = 1; i < path.length; i++) {
+        const lonB = path[i][0];
+        const latB = path[i][1];
+        const east = (lonB - lonA) * SQUEEZE;
+        const north = latB - latA;
+        const toEast = (lon - lonA) * SQUEEZE;
+        const toNorth = lat - latA;
+        const t = (toEast * east + toNorth * north) / (east * east + north * north || 1);
+        const within = t < 0 ? 0 : t > 1 ? 1 : t;
+        const offEast = toEast - east * within;
+        const offNorth = toNorth - north * within;
+        const off = offEast * offEast + offNorth * offNorth;
+        if (off < closest) {
+          closest = off;
+          km = along[i - 1] + (along[i] - along[i - 1]) * within;
+        }
+        lonA = lonB;
+        latA = latB;
       }
-      return best;
+      return { rail, km, off: Math.sqrt(closest) * KM_PER_DEGREE };
     })
     .filter(({ off }) => off <= reachKm)
     .sort((a, b) => a.off - b.off);

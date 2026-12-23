@@ -43,7 +43,7 @@ export function smooth(path: readonly Point[], km: number): Point[] {
   return even.map((_, i): Point => {
     let [lon, lat, weight] = [0, 0, 0];
     for (let k = -reach; k <= reach; k++) {
-      const w = weights[Math.abs(k)];
+      const w = weights[k < 0 ? -k : k];
       const p = sample(i + k);
       lon += p[0] * w;
       lat += p[1] * w;

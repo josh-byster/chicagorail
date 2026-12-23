@@ -27,17 +27,18 @@ test.describe('Planner continuity @phone', () => {
     await expect(page.getByRole('group', { name: 'Next train' })).toBeVisible();
     const origin = page.getByRole('button', { name: /^From / }).getByText('Chicago Union Station');
     expect(await origin.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
-    for (const label of ['Departs', 'Arrives']) {
-      const time = page.getByText(label, { exact: true }).locator('+ span');
-      expect(await time.evaluate(el => el.clientHeight <= parseFloat(getComputedStyle(el).lineHeight) + 1
-        && el.scrollWidth <= el.clientWidth + 1)).toBe(true);
-    }
+    // Both on one line, and clear of the wait
+    const [leaves, arrives, wait] = await Promise.all(
+      [/^5:50$/, /^6:\d\d PM$/, /^\d+$/].map((text) => page.getByRole('group', { name: 'Next train' }).getByRole('img', { name: text }).boundingBox())
+    );
+    expect(arrives!.y).toBe(leaves!.y);
+    expect(arrives!.x + arrives!.width).toBeLessThan(wait!.x);
   });
 
   test('switching back to cached results never fades them to blank', async ({ page }) => {
     await at(page);
     await page.goto('/?from=NBROOK&to=DEERFIELD');
-    const first = page.getByText('Train 2101');
+    const first = page.getByText('MD-N 2101');
     await expect(first).toBeVisible();
     await page.getByRole('button', { name: 'Tomorrow' }).click();
     await expect(first).toHaveCount(0);
@@ -73,7 +74,7 @@ test.describe('Planner continuity @phone', () => {
     await at(page);
     await page.goto('/?from=NBROOK&to=DEERFIELD&route=BNSF');
     await page.getByRole('button', { name: 'Show all lines' }).click();
-    await expect(page.getByText('Train 2101')).toBeVisible();
+    await expect(page.getByText('MD-N 2101')).toBeVisible();
     await expect(page).not.toHaveURL(/route=/);
   });
 });
@@ -141,6 +142,6 @@ test('a slow failed trip can be retried without losing either station', async ({
   await expect(retry).toBeVisible();
   await page.unroute('**/v1/trips?**');
   await retry.click();
-  await expect(page.getByText('Train 2101')).toBeVisible();
+  await expect(page.getByText('MD-N 2101')).toBeVisible();
   await expect(page).toHaveURL(/from=NBROOK&to=DEERFIELD/);
 });

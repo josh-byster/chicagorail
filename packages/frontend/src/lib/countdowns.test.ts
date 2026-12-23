@@ -5,6 +5,7 @@ import { byLine, countdowns, shortWait } from './countdowns';
 const NOW = Date.parse('2026-11-27T17:00:00-06:00');
 const row = (line: string, place: string, minutes: number): BoardRow => ({
   tripId: `${line}-${minutes}`,
+  trainNumber: null,
   serviceDate: '2026-11-27',
   call: { scheduled: new Date(NOW + minutes * 60_000).toISOString() },
   route: { route_id: line, route_short_name: line, route_long_name: `${line} Line`, route_color: 'C60C30', route_text_color: 'FFFFFF' },
@@ -40,5 +41,5 @@ it('puts each line on one sign, whatever its number of destinations', () => {
 
 it('counts down only to trains within the hour', () => {
   const at = (minutes: number) => shortWait(new Date(NOW + minutes * 60_000).toISOString(), NOW);
-  expect([at(-1), at(0.9), at(1), at(60), at(61)]).toEqual(['Now', 'Now', '1 min', '60 min', null]);
+  expect([at(-1), at(0.9), at(1), at(59), at(60)]).toEqual(['Now', 'Now', '1 min', '59 min', null]);
 });

@@ -8,12 +8,12 @@
 import * as maplibregl from 'maplibre-gl';
 import type { ExpressionSpecification, GeoJSONSource, LngLatBoundsLike } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
-import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 import { runKey as keyOf } from '@/lib/vehicles';
 import type { RunningTrain } from '@/types/transit';
 import { kmPerPixel, middleOf, moveMs, zoomAround } from './camera';
 import { cta, isL, withoutLines } from './cta';
-import { addMetraLayers, BACK, lieAt, ON_CTA, ON_METRA, STYLE } from './layers';
+import { addMetraLayers, BACK, lieAt, ON_CTA, ON_METRA } from './layers';
+import { STYLE, workerUrl } from './load';
 import { drawAgainIn, easeCamera, headTo, isMoving, resting, valueOf, type Tween } from './motion';
 import { nearest } from './nearest';
 import { network } from './network';
@@ -344,6 +344,9 @@ export function createMetraMap(container: HTMLElement, initialTheme: MapTheme, e
     makeRoomAt = 0;
     wake();
   });
+  // A phone takes the graphics card back from a page left in the background, and with it everything drawn.
+  // MapLibre can't put back a style whose fonts are turned off, so it's laid out afresh.
+  map.on('webglcontextrestored', () => map.setStyle(STYLE[theme], { diff: false }));
   // Lines are drawn differently from here, and trains sit on them
   let detail = detailAt(map.getZoom());
   map.on('zoom', () => {

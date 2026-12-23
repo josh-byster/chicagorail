@@ -8,7 +8,8 @@ import { Ticker } from './Ticker';
 export function Wait({ children, className }: { children: string; className?: string }) {
   const [figure, ...unit] = children.split(/\s/);
   return (
-    <span className={cn('leading-none font-semibold tracking-tight whitespace-nowrap tabular-nums', className)}>
+    // The line height goes last: a text size after it would put it back to the page's, and a third more air around the figure
+    <span className={cn('font-semibold tracking-tight whitespace-nowrap tabular-nums', className, 'leading-none')}>
       <Ticker>{figure}</Ticker>
       {unit.length > 0 && (
         <span className="text-[max(0.42em,13px)] font-medium tracking-normal text-muted-foreground"> {unit.join(' ')}</span>

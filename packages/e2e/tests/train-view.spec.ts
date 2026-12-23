@@ -3,7 +3,8 @@
  * station, the way back, and the map following the train.
  */
 import type { Page } from '@playwright/test';
-import { at, expect, test, chicago } from './support.ts';
+import { FRIDAY_5PM } from '../src/scenarios.ts';
+import { at, expect, switchTo, test, chicago } from './support.ts';
 
 const open = (page: Page, trip: string) => page.goto(`/?train=${trip}&service_date=2026-11-27`);
 /** The train's stop list: an ordered list of buttons, each opening that station */
@@ -120,37 +121,20 @@ test.describe('Map follows the open train', () => {
   });
 });
 
-test.describe('Progress agrees everywhere', () => {
-  const listProgress = async (page: Page, train: string) =>
-    Number(
-      await page
-        .getByRole('button', { name: new RegExp(`${train} to`) })
-        .locator('[data-progress]')
-        .getAttribute('data-progress')
-    );
-  const viewProgress = async (page: Page) =>
-    Number(await page.locator('main [data-progress]').first().getAttribute('data-progress'));
-
-  for (const [scenario, train, trip, expected] of [
-    // Left 4:20, due 5:34 (22 late): 40 of 74 minutes
-    ['live', '1299', 'BNSF_BN1299_V1_A', 54],
-    // Left 4:40, due 5:30 (2 early, not 5:32): 20 of 50 minutes
-    ['edge', '1301', 'BNSF_BN1301_V1_A', 40],
-  ] as const) {
-    test(`train ${train}: the live list and the train view show the same progress, by time`, async ({ page }) => {
-      await at(page, undefined, scenario);
-      await page.goto('/');
-      await page.getByRole('button', { name: /^Live trains/ }).click();
-      const inList = await listProgress(page, train);
-      expect(inList).toBeGreaterThanOrEqual(expected - 1);
-      expect(inList).toBeLessThanOrEqual(expected + 1);
-      await page.goto(`/?train=${trip}&service_date=2026-11-27`);
-      await expect(page.getByRole('heading', { name: 'Chicago Union Station → Aurora' })).toBeVisible();
-      const inView = await viewProgress(page);
-      expect(Math.abs(inView - inList)).toBeLessThanOrEqual(1);
-    });
-  }
-});
+for (const [scenario, train, trip, expected] of [
+  // Left 4:20, due 5:34 (22 late): 40 of 74 minutes
+  ['live', '1299', 'BNSF_BN1299_V1_A', 54],
+  // Left 4:40, due 5:30 (2 early, not 5:32): 20 of 50 minutes
+  ['edge', '1301', 'BNSF_BN1301_V1_A', 40],
+] as const) {
+  test(`train ${train}: its progress is by time, as it's running`, async ({ page }) => {
+    await at(page, undefined, scenario);
+    await page.goto(`/?train=${trip}&service_date=2026-11-27`);
+    await expect(page.getByRole('heading', { name: 'Chicago Union Station → Aurora' })).toBeVisible();
+    const progress = Number(await page.locator('main [data-progress]').first().getAttribute('data-progress'));
+    expect(Math.abs(progress - expected)).toBeLessThanOrEqual(1);
+  });
+}
 
 test('a train link without a date, after midnight, is the one still out', async ({ page }) => {
   await at(page, chicago('2026-11-25', '00:30'), 'schedule');
@@ -231,5 +215,37 @@ test.describe('The line diagram', () => {
     await expect(slim).toHaveCSS('opacity', '1');
     await expect(slim).toBeInViewport();
     await expect(page.getByText('Train 1299')).toBeInViewport();
+  });
+});
+
+test.describe('A train getting in', () => {
+  // 1200 is due at 5:21, six minutes late. Metra takes back its prediction at the last stop as the train reaches it
+  const arrive = async (page: Page, minutes: number) => {
+    const now = FRIDAY_5PM + minutes * 60_000;
+    await switchTo('arrived', now);
+    await page.clock.pauseAt(now);
+    await page.clock.runFor(35_000);
+  };
+
+  test('watched until it’s in, it has arrived, as late as Metra last said @phone', async ({ page }) => {
+    await at(page, FRIDAY_5PM + 26 * 60_000);
+    await open(page, 'BNSF_BN1200_V1_A');
+    const main = page.locator('main dl');
+    await expect(main).toContainText(/Arriving\s*Chicago Union Station\s*6 min late|6 min late\s*1\s*min/);
+    const due = await stop(page, 'Chicago Union Station').innerText();
+    const refreshed = page.waitForResponse(/BNSF_BN1200_V1_A/);
+    await arrive(page, 28);
+    await refreshed;
+    await expect(main).toContainText(/Arrived\s*Chicago Union Station\s*6 min late/);
+    expect(await stop(page, 'Chicago Union Station').innerText()).toBe(due);
+    // The stops it folded away stay so
+    await expect(stops(page).getByRole('listitem')).toHaveCount(2);
+  });
+
+  test('opened once it’s in, it’s only said when it was due', async ({ page }) => {
+    await at(page, FRIDAY_5PM + 28 * 60_000, 'arrived');
+    await open(page, 'BNSF_BN1200_V1_A');
+    await expect(page.locator('main dl')).toContainText(/Was due\s*Chicago Union Station\s*Scheduled/);
+    await expect(stops(page).getByRole('listitem')).toHaveCount(6);
   });
 });

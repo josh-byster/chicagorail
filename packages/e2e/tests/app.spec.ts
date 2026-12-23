@@ -17,7 +17,7 @@ test('dark mode switches and is remembered', async ({ page }) => {
 test('says where times come from', async ({ page }) => {
   await at(page);
   await page.goto('/');
-  await expect(page.getByText(/Times come from Metra’s and CTA’s GTFS feeds.*Not affiliated with/)).toBeVisible();
+  await expect(page.getByText('Data from Metra and CTA. Not affiliated with either.')).toBeVisible();
 });
 
 test('on a phone the map sits above the pane, and a station board works @phone', async ({ page }) => {
@@ -35,7 +35,7 @@ test('on a phone the live trains list opens and a train opens @phone', async ({ 
   await at(page);
   await page.goto('/');
   await page.getByRole('button', { name: /^Live trains/ }).click();
-  await page.getByRole('button', { name: /1299 to Aurora/ }).click();
+  await page.getByRole('button', { name: /Aurora.*1299/ }).click();
   await expect(page.getByRole('heading', { name: 'Chicago Union Station → Aurora' })).toBeVisible();
 });
 
@@ -125,7 +125,7 @@ test.describe('Phone sheet @phone-only', () => {
     await page.keyboard.press('ArrowDown');
     await expect(handle(page)).toHaveAttribute('aria-valuetext', 'Low');
     // Trains on the map open the same way as from the list
-    await page.getByRole('button', { name: /1299 to Aurora/ }).click();
+    await page.getByRole('button', { name: /Aurora.*1299/ }).click();
     await expect(page.getByRole('heading', { name: 'Chicago Union Station → Aurora' })).toBeVisible();
   });
 
@@ -145,7 +145,7 @@ test('plan destination first and keep the trip when toggling the map @phone', as
   await page.getByRole('option', { name: /^Deerfield/ }).click();
   await page.getByRole('combobox').fill('northb');
   await page.getByRole('option', { name: /^Northbrook/ }).click();
-  await expect(page.getByText('Train 2101')).toBeVisible();
+  await expect(page.getByText('MD-N 2101')).toBeVisible();
   const url = page.url();
   await page.getByRole('slider', { name: 'Panel height' }).or(page.getByRole('button', { name: 'Hide panel' })).focus();
   // On a phone the map's tools are out of the way until the sheet comes down
@@ -153,7 +153,7 @@ test('plan destination first and keep the trip when toggling the map @phone', as
   await page.getByRole('button', { name: 'Hide map' }).click();
   await expect(page.getByRole('region', { name: /Map of Metra/ })).toHaveCount(0);
   await expect(page).toHaveURL(url);
-  await expect(page.getByText('Train 2101')).toBeVisible();
+  await expect(page.getByText('MD-N 2101')).toBeVisible();
   await page.getByRole('button', { name: 'Show map' }).click();
   await expect(page.getByRole('region', { name: /Map of Metra/ })).toBeVisible();
   await expect(page).toHaveURL(url);

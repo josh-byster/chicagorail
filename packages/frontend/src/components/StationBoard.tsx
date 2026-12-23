@@ -3,6 +3,7 @@
  * trains a rider can catch there.
  */
 
+import { useState } from 'react';
 import { RefreshCw } from 'lucide-react';
 import { LineAlerts } from './Alerts';
 import { LBoard, LBoardLoading } from './LBoard';
@@ -48,7 +49,7 @@ export function StationBoard({
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 flex-1 flex-col gap-1.5">
           <h2 className="text-[28px] leading-[1.1] font-semibold tracking-tight text-balance">
-            {stop ? stationTitle(stop.stop_name) : '…'}
+            {stop ? stationTitle(stop.stop_name) : board.notFound ? 'Station not found' : '…'}
           </h2>
           <div className="flex min-h-5 flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
             {isToday ? <LiveStatus updatedAt={board.updatedAt} live={board.live} /> : <p>{dateLabel}</p>}
@@ -61,14 +62,7 @@ export function StationBoard({
             )}
           </div>
         </div>
-        <button
-          type="button"
-          onClick={() => board.refetch()}
-          aria-label="Refresh"
-          className="pressable -mt-1 flex size-11 shrink-0 items-center justify-center rounded-full bg-card hover:bg-accent"
-        >
-          <RefreshCw className={`size-4 ${board.isFetching ? 'motion-safe:animate-spin' : ''}`} />
-        </button>
+        <Refresh onRefresh={board.refetch} isFetching={board.isFetching} />
       </div>
 
       {lines.length > 1 || routeId ? (
@@ -89,14 +83,43 @@ export function StationBoard({
           placeHeading="Destination"
           isLoading={board.isLoading}
           isError={board.isError}
-          error={board.error}
+          error={board.notFound ? 'That station is not in the current schedule. An old link can stop working.' : board.error}
+          onRetry={board.notFound ? undefined : board.refetch}
+          isRetrying={board.isFetching}
           emptyMessage={
-            isToday ? 'No more departures from this station today' : 'No departures from this station that day'
+            `${isToday ? 'No more departures' : 'No departures'} ${
+              // Only the chosen line's are missing
+              routeId && lines.length > 0 ? 'on this line' : 'from this station'
+            } ${isToday ? 'today' : 'that day'}`
           }
           isToday={isToday}
           contextSearch={contextSearch}
         />
       )}
     </section>
+  );
+}
+
+/** Turns while it does what it was pressed for, to the end of a turn; the board refreshing by itself isn't worth a look */
+export function Refresh({ onRefresh, isFetching }: { onRefresh: () => void; isFetching: boolean }) {
+  const [turning, setTurning] = useState(false);
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        setTurning(true);
+        onRefresh();
+      }}
+      aria-label="Refresh"
+      className="pressable -mt-1 flex size-11 shrink-0 items-center justify-center rounded-full bg-card outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50"
+    >
+      <RefreshCw
+        data-turning={turning}
+        className={`size-4 ${turning ? 'motion-safe:animate-[spin_700ms_linear_infinite]' : ''}`}
+        onAnimationIteration={() => {
+          if (!isFetching) setTurning(false);
+        }}
+      />
+    </button>
   );
 }

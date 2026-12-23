@@ -3,6 +3,25 @@
 @import "shadcn/tailwind.css";
 @import "@fontsource-variable/inter";
 
+/* Stands in for Inter until it's there, stretched to take the same room, so nothing moves when it comes */
+@font-face {
+  font-family: 'Inter Fallback';
+  font-weight: 100 500;
+  src: local('Arial'), local('Roboto'), local('Liberation Sans');
+  size-adjust: 105%;
+  ascent-override: 92.3%;
+  descent-override: 23%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: 'Inter Fallback';
+  font-weight: 501 900;
+  src: local('Arial Bold'), local('Roboto Bold'), local('Liberation Sans Bold');
+  ascent-override: 96.9%;
+  descent-override: 24.1%;
+  line-gap-override: 0%;
+}
+
 @custom-variant dark (&:is(.dark *));
 
 /* The panel sits beside the map rather than over it as a sheet: BESIDE in pages/Home.tsx */
@@ -13,7 +32,7 @@
 }
 
 @theme inline {
-  --font-sans: 'Inter Variable', sans-serif;
+  --font-sans: 'Inter Variable', 'Inter Fallback', sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, monospace;
   --color-success: var(--success);
   --color-map-ground: var(--map-ground);
@@ -96,7 +115,7 @@
   --muted-foreground: #626269;
   --accent: #e9e9ec;
   --accent-foreground: #18181b;
-  --destructive: oklch(0.577 0.245 27.325);
+  --destructive: oklch(0.525 0.215 27.325);
   --border: rgb(0 0 0 / 9%);
   --input: rgb(0 0 0 / 12%);
   --ring: #888891;
@@ -309,6 +328,8 @@
 .maplibregl-map .maplibregl-ctrl.maplibregl-ctrl-attrib {
   background: var(--glass);
   color: var(--foreground);
+  /* One line on a phone, rather than two over the map */
+  font-size: 11px;
 }
 
 .maplibregl-map .maplibregl-ctrl-attrib a {
@@ -472,6 +493,10 @@
   .run-dot {
     animation: run-dot 700ms var(--ease-out);
   }
+  /* Already seen on the way in */
+  .screen[data-way='back'] :is(.run-fill, .run-dot) {
+    animation: none;
+  }
 }
 @keyframes run-fill {
   from {
@@ -495,6 +520,13 @@
     translate: var(--from, 40px) 0;
   }
 }
+/* Nothing is picked out for a finger until something is typed, when the first match is what Go opens */
+@media (pointer: coarse) {
+  [cmdk-list][data-browsing='true'] [cmdk-item][data-selected='true']:not(:active) {
+    background: none;
+  }
+}
+
 @keyframes unfold {
   from {
     opacity: 0;

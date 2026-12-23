@@ -34,10 +34,11 @@ export function secondsAgo(timestamp: number, now: number = Date.now()): number 
   return Math.max(0, Math.round((now - timestamp) / 1000));
 }
 
-/** "12s ago" / "3m ago" */
+/** "12s ago" / "3m ago" / "2h ago" */
 export function formatAgo(seconds: number): string {
   if (seconds < 60) return `${seconds}s ago`;
-  return `${Math.floor(seconds / 60)}m ago`;
+  if (seconds < 3600) return `${Math.floor(seconds / 60)}m ago`;
+  return `${Math.floor(seconds / 3600)}h ago`;
 }
 
 /** "Now" / "in 4 min" / "in 1 hr 5 min" until the given time */

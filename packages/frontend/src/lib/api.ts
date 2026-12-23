@@ -27,6 +27,7 @@ import { API_CONFIG } from '@/config';
 import { ApiError, NetworkError, logger } from '@/shared/lib';
 import { cta, isL } from '@/map/cta';
 import { chicagoToday } from './time';
+import { runKey } from './vehicles';
 
 type Schemas = components['schemas'];
 
@@ -141,6 +142,7 @@ const toAlerts = (alerts: readonly Schemas['Alert'][]): Alert[] => alerts.map(({
 
 const toBoardRow = (e: Schemas['StopEvent']): BoardRow => ({
   tripId: e.trip.trip_id,
+  trainNumber: e.trip.short_name,
   serviceDate: e.service_date,
   call: toCall(e, e.route),
   route: toRoute(e.route),
@@ -277,12 +279,6 @@ class ApiClient {
     };
   }
 
-  /** When the schedule being served was loaded */
-  async getScheduleLoadedAt(options?: RequestOptions): Promise<string> {
-    const data = await call(() => client.GET('/v1/feed', { signal: options?.signal }));
-    return data.schedule.loaded_at;
-  }
-
   /** Everything Metra, or CTA about the L, is saying about its service right now; about particular trains first */
   async getAlerts(agency: Schemas['Agency'], options?: RequestOptions): Promise<ServiceAlert[]> {
     const data = await call(() => client.GET('/v1/alerts', { params: { query: { agency } }, signal: options?.signal }));
@@ -298,7 +294,12 @@ class ApiClient {
   /** Every train Metra, or CTA on the L, is reporting a position for right now */
   async getVehicles(agency: Schemas['Agency'], options?: RequestOptions): Promise<RunningTrain[]> {
     const data = await call(() => client.GET('/v1/vehicles', { params: { query: { agency } }, signal: options?.signal }));
-    return data.vehicles.map(toRunningTrain);
+    // Two units can report one train (one at each end, or a stray): it's still one train, where its own page says it is
+    const trains = new Map<string, RunningTrain>();
+    for (const train of data.vehicles.map(toRunningTrain)) {
+      if (!trains.has(runKey(train))) trains.set(runKey(train), train);
+    }
+    return [...trains.values()];
   }
 
   /**

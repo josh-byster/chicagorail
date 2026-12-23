@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { isL } from '@/map/cta';
+import { loadMap } from '@/map/load';
 import { holdKeyboard } from '@/lib/keyboard';
 import { chooseMap, mapChosen } from '@/lib/mapChoice';
 import { setDark, useDark } from '@/lib/theme';
@@ -18,6 +19,7 @@ import { StationBoard } from '@/components/StationBoard';
 import { ServiceAlerts } from '@/components/Alerts';
 import { LiveNow, SearchBar, WaysIn } from '@/components/EntryPoints';
 import { Footer } from '@/components/Footer';
+import { LoadError } from '@/components/LoadError';
 import { MapTools, PanelToggle, Wordmark } from '@/components/MapControls';
 import { TripTicket } from '@/components/TripTicket';
 import { Button } from '@/components/ui/button';
@@ -29,13 +31,14 @@ import type { RunningTrain, Stop } from '@/types/transit';
 import type { EntryPoint } from '@/lib/links';
 import { bySoonestArrival, defaultInbound, runKey } from '@/lib/vehicles';
 import { TrainView } from '@/components/TrainView';
+import { hasPassed } from '@/lib/trainInfo';
 import { useTripDetails } from '@/hooks/useTripDetails';
 import { useVehicles } from '@/hooks/useVehicles';
 import { TripsResults } from '@/components/TripsResults';
 import { BottomSheet, type BottomSheetHandle } from '@/components/BottomSheet';
 import { useStop } from '@/hooks/useStop';
 import { useHomeQuestion } from '@/hooks/useHomeQuestion';
-import type { StationField } from '@/lib/homeQuestion';
+import type { Screen, StationField } from '@/lib/homeQuestion';
 import { dayOf } from '@/lib/serviceDay';
 import { useSEO } from '@/hooks/useSEO';
 import { useFlip } from '@/hooks/useFlip';
@@ -52,7 +55,17 @@ function useMediaQuery(query: string) {
   return matches;
 }
 
-const LiveMap = lazy(() => import('@/components/LiveMap'));
+/** What a screen reader calls each screen as it opens */
+const PANE_NAMES: Record<Screen['kind'], string> = {
+  start: 'Start page',
+  live: 'Live trains',
+  asking: 'Station search',
+  board: 'Station trains',
+  trip: 'Trip',
+  train: 'Train details',
+};
+
+const LiveMap = lazy(loadMap);
 
 /** Room for the panel beside the map: tablets and up, and a phone on its side. The `beside:` variant in index.css is the same */
 const BESIDE = '(min-width: 700px), (min-width: 560px) and (max-height: 500px)';
@@ -86,10 +99,11 @@ export function Home() {
   };
   /** Large screens: the panel can be put away to see the whole map */
   const [panelOpen, setPanelOpen] = useState(true);
-  const { vehicles } = useVehicles(
+  const liveTrains = useVehicles(
     'metra',
     mapOpen || exploring || kind === 'live' || question.entry === 'station'
   );
+  const { vehicles } = liveTrains;
   // The L's are only on the map: there are too many to list, and its riders look for a station
   const { vehicles: lTrains } = useVehicles('cta', mapOpen);
   const mapped = useMemo(() => [...vehicles, ...lTrains], [vehicles, lTrains]);
@@ -119,6 +133,7 @@ export function Home() {
   const railroad = isL(fromId) ? 'CTA L' : 'Metra';
   useSEO(
     useMemo(() => {
+      if (trainId) return null;
       if (showTrips && fromStop && toStop) {
         return {
           title: `${fromStop.stop_name} to ${toStop.stop_name} - ${railroad} Schedule`,
@@ -132,7 +147,7 @@ export function Home() {
         };
       }
       return {};
-    }, [showTrips, showBoard, fromStop, toStop, railroad])
+    }, [trainId, showTrips, showBoard, fromStop, toStop, railroad])
   );
 
   const goBackRef = useRef(goBack);
@@ -153,6 +168,16 @@ export function Home() {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [exploring]);
+
+  // What was tapped went with its screen: put focus on the new one, so the keyboard and a screen reader go on from there
+  const focusedOn = useRef(kind);
+  useEffect(() => {
+    if (focusedOn.current === kind) return;
+    focusedOn.current = kind;
+    if (document.activeElement && document.activeElement !== document.body) return;
+    document.querySelector<HTMLElement>('[data-pane]')?.focus({ preventScroll: true });
+  }, [kind]);
+  const paneProps = { 'data-pane': true, tabIndex: -1, role: 'group', 'aria-label': PANE_NAMES[kind] };
 
   // Back at the start with the sheet still up from an answer: down to where it shows the map again
   const settledAt = useRef(kind);
@@ -250,7 +275,7 @@ export function Home() {
   const start = (
     <div data-way={way ?? undefined} className="screen flex min-h-full flex-col">
       {!mapOpen && (
-        <header className="mx-auto flex min-h-16 w-full max-w-[1080px] items-center gap-1 px-3 sm:px-6">
+        <header className="mx-auto flex min-h-16 w-full max-w-[1080px] items-center gap-1 pr-3 pl-5 sm:px-6">
           <Wordmark className="mr-auto" />
           {mapToggle}
           <Button
@@ -327,6 +352,7 @@ export function Home() {
   // Trains in service, the live way in
   const live = (
     <LiveList
+      {...liveTrains}
       inbound={inbound}
       onInboundChange={setInbound}
       towardDowntown={towardDowntown}
@@ -339,10 +365,9 @@ export function Home() {
   const { data: openTrip } = useTripDetails(trainId, serviceDate ?? undefined);
   const tripStops = useMemo(() => {
     if (!openTrip) return [];
-    const { state, stop_index } = openTrip.progress;
     return openTrip.stops.map((stop, index) => ({
       id: stop.stop.stop_id,
-      passed: state === 'running' && stop_index !== null && index < stop_index,
+      passed: hasPassed(openTrip.progress, index),
     }));
   }, [openTrip]);
 
@@ -366,7 +391,7 @@ export function Home() {
       onClick={goBack}
       aria-label="Back"
       title="Back (Esc)"
-      className="pressable glass flex size-11 shrink-0 items-center justify-center rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+      className="pressable flex size-11 shrink-0 items-center justify-center rounded-full bg-card outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50"
     >
       <ArrowLeft className="size-5" />
     </button>
@@ -394,7 +419,7 @@ export function Home() {
             type="button"
             onClick={goBack}
             title="Back (Esc)"
-            className="pressable -ml-1 flex h-11 shrink-0 items-center gap-2 rounded-full pr-4 pl-2.5 text-[15px] font-medium outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50"
+            className="pressable -ml-2.5 flex h-11 shrink-0 items-center gap-2 rounded-full pr-4 pl-2.5 text-[15px] font-medium outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50"
           >
             <ArrowLeft className="size-5" />
             Back
@@ -439,6 +464,7 @@ export function Home() {
                   if (asking) goBack();
                   else setEditing(null);
                 }}
+                canCancel={!asking}
               />
             ) : (
               <>
@@ -460,7 +486,7 @@ export function Home() {
 
   if (!mapOpen) {
     return (
-      <div key={kind} ref={scroller} data-pane className="h-dvh overflow-x-hidden overflow-y-auto bg-background">
+      <div key={kind} ref={scroller} {...paneProps} className="h-dvh overflow-x-hidden overflow-y-auto bg-background outline-none">
         <div className={cn('relative', exploring ? 'h-full' : 'mx-auto max-w-2xl pb-10')}>{pane}</div>
       </div>
     );
@@ -487,7 +513,7 @@ export function Home() {
       </ErrorBoundary>
       <div
         className={cn(
-          'pointer-events-none absolute top-2.5 right-0 flex justify-start px-2.5 transition-[left,opacity] duration-(--t-move) motion-reduce:transition-none beside:justify-center',
+          'pointer-events-none absolute top-2.5 right-0 flex justify-start px-2.5 transition-[left,opacity] duration-(--t-move) ease-(--ease-move) motion-reduce:transition-none beside:justify-center',
           // No room for it over the sheet on a short screen
           !large && window.innerHeight - sheetHeight < 60 && 'opacity-0'
         )}
@@ -514,14 +540,14 @@ export function Home() {
             <div
               key={kind}
               ref={scroller}
-              data-pane
-              className="no-scrollbar relative h-full overflow-x-hidden overflow-y-auto rounded-[inherit]"
+              {...paneProps}
+              className="no-scrollbar relative h-full overflow-x-hidden overflow-y-auto rounded-[inherit] outline-none"
             >
               {pane}
             </div>
           </div>
           <div
-            className="absolute top-2.5 z-10 transition-[left] duration-300 motion-reduce:transition-none"
+            className="absolute top-2.5 z-10 transition-[left] duration-(--t-move) ease-(--ease-move) motion-reduce:transition-none"
             style={{ left: inset.left + PANEL.gap }}
           >
             <PanelToggle open={panelOpen} onToggle={() => setPanelOpen(!panelOpen)} />
@@ -534,6 +560,7 @@ export function Home() {
           initial={exploring ? 1 : 2}
           contentKey={kind}
           scroller={scroller}
+          pane={paneProps}
         >
           <div className={cn('relative', exploring && 'h-full')}>{pane}</div>
         </BottomSheet>
@@ -542,7 +569,7 @@ export function Home() {
   );
 }
 
-interface LiveListProps {
+interface LiveListProps extends Omit<ReturnType<typeof useVehicles>, 'vehicles'> {
   inbound: boolean;
   onInboundChange: (inbound: boolean) => void;
   towardDowntown: RunningTrain[];
@@ -551,7 +578,17 @@ interface LiveListProps {
 }
 
 /** Every train running, one direction at a time, soonest to arrive first */
-function LiveList({ inbound, onInboundChange, towardDowntown, awayFromDowntown, onOpenTrain }: LiveListProps) {
+function LiveList({
+  inbound,
+  onInboundChange,
+  towardDowntown,
+  awayFromDowntown,
+  onOpenTrain,
+  isLoading,
+  error,
+  isFetching,
+  retry,
+}: LiveListProps) {
   const [routeId, setRouteId] = useState<string>();
   const list = useFlip<HTMLUListElement>();
   const trains = inbound ? towardDowntown : awayFromDowntown;
@@ -564,7 +601,11 @@ function LiveList({ inbound, onInboundChange, towardDowntown, awayFromDowntown, 
   return (
     <section className="flex flex-col gap-4">
       <h1 className="flex items-center gap-2.5 text-[28px] leading-tight font-semibold tracking-tight">Live trains</h1>
-      {total === 0 ? (
+      {isLoading ? (
+        <LiveListLoading />
+      ) : error ? (
+        <LoadError message={error} onRetry={retry} isRetrying={isFetching} />
+      ) : total === 0 ? (
         <p className="text-sm text-muted-foreground">No live trains right now.</p>
       ) : (
         <>
@@ -586,5 +627,27 @@ function LiveList({ inbound, onInboundChange, towardDowntown, awayFromDowntown, 
         </>
       )}
     </section>
+  );
+}
+
+/** The same shape as the list: which way, which line, then the trains */
+function LiveListLoading() {
+  return (
+    <div role="status" aria-label="Finding live trains" className="trip-loading flex flex-col gap-4">
+      <div className="h-11 rounded-full bg-card" />
+      <div className="h-9 w-2/3 rounded-full bg-card" />
+      <div>
+        {[20, 26, 18, 32, 22].map((width, i) => (
+          <div key={i} className="flex h-16 items-center gap-3.5">
+            <span className="h-11 w-1 rounded-full bg-muted" />
+            <span className="flex flex-1 flex-col gap-2">
+              <span className="h-4 rounded bg-muted" style={{ width: `${width * 4}px` }} />
+              <span className="h-3 w-40 rounded bg-muted" />
+            </span>
+            <span className="h-4 w-10 mt-3 self-start rounded bg-muted" />
+          </div>
+        ))}
+      </div>
+    </div>
   );
 }

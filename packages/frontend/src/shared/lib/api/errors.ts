@@ -42,6 +42,12 @@ function isApiError(error: unknown): error is ApiError {
 }
 
 /**
+ * The question itself was wrong (no such station, no such train), so asking it again gets the same answer
+ */
+export const isRefusal = (error: unknown): boolean =>
+  error instanceof ApiError && error.status >= 400 && error.status < 500 && error.status !== 408 && error.status !== 429;
+
+/**
  * Type guard to check if an error is a NetworkError
  */
 function isNetworkError(error: unknown): error is NetworkError {
@@ -53,10 +59,11 @@ function isNetworkError(error: unknown): error is NetworkError {
  */
 export function getErrorMessage(error: unknown): string {
   if (isApiError(error)) {
+    if (error.status >= 500 || error.status === 429) return 'Chicago Rail isn’t answering right now. Try again in a moment.';
     return error.message;
   }
   if (isNetworkError(error)) {
-    return 'Unable to connect. Please check your internet connection.';
+    return 'Can’t connect. Check your internet connection and try again.';
   }
   // Anything else is a bug or an answer we couldn't read: don't show its internals
   return 'Something went wrong loading this. Try again in a moment.';

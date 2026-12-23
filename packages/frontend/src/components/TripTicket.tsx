@@ -3,9 +3,10 @@ import { ArrowRight, CalendarDays, ChevronDown } from 'lucide-react';
 import { format } from 'date-fns';
 import { chicagoToday } from '@/lib/time';
 import { calendarDate } from '@/lib/serviceDay';
+import { useCalendarReady } from '@/hooks/useCalendarReady';
 import { Button } from './ui/button';
 import { Card, CardFooter, CardHeader } from './ui/card';
-import { Calendar } from './ui/calendar';
+import { DayCalendar } from './DayCalendar';
 import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
 import { TripFields } from './TripPlanner';
 import type { EntryPoint } from '@/lib/links';
@@ -61,7 +62,7 @@ interface TripTicketProps {
 
 export function TripTicket({ selectedDate, isToday, isTomorrow, onDateChange, onEnter }: TripTicketProps) {
   const [open, setOpen] = useState(false);
-  const today = calendarDate(chicagoToday());
+  useCalendarReady();
   return (
     <Card className="overflow-hidden">
       <CardHeader className="h-16 py-0 pr-0 sm:px-4 sm:pr-0">
@@ -85,12 +86,9 @@ export function TripTicket({ selectedDate, isToday, isTomorrow, onDateChange, on
             </Button>
           </PopoverTrigger>
           <PopoverContent align="start" className="w-auto p-0">
-            <Calendar
-              mode="single"
+            <DayCalendar
               selected={selectedDate}
-              defaultMonth={selectedDate}
-              startMonth={today}
-              disabled={{ before: today }}
+              first={calendarDate(chicagoToday())}
               onSelect={(date) => {
                 if (date) onDateChange(date);
                 setOpen(false);

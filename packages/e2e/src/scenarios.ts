@@ -8,7 +8,7 @@ import { Realtime, Time } from "@chicagorail/transit";
 import { Option, Schema } from "effect";
 import { byId, callsOf, coordinates, routeId, serviceDate, stopId, tripId } from "./feed.ts";
 
-export const SCENARIOS = ["live", "schedule", "empty", "edge", "midnight", "l"] as const;
+export const SCENARIOS = ["live", "schedule", "empty", "edge", "midnight", "l", "arrived"] as const;
 export type Scenario = (typeof SCENARIOS)[number];
 export const isScenario = Schema.is(Schema.Literals(SCENARIOS));
 
@@ -48,6 +48,9 @@ const LIVE: ReadonlyArray<Running> = [
   { trip: "MD-N_MN2101_V1_A", between: [2, 0.5], delay: 180 }, // Western Ave → Glenview, 3 min late
   { trip: "MD-N_MN2100_V1_A", between: [4, 0.05], delay: 0 }, // just leaving Glenview
 ];
+
+/** 1200 standing at Union Station, where Metra has nothing more to say of when it gets in */
+const ARRIVED: ReadonlyArray<Running> = [{ trip: "BNSF_BN1200_V1_A", between: [6, 0], silent: true }];
 
 const CANCELED = ["BNSF_BN1303_V1_A"];
 
@@ -154,6 +157,8 @@ export const snapshotFor = (scenario: Scenario, now: number): Option.Option<Real
       return Option.some(Realtime.emptySnapshot(fetchedAt));
     case "live":
       return Option.some(snapshotOf(LIVE, now, CANCELED));
+    case "arrived":
+      return Option.some(snapshotOf(ARRIVED, now));
     case "midnight":
       return Option.some(snapshotOf(MIDNIGHT, now));
     case "edge": {

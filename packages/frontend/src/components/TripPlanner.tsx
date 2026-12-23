@@ -6,13 +6,14 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { ArrowLeftRight, ArrowRight, ArrowUpDown, CalendarDays, ChevronDown, CircleDot, MapPin, X } from 'lucide-react';
 import { format } from 'date-fns';
-import { Calendar } from '@/components/ui/calendar';
+import { DayCalendar } from '@/components/DayCalendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { StatusText } from '@/components/Realtime';
-import { RouteMark } from '@/components/RouteBadge';
-import { RunBar } from '@/components/RunBar';
+import { LineBar } from '@/components/RouteBadge';
 import { LineBars } from '@/components/LineBars';
 import { Ticker } from '@/components/Ticker';
+import { useAhead } from '@/hooks/useAhead';
+import { useCalendarReady } from '@/hooks/useCalendarReady';
 import { useNow } from '@/hooks/useNow';
 import { useStationPicker, type StationField } from '@/hooks/useStationPicker';
 import { APP_CONFIG } from '@/config';
@@ -21,8 +22,7 @@ import { cn } from '@/lib/utils';
 import { numberOf } from '@/lib/vehicles';
 import { calendarDate, tomorrow } from '@/lib/serviceDay';
 import { chicagoToday, formatClock, relativeDeparture } from '@/lib/time';
-import { expected, expectedMs, isShifted } from '@/lib/liveTime';
-import { journeyFraction } from '@/lib/trainInfo';
+import { expected, isOverdue } from '@/lib/liveTime';
 import type { RunningTrain, Stop } from '@/types/transit';
 
 interface TripFieldsProps {
@@ -153,7 +153,7 @@ function TripForm({ fromStop, toStop, onClearFrom, onClearTo, onSwap, onEdit }: 
         type="button"
         onClick={onSwap}
         aria-label="Swap origin and destination"
-        className="ticket-swap absolute top-1/2 right-10 flex size-9 -translate-y-1/2 items-center justify-center rounded-full border bg-popover hover:enabled:bg-accent disabled:text-muted-foreground"
+        className="ticket-swap absolute top-1/2 right-10 flex size-9 -translate-y-1/2 items-center justify-center rounded-full border bg-popover hover:enabled:bg-accent active:enabled:bg-accent disabled:text-muted-foreground"
       >
         <ArrowUpDown className="size-4" />
       </button>
@@ -170,6 +170,7 @@ interface DateChooserProps {
 
 /** Today / Tomorrow / a date from the calendar */
 export function DateChooser({ selectedDate, isToday, isTomorrow, onDateChange }: DateChooserProps) {
+  const ahead = useAhead();
   return (
     // Up against the question above it
     <div role="group" aria-label="Date" className="relative -mt-2 grid h-9 grid-cols-3 rounded-full bg-card p-0.5">
@@ -178,10 +179,10 @@ export function DateChooser({ selectedDate, isToday, isTomorrow, onDateChange }:
         className="absolute inset-y-0.5 left-0.5 w-[calc((100%-4px)/3)] rounded-full bg-popover ring-1 ring-border transition-[translate] duration-(--t-move) ease-(--ease-move) motion-reduce:transition-none dark:bg-secondary"
         style={{ translate: `${(isToday ? 0 : isTomorrow ? 1 : 2) * 100}% 0` }}
       />
-      <Segment active={isToday} onClick={() => onDateChange(calendarDate(chicagoToday()))}>
+      <Segment active={isToday} {...ahead({ type: 'setDate', date: chicagoToday() })} onClick={() => onDateChange(calendarDate(chicagoToday()))}>
         Today
       </Segment>
-      <Segment active={isTomorrow} onClick={() => onDateChange(calendarDate(tomorrow()))}>
+      <Segment active={isTomorrow} {...ahead({ type: 'setDate', date: tomorrow() })} onClick={() => onDateChange(calendarDate(tomorrow()))}>
         Tomorrow
       </Segment>
       <DateSegment selectedDate={selectedDate} isPreset={isToday || isTomorrow} onDateChange={onDateChange} />
@@ -208,7 +209,7 @@ function StationField({ label, icon, stop, placeholder, onOpen, onClear, clearLa
         type="button"
         onClick={onOpen}
         className={cn(
-          'flex h-[54px] w-full items-center gap-2.5 rounded-2xl bg-foreground/[0.06] pl-4 text-left text-[15px] transition-colors hover:bg-foreground/10 focus-visible:outline-2 focus-visible:outline-ring',
+          'flex h-[54px] w-full items-center gap-2.5 rounded-2xl bg-foreground/[0.06] pl-4 text-left text-[15px] transition-colors hover:bg-foreground/10 active:bg-foreground/10 focus-visible:outline-2 focus-visible:outline-ring',
           stop ? 'pr-12' : 'pr-4'
         )}
       >
@@ -229,7 +230,7 @@ function StationField({ label, icon, stop, placeholder, onOpen, onClear, clearLa
           type="button"
           onClick={onClear}
           aria-label={clearLabel}
-          className="absolute top-1/2 right-2.5 flex size-8 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
+          className="absolute top-1/2 right-2.5 flex size-8 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent active:bg-accent hover:text-accent-foreground"
         >
           <X className="size-4" />
         </button>
@@ -262,6 +263,7 @@ interface DateSegmentProps {
 
 function DateSegment({ selectedDate, isPreset, onDateChange }: DateSegmentProps) {
   const [open, setOpen] = useState(false);
+  useCalendarReady();
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -271,13 +273,11 @@ function DateSegment({ selectedDate, isPreset, onDateChange }: DateSegmentProps)
           {isPreset ? 'Date' : format(selectedDate, APP_CONFIG.dateFormats.datePicker)}
         </Segment>
       </PopoverTrigger>
-      <PopoverContent className="w-auto overflow-hidden p-0" align="start">
-        <Calendar
-          mode="single"
+      <PopoverContent className="w-auto p-0" align="start">
+        <DayCalendar
           selected={selectedDate}
-          captionLayout="dropdown"
-          disabled={{ before: calendarDate(chicagoToday()) }}
-          startMonth={calendarDate(chicagoToday())}
+          first={calendarDate(chicagoToday())}
+          dropdown
           onSelect={(date) => {
             onDateChange(date);
             setOpen(false);
@@ -288,14 +288,16 @@ function DateSegment({ selectedDate, isPreset, onDateChange }: DateSegmentProps)
   );
 }
 
-/** A running train: its line, number, destination, next stop and how it's running */
+/** A running train, which opens */
 export function TrainRow({ v, active, onSelect }: { v: RunningTrain; active: boolean; onSelect: (v: RunningTrain) => void }) {
+  const ahead = useAhead();
   return (
     <button
       type="button"
+      {...ahead({ type: 'openTrain', tripId: v.trip_id, serviceDate: v.service_date })}
       onClick={() => onSelect(v)}
       className={cn(
-        'pressable flex w-full items-start gap-3 rounded-2xl px-2 py-3 text-left outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50',
+        'pressable flex w-full items-center gap-3.5 rounded-2xl px-2 py-2.5 text-left outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50',
         active && 'bg-accent'
       )}
     >
@@ -304,44 +306,41 @@ export function TrainRow({ v, active, onSelect }: { v: RunningTrain; active: boo
   );
 }
 
+/**
+ * Where a train is going, when it gets there, and where it is now. Its line is the bar's colour and
+ * nothing else is coloured unless it's late: a screenful of these is read by going down it.
+ */
 export function TrainRowContent({ v }: { v: RunningTrain }) {
   const now = useNow();
   const { next } = v;
   const arrives = expected(v.arrives);
-  const nextIn = next ? relativeDeparture(expected(next), now) : null;
-  // By time, the same way as the train view's bar
-  const progress = journeyFraction(expectedMs(v.departs), expectedMs(v.arrives), now);
+  const overdue = next && isOverdue(next, now);
+  const nextIn = next && (overdue ? `due ${formatClock(expected(next))}` : relativeDeparture(expected(next), now));
+  // How late it gets in, which is the time shown; how late it is now only when that isn't known
+  const running = v.arrives.realtime ?? next?.realtime;
   return (
     <>
-      <span className="flex min-w-0 flex-1 flex-col leading-tight">
-        <span className="flex items-baseline gap-3">
-          <span className="min-w-0 flex-1 truncate text-[15px]">
-            <span className="font-semibold tabular-nums">{numberOf(v)}</span>
-            <span className="text-muted-foreground"> to </span>
-            <span className="font-semibold">{v.headsign}</span>
-          </span>
-          {/* Arrival at its last stop (predicted when Metra has a prediction) */}
-          <span className="shrink-0 text-[15px] font-semibold tabular-nums" title={`Arrives ${formatClock(arrives)}`}>
+      <LineBar route={v.route} />
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span className="flex items-baseline gap-3 text-[17px] leading-6 font-semibold tracking-tight">
+          <span className="min-w-0 flex-1 truncate">{v.headsign}</span>
+          <span className="shrink-0 tabular-nums" title={`Arrives ${formatClock(arrives)}`}>
             <span className="sr-only">arrives </span>
-            {isShifted(v.arrives) && (
-              <s className="mr-1.5 text-[13px] font-normal text-muted-foreground">{formatClock(v.arrives.scheduled)}</s>
-            )}
             <Ticker>{formatClock(arrives)}</Ticker>
           </span>
         </span>
-        <RunBar className="mt-2 mb-1.5" fraction={progress} color={`#${v.route.route_color}`} />
-        <span className="flex items-baseline gap-3 text-[13px] text-muted-foreground">
+        <span className="flex items-baseline gap-3 text-[13px] leading-5 text-muted-foreground">
           <span className="min-w-0 flex-1 truncate">
-            <RouteMark route={v.route} className="mr-1.5 inline-block align-[-1.5px]" />
-            {v.route.route_short_name}
+            {v.route.route_short_name} {numberOf(v)}
             {next && (
               <>
                 {' · '}
-                {next.isLast ? 'Arriving' : next.name} <Ticker>{nextIn === 'Now' ? 'now' : nextIn!}</Ticker>
+                {next.isLast ? (overdue ? 'Arrival' : 'Arriving') : next.name}
+                {overdue && !next.isLast && ','} <Ticker>{nextIn === 'Now' ? 'now' : nextIn!}</Ticker>
               </>
             )}
           </span>
-          {next?.realtime ? <StatusText realtime={next.realtime} /> : next && !next.live && <span>Scheduled</span>}
+          {running?.status === 'late' && <StatusText realtime={running} />}
         </span>
       </span>
     </>
