@@ -77,6 +77,23 @@ private func minutes(_ minutes: Double) -> String { now.adding(minutes: minutes)
         #expect(read(try await board(event("1", minutes(-1)), event("2", minutes(300)))) == [["Howard", "10:00 PM", nil]])
     }
 
+    /// The few that turn short, hours before they run: "Racine 10:00 PM" beside "Forest Park 3 min"
+    @Test func leavesOutAPlaceHoursOffWhenAnotherTheSameWayIsSoon() async throws {
+        let board = try await board(
+            event("1", on: "Blue", to: "Forest Park", minutes(3)), event("2", on: "Blue", to: "O'Hare", minutes(59), way: 1),
+            event("3", on: "Blue", to: "Racine", minutes(60)), event("4", on: "Blue", to: "Jefferson Park", minutes(300), way: 1)
+        )
+        #expect(read(board) == [["Forest Park", "3 min", nil], ["O'Hare", "59 min", nil]])
+    }
+
+    @Test func keepsAPlaceHoursOffWhenNothingElseGoesThatWay() async throws {
+        let board = try await board(
+            event("1", on: "Brn", to: "Kimball", minutes(3)), event("2", on: "Brn", to: "Loop", minutes(300)),
+            event("3", on: "P", to: "Howard", minutes(300), way: 1), event("4", on: "Red", to: "95th", minutes(4), way: 1)
+        )
+        #expect(read(board).map { $0[0] } == ["Kimball", "Loop", "Howard", "95th"])
+    }
+
     @Test func keepsLinesToTheSamePlaceApart() async throws {
         let board = try await board(event("1", on: "P", to: "Loop", minutes(2)), event("2", on: "Brn", to: "Loop", minutes(3)))
         #expect(board.countdowns(now: now).map(\.line.id) == ["Brn", "P"])

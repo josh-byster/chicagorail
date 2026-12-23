@@ -9,6 +9,8 @@ public struct Train: Hashable, Sendable {
     public let headsign: String
     /// Nil on the L, whose lines run through downtown
     public let direction: Direction?
+    /// Which way along its line, 0 or 1: all the L says about it
+    let directionID: Int?
     public let origin: StationRef
     public let destination: StationRef
 
@@ -23,6 +25,7 @@ extension Train: Decodable {
     enum CodingKeys: String, CodingKey, CaseIterable {
         case tripID = "trip_id"
         case number = "short_name"
+        case directionID = "direction_id"
         case headsign, direction, origin, destination
     }
 
@@ -32,6 +35,7 @@ extension Train: Decodable {
         number = try values.decodeIfPresent(String.self, forKey: .number)
         headsign = try values.decode(String.self, forKey: .headsign)
         direction = try values.decodeIfPresent(String.self, forKey: .direction).flatMap(Direction.init(rawValue:))
+        directionID = try values.decodeIfPresent(Int.self, forKey: .directionID)
         origin = try values.decode(StationRef.self, forKey: .origin)
         destination = try values.decode(StationRef.self, forKey: .destination)
     }

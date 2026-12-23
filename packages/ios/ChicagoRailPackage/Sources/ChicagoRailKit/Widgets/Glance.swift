@@ -81,6 +81,8 @@ public struct GlanceTrain: Codable, Hashable, Sendable, Identifiable {
     /// Where it says it's going
     public let destination: String
     public let direction: Direction?
+    /// Which way along its line, for the L
+    let directionID: Int?
     /// Where the rider gets on. Off when they can't take it, even if the trouble is where they'd get off.
     public let timing: Timing
     /// Where they get off, on a trip
@@ -95,6 +97,7 @@ public struct GlanceTrain: Codable, Hashable, Sendable, Identifiable {
         isL = departure.line.isL
         destination = departure.train.headsign
         direction = departure.train.direction
+        directionID = departure.train.directionID
         timing = departure.timing
         arrival = nil
     }
@@ -106,13 +109,14 @@ public struct GlanceTrain: Codable, Hashable, Sendable, Identifiable {
         isL = trip.line.isL
         destination = trip.train.headsign
         direction = trip.train.direction
+        directionID = trip.train.directionID
         timing = Timing(scheduled: trip.departure.scheduled, expected: trip.departure.expected, status: trip.status)
         arrival = trip.arrival
     }
 
     init(
         run: RunID, stopSequence: Int, line: LineBadge, isL: Bool, destination: String, direction: Direction?,
-        timing: Timing, arrival: Timing?
+        directionID: Int? = nil, timing: Timing, arrival: Timing?
     ) {
         self.run = run
         self.stopSequence = stopSequence
@@ -120,6 +124,7 @@ public struct GlanceTrain: Codable, Hashable, Sendable, Identifiable {
         self.isL = isL
         self.destination = destination
         self.direction = direction
+        self.directionID = directionID
         self.timing = timing
         self.arrival = arrival
     }
@@ -130,7 +135,7 @@ public struct GlanceTrain: Codable, Hashable, Sendable, Identifiable {
         guard timing.status.isLive, !timing.isOff else { return self }
         return isL ? nil : GlanceTrain(
             run: run, stopSequence: stopSequence, line: line, isL: isL, destination: destination, direction: direction,
-            timing: Timing(scheduled: timing.scheduled), arrival: arrival.map { Timing(scheduled: $0.scheduled) }
+            directionID: directionID, timing: Timing(scheduled: timing.scheduled), arrival: arrival.map { Timing(scheduled: $0.scheduled) }
         )
     }
 
@@ -174,7 +179,7 @@ public struct Glance: Codable, Hashable, Sendable {
         switch (choice, place) {
         case (.board(let count), .station(let station, _)) where station.isL,
              (.running(let count), .station(let station, _)) where station.isL:
-            rows = Self.countdowns(coming, count).map { row($0[0], then: Array($0[1...])) }
+            rows = Self.countdowns(coming, count, now: now).map { row($0[0], then: Array($0[1...])) }
         case (.board(let count), _):
             rows = coming.prefix(count).map { row($0) }
         case (.running(let count), .station):
@@ -190,9 +195,9 @@ public struct Glance: Codable, Hashable, Sendable {
     }
 
     /// As its board has them: each line and place it goes to, by its next train. The soonest, when not all fit.
-    private static func countdowns(_ coming: [GlanceTrain], _ count: Int) -> [[GlanceTrain]] {
-        let rows = Dictionary(grouping: coming.filter { !$0.timing.isOff }) {
-            Countdown.ID(lineID: $0.line.id, destination: $0.destination)
+    private static func countdowns(_ coming: [GlanceTrain], _ count: Int, now: Date) -> [[GlanceTrain]] {
+        let rows = Countdown.worthShowing(coming.filter { !$0.timing.isOff }, now: now) {
+            ($0.line.id, $0.destination, $0.directionID, $0.timing)
         }
         return rows
             .sorted {

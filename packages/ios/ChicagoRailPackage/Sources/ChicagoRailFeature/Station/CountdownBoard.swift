@@ -1,7 +1,7 @@
 import ChicagoRailKit
 import SwiftUI
 
-/// An L station's trains, a card for each line like the signs on its platforms, with where it goes and how long until
+/// An L station's trains, a card for each line like the signs on its platforms, headed by its name, with where it goes and how long until
 /// its next few trains. A green dot marks a wait counted from where the train really is.
 struct CountdownBoard: View {
     /// In order, a line's together
@@ -46,17 +46,20 @@ private struct Sign: View {
     let countdowns: [Countdown]
 
     var body: some View {
-        HStack(spacing: 14) {
-            LineBar(line: line)
-            VStack(alignment: .leading, spacing: 0) {
-                Text(line.name).font(.footnote.weight(.medium)).foregroundStyle(Palette.quiet).accessibilityAddTraits(.isHeader)
-                ForEach(countdowns) { row($0) }
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 10) {
+                LineBar(line: line)
+                Text(line.name).font(.subheadline.weight(.semibold)).accessibilityAddTraits(.isHeader)
             }
+            // The bar is as tall as the name
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, 10)
+            .padding(.top, 14)
+            .padding(.bottom, 4)
+            ForEach(countdowns) { row($0) }
         }
-        .fixedSize(horizontal: false, vertical: true)
-        .padding(.horizontal, 16)
-        .padding(.top, 14)
-        .padding(.bottom, 8)
+        .padding(.horizontal, 6)
+        .padding(.bottom, 6)
         .background(Palette.card, in: .rect(cornerRadius: 20))
     }
 
@@ -76,11 +79,22 @@ private struct Sign: View {
                     FigureText(Figure(countdown.wait), size: 32)
                 }
             }
-            .frame(minHeight: 58)
+            .frame(minHeight: 60)
+            .padding(.horizontal, 10)
         }
-        .buttonStyle(.pressable)
+        .buttonStyle(RowStyle())
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(countdown.spoken)
         .accessibilityAddTraits(.isButton)
+    }
+}
+
+/// A row in a card, lit on its own while it's pressed
+private struct RowStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .contentShape(.rect)
+            .background(Palette.raised.opacity(configuration.isPressed ? 0.6 : 0), in: .rect(cornerRadius: 14))
+            .animation(.snappy(duration: 0.2), value: configuration.isPressed)
     }
 }

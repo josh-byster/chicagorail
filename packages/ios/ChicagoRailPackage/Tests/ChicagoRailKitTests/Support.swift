@@ -57,15 +57,15 @@ func route(_ id: String) -> String {
     #"{"route_id":"\#(id)","name":"\#(id) Line","short_name":null,"long_name":null,"color":"C60C30","text_color":null}"#
 }
 
-func train(_ id: String, to headsign: String, on line: String, direction: String? = nil) -> String {
-    #"{"trip_id":"\#(id)","route_id":"\#(line)","headsign":"\#(headsign)","short_name":null,"direction_id":0,"direction":\#(direction.map { "\"\($0)\"" } ?? "null"),"origin":{"stop_id":"A","name":"A"},"destination":{"stop_id":"Z","name":"Z"}}"#
+func train(_ id: String, to headsign: String, on line: String, direction: String? = nil, way: Int = 0) -> String {
+    #"{"trip_id":"\#(id)","route_id":"\#(line)","headsign":"\#(headsign)","short_name":null,"direction_id":\#(way),"direction":\#(direction.map { "\"\($0)\"" } ?? "null"),"origin":{"stop_id":"A","name":"A"},"destination":{"stop_id":"Z","name":"Z"}}"#
 }
 
 func event(
     _ id: String, on line: String = "Red", to headsign: String = "Howard", _ scheduled: String,
-    _ realtime: String = realtime(), day: String = "2026-11-27"
+    _ realtime: String = realtime(), day: String = "2026-11-27", way: Int = 0
 ) -> String {
-    #"{"trip":\#(train(id, to: headsign, on: line)),"route":\#(route(line)),"service_date":"\#(day)","alerts":[],"stop_sequence":1,"scheduled":"\#(scheduled)","realtime":\#(realtime),"pickup":"regular","drop_off":"regular"}"#
+    #"{"trip":\#(train(id, to: headsign, on: line, way: way)),"route":\#(route(line)),"service_date":"\#(day)","alerts":[],"stop_sequence":1,"scheduled":"\#(scheduled)","realtime":\#(realtime),"pickup":"regular","drop_off":"regular"}"#
 }
 
 let stationJSON = #"{"stop_id":"41320","name":"Belmont","also_known_as":[],"description":null,"lat":41.9,"lon":-87.6,"zone_id":null,"url":null,"wheelchair_boarding":"accessible","route_ids":["Red"]}"#

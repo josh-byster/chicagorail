@@ -34,7 +34,7 @@ public struct Board: LiveAnswer, Hashable {
         let coming = departures.filter { departure in
             !departure.timing.isOff && departure.timing.expected >= now && (lineID == nil || departure.line.id == lineID)
         }
-        return Dictionary(grouping: coming) { Countdown.ID(lineID: $0.line.id, destination: $0.train.headsign) }
+        return Countdown.worthShowing(coming, now: now) { ($0.line.id, $0.train.headsign, $0.train.directionID, $0.timing) }
             .map { id, departures in Countdown(id: id, departures: departures, now: now) }
             .sorted { ($0.id.lineID, $0.id.destination) < ($1.id.lineID, $1.id.destination) }
     }
@@ -110,7 +110,7 @@ public struct Countdown: Hashable, Identifiable, Sendable {
     public let next: Departure
     /// Up to two after it, when they're within the hour
     public let then: [Departure]
-    /// "Due", "4 min", or the time ("10:00 PM") when it's over an hour off
+    /// "Due", "4 min", or the time ("10:00 PM") when it's an hour or more off
     public let wait: String
     /// "then 11, 19 min", or nil when none is soon
     public let thenText: String?
@@ -125,17 +125,40 @@ public struct Countdown: Hashable, Identifiable, Sendable {
         public let destination: String
     }
 
-    /// Further off than this, a clock time says more than a wait
+    /// As far off as this, a clock time says more than a wait
     private static let soonMinutes = 60
+
+    private struct Way: Hashable {
+        let lineID: String
+        let directionID: Int?
+        let isLoop: Bool
+    }
+
+    /// Trains by line and place. A few a day turn short of the end: one hours off is no use beside the next train the
+    /// same way, so its place is left out. The Loop is a way of its own, since the Brown Line goes there and on back to
+    /// Kimball in one direction.
+    static func worthShowing<T>(
+        _ coming: [T], now: Date,
+        _ read: (T) -> (lineID: String, destination: String, directionID: Int?, timing: Timing)
+    ) -> [ID: [T]] {
+        func way(_ train: T) -> Way {
+            let train = read(train)
+            return Way(lineID: train.lineID, directionID: train.directionID, isLoop: train.destination == "Loop")
+        }
+        func isSoon(_ train: T) -> Bool { read(train).timing.wait(now: now).minutes < soonMinutes }
+        let places = Dictionary(grouping: coming) { ID(lineID: read($0).lineID, destination: read($0).destination) }
+        let soonWays = Set(coming.filter(isSoon).map(way))
+        return places.filter { _, trains in trains.contains(where: isSoon) || !soonWays.contains(way(trains[0])) }
+    }
 
     /// `departures`: at least one, in order, none gone
     init(id: ID, departures: [Departure], now: Date) {
         func minutes(_ departure: Departure) -> Int { departure.timing.wait(now: now).minutes }
         self.id = id
         next = departures[0]
-        then = departures.dropFirst().prefix(2).filter { minutes($0) <= Self.soonMinutes }
+        then = departures.dropFirst().prefix(2).filter { minutes($0) < Self.soonMinutes }
         let first = minutes(next)
-        wait = first < 1 ? "Due" : first > Self.soonMinutes ? ChicagoTime.clock(next.timing.expected) : "\(first) min"
+        wait = first < 1 ? "Due" : first >= Self.soonMinutes ? ChicagoTime.clock(next.timing.expected) : "\(first) min"
         thenText = then.isEmpty ? nil : "then \(then.map { "\(minutes($0))" }.joined(separator: ", ")) min"
     }
 }

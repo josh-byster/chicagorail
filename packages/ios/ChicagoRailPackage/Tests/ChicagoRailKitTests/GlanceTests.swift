@@ -45,6 +45,9 @@ private func freshness(_ entry: GlanceEntry?) -> String? {
         #expect(rows.map(\.then) == [nil, "then 9 min"])
         #expect(rows.map(\.isLiveNow) == [false, true])
         #expect(rows.allSatisfy { $0.status == nil })
+        // As on its board, a place hours off is left out when another the same way is soon
+        let short = try await ChicagoRailKitTests.glance(event("1", minutes(4)), event("2", to: "Racine", minutes(300)))
+        #expect(short.moment(at: now, showing: .board(8)).rows.map(\.train.destination) == ["Howard"])
         // With room for one, the one that's next
         #expect(glance.moment(at: now, showing: .board(1)).rows.map(\.train.destination) == ["Howard"])
     }
