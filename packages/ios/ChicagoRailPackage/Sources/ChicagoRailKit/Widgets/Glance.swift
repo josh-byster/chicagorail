@@ -33,17 +33,15 @@ public struct GlanceStation: StationNamed, Codable, Hashable, Identifiable {
 extension Station {
     /// Offered first in a widget's settings: the ones someone looked at lately, then the busiest.
     ///
-    /// `recents`: what the app keeps in `recentsKey` in its group's defaults, a list of objects with an `id`
-    public static func suggested(recents: Data?) -> [Station] {
-        struct Recent: Decodable { let id: String }
-        let recent = recents.flatMap { try? JSONDecoder().decode([Recent].self, from: $0) } ?? []
-        let ids = recent.map(\.id) + busiest
+    /// `recents`: the ids the app keeps under `recentsKey` in its group's defaults
+    public static func suggested(recents: [String]) -> [Station] {
+        let ids = recents + busiest
         let all = Dictionary(bundled.map { ($0.id, $0) }) { first, _ in first }
         var seen: Set<String> = []
         return ids.filter { seen.insert($0).inserted }.compactMap { all[$0] }
     }
 
-    public static let recentsKey = "chicagorail.recent-stations"
+    public static let recentsKey = "recentStations"
     /// Metra's downtown terminals, then the Loop's busiest and the airports
     private static let busiest = ["CUS", "OTC", "LSS", "MILLENNIUM", "40380", "40890", "40930"]
 }

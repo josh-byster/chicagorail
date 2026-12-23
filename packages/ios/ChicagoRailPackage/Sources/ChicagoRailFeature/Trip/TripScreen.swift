@@ -25,8 +25,7 @@ struct TripScreen: View {
                 if let asking {
                     StationChoice(ends: ends, asking: asking, query: query) { pick($0, for: asking) }
                 } else if let from = ends.from, let to = ends.to {
-                    DayMenu(day: Binding { day } set: { chosenDay = $0 })
-                    TripResults(from: from, to: to, day: day)
+                    TripResults(from: from, to: to, day: Binding { day } set: { chosenDay = $0 })
                         .id("\(from) \(to)")
                 }
             }

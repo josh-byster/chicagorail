@@ -53,7 +53,7 @@ import Testing
         let canceled = try await followed(Fixtures.canceledTrain, from: "CUS", to: "NAPERVILLE")
         let moment = canceled.train.moment(canceled.state, now: Fixtures.now)
         #expect(moment.headline == .words("Canceled"))
-        #expect(moment.label == "Train 1267 isn’t running")
+        #expect(moment.label == "This train isn’t running")
         #expect(moment.ride.progress == nil && canceled.state.isDone)
         #expect(canceled.train.staleDate(canceled.state, now: Fixtures.now) == nil)
         let skipping = try await followed(Fixtures.lateTrain, from: "NAPERVILLE", to: "ROUTE59")
