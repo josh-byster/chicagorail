@@ -142,7 +142,7 @@ final class ChicagoRailUITests: XCTestCase {
         see("Plan a trip")
         attach("home")
         open("?from=NAPERVILLE", large)
-        seeRow("Train 1251")
+        seeRow("to Aurora, BNSF")
         attach("station")
         open("?from=40380", large)
         seeRow("Blue Line to")
@@ -162,10 +162,10 @@ final class ChicagoRailUITests: XCTestCase {
             XCUIDevice.shared.orientation = orientation
             prefix = "\(name)-"
             launch()
-            see("Live trains")
+            see("Plan a trip")
             attach("home")
             open("?from=NAPERVILLE")
-            seeRow("Train 1251")
+            seeRow("to Aurora, BNSF")
             attach("station")
             open("?from=40380")
             seeRow("Blue Line to")
@@ -210,7 +210,7 @@ final class ChicagoRailUITests: XCTestCase {
     private func attach(_ name: String) {
         // The sheet and the map settle first
         Thread.sleep(forTimeInterval: 1.5)
-        let shot = XCTAttachment(screenshot: app.screenshot())
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         shot.name = prefix + name
         shot.lifetime = .keepAlways
         add(shot)
@@ -220,7 +220,7 @@ final class ChicagoRailUITests: XCTestCase {
 extension XCUIApplication {
     /// The system's own way back
     fileprivate func swipeFromLeftEdge() {
-        let start = coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.8))
+        let start = coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.8))
         start.press(forDuration: 0.05, thenDragTo: coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.8)))
     }
 }

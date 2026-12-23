@@ -39,8 +39,37 @@ extension View {
             .contentShape(.rect)
     }
 
-    /// The side margins of everything on the panel
-    func gutter() -> some View { padding(.horizontal, 20) }
+    /// The side margins of everything on the panel: the system's, so it lines up with the title over it
+    func gutter() -> some View { scenePadding(.horizontal) }
+}
+
+/// What something is at the leading edge and its time at the other, or one over the other when the text is very large
+struct Sides<Leading: View, Trailing: View>: View {
+    var alignment = VerticalAlignment.center
+    @ViewBuilder let leading: Leading
+    @ViewBuilder let trailing: Trailing
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        if typeSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: 6) {
+                leading
+                trailing
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        } else {
+            HStack(alignment: alignment, spacing: 8) {
+                leading
+                Spacer(minLength: 0)
+                trailing.layoutPriority(1)
+            }
+        }
+    }
+}
+
+extension HorizontalAlignment {
+    /// For what's at the trailing edge in `Sides`
+    static func farSide(_ typeSize: DynamicTypeSize) -> HorizontalAlignment { typeSize.isAccessibilitySize ? .leading : .trailing }
 }
 
 extension View {

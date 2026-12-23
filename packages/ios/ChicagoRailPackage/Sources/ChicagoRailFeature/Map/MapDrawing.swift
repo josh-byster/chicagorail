@@ -17,6 +17,11 @@ final class MapDrawing: NSObject, MKMapViewDelegate, UIGestureRecognizerDelegate
     /// The track drawn now, by line, for keeping trains on it
     private var shapes: [String: TrackShapes] = [:]
     private var overlays: [LineOverlay] = []
+    /// Apple's map, faded into the app's own neutrals so the lines are what's seen
+    private let veil = MKPolygon(points: [
+        MKMapPoint(x: 0, y: 0), MKMapPoint(x: MKMapSize.world.width, y: 0),
+        MKMapPoint(x: MKMapSize.world.width, y: MKMapSize.world.height), MKMapPoint(x: 0, y: MKMapSize.world.height),
+    ], count: 4)
     private var stations: [String: StationMark] = [:]
     private var trains: [RunID: TrainMark] = [:]
     private var vehicles: [Vehicle] = []
@@ -29,6 +34,7 @@ final class MapDrawing: NSObject, MKMapViewDelegate, UIGestureRecognizerDelegate
     func attach(_ map: MKMapView) {
         self.map = map
         map.delegate = self
+        map.addOverlay(veil, level: .aboveLabels)
         let tap = UITapGestureRecognizer(target: self, action: #selector(tapped))
         tap.delegate = self
         map.addGestureRecognizer(tap)
@@ -47,6 +53,10 @@ final class MapDrawing: NSObject, MKMapViewDelegate, UIGestureRecognizerDelegate
     func setDark(_ isDark: Bool) {
         guard isDark != self.isDark else { return }
         self.isDark = isDark
+        if let renderer = map?.renderer(for: veil) as? MKPolygonRenderer {
+            renderer.fillColor = veilColor
+            renderer.setNeedsDisplay()
+        }
         restyleLines()
         for mark in trains.values { style(mark) }
     }
@@ -123,7 +133,7 @@ final class MapDrawing: NSObject, MKMapViewDelegate, UIGestureRecognizerDelegate
         // One station alone is shown with its neighborhood
         let least = 5000 * MKMapPointsPerMeterAtLatitude(41.88)
         rect = rect.insetBy(dx: min(0, (rect.width - least) / 2), dy: min(0, (rect.height - least) / 2))
-        map.setVisibleMapRect(rect, edgePadding: UIEdgeInsets(top: 16, left: 24, bottom: 20, right: 24), animated: animated)
+        map.setVisibleMapRect(rect, edgePadding: UIEdgeInsets(top: 16, left: 24, bottom: 20, right: 32), animated: animated)
     }
 
     func mapViewDidChangeVisibleRegion(_ map: MKMapView) {
@@ -157,7 +167,7 @@ final class MapDrawing: NSObject, MKMapViewDelegate, UIGestureRecognizerDelegate
         let old = overlays
         overlays = (l + metra).map(LineOverlay.make)
         // The L is under Metra
-        map.addOverlays(overlays, level: .aboveRoads)
+        map.addOverlays(overlays, level: .aboveLabels)
         // Once the new ones have been drawn, so the lines don't blink
         Task { [weak map] in
             try? await Task.sleep(for: .milliseconds(250))
@@ -166,13 +176,19 @@ final class MapDrawing: NSObject, MKMapViewDelegate, UIGestureRecognizerDelegate
     }
 
     func mapView(_ map: MKMapView, rendererFor overlay: any MKOverlay) -> MKOverlayRenderer {
-        guard let line = overlay as? LineOverlay else { return MKOverlayRenderer(overlay: overlay) }
+        guard let line = overlay as? LineOverlay else {
+            let renderer = MKPolygonRenderer(polygon: veil)
+            renderer.fillColor = veilColor
+            return renderer
+        }
         let renderer = MKMultiPolylineRenderer(multiPolyline: line)
         renderer.lineCap = .round
         renderer.lineJoin = .round
         style(renderer, line)
         return renderer
     }
+
+    private var veilColor: UIColor { UIColor(hex: isDark ? 0x0F0F11 : 0xF6F6F8).withAlphaComponent(isDark ? 0.72 : 0.6) }
 
     private func restyleLines() {
         for overlay in overlays {
@@ -232,21 +248,30 @@ final class MapDrawing: NSObject, MKMapViewDelegate, UIGestureRecognizerDelegate
     /// Names as many stations as fit without running into each other, the ones asked about first
     private func nameStations() {
         guard let map else { return }
-        let visible = map.bounds.insetBy(dx: -40, dy: -20)
-        var taken: [CGRect] = []
+        let visible = map.bounds.inset(by: UIEdgeInsets(top: 0, left: insets.left, bottom: insets.bottom, right: 0)).insetBy(dx: 4, dy: 4)
+        // Off the trains too, though one can still glide under a name before it's placed again
+        var taken = trains.values.map { train in
+            let center = map.convert(train.coordinate, toPointTo: map)
+            let size = map.view(for: train)?.bounds.size ?? .zero
+            return CGRect(x: center.x - size.width / 2, y: center.y - size.height / 2, width: size.width, height: size.height)
+        }
         let marks = stations.values.compactMap { mark -> (mark: StationMark, view: StationMarkView, rank: Int)? in
             guard let view = map.view(for: mark) as? StationMarkView else { return nil }
             return rank(mark.station).map { (mark: mark, view: view, rank: $0) }
         }
         for item in marks.sorted(by: { ($0.rank, $0.mark.station.id) < ($1.rank, $1.mark.station.id) }) {
             let center = map.convert(item.mark.coordinate, toPointTo: map)
-            let frame = item.view.nameFrame.offsetBy(dx: center.x, dy: center.y).insetBy(dx: -4, dy: -2)
-            let fits = visible.contains(center) && !taken.contains { $0.intersects(frame) }
-            item.view.showsName = fits
-            if fits { taken.append(frame) }
+            let frames = StationMarkView.Side.allCases.map { side in
+                (side: side, frame: item.view.nameFrame(side).offsetBy(dx: center.x, dy: center.y).insetBy(dx: -2, dy: -1))
+            }
+            let inside = visible.contains(center) ? frames.filter { visible.contains($0.frame) } : []
+            // What was asked about is named even if it covers something
+            let place = inside.first { place in !taken.contains { $0.intersects(place.frame) } } ?? (item.rank == 0 ? inside.first : nil)
+            item.view.nameSide = place?.side
+            if let place { taken.append(place.frame) }
         }
         for mark in stations.values where rank(mark.station) == nil {
-            (map.view(for: mark) as? StationMarkView)?.showsName = false
+            (map.view(for: mark) as? StationMarkView)?.nameSide = nil
         }
     }
 
@@ -292,6 +317,7 @@ final class MapDrawing: NSObject, MKMapViewDelegate, UIGestureRecognizerDelegate
             }
         }
         map.addAnnotations(added)
+        nameStations()
         link?.isPaused = !trains.values.contains(where: \.isMoving)
     }
 
@@ -308,7 +334,7 @@ final class MapDrawing: NSObject, MKMapViewDelegate, UIGestureRecognizerDelegate
     private func style(_ view: TrainMarkView, _ mark: TrainMark) {
         let line = mark.vehicle.line
         let isOpen = focus.train == mark.vehicle.id
-        let size = isOpen ? 30 : line.isL ? TrackDetail.width(9, 17, at: zoom).rounded() : TrackDetail.width(15, 22, at: zoom).rounded()
+        let size = isOpen ? 28 : line.isL ? TrackDetail.width(8, 17, at: zoom).rounded() : TrackDetail.width(10, 22, at: zoom).rounded()
         view.show(line, size: size, isDark: isDark)
         view.alpha = isOpen ? 1 : focus.train != nil ? 0.3 : isLit(line.id) ? (line.isL ? lOpacity : 1) : 0.3
         view.zPriority = isOpen ? .max : MKAnnotationViewZPriority(rawValue: line.isL ? 550 : 600)

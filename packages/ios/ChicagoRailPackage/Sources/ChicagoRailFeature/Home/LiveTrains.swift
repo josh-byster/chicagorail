@@ -57,16 +57,16 @@ struct LiveTrainRow: View {
         HStack(spacing: 14) {
             LineBar(line: vehicle.line)
             VStack(alignment: .leading, spacing: 5) {
-                HStack(alignment: .firstTextBaseline) {
+                Sides(alignment: .firstTextBaseline) {
                     title.font(.callout.weight(.semibold)).lineLimit(1)
-                    Spacer(minLength: 8)
-                    Ticking(ChicagoTime.clock(vehicle.arrives.expected)).font(.callout.weight(.semibold)).layoutPriority(1)
+                } trailing: {
+                    Ticking(ChicagoTime.clock(vehicle.arrives.expected)).font(.callout.weight(.semibold))
                 }
                 RunBar(fraction: vehicle.journey.fraction(now: now), color: Color(vehicle.line.color))
-                HStack {
+                Sides {
                     Text(next(now)).foregroundStyle(Palette.quiet).lineLimit(1)
-                    Spacer(minLength: 8)
-                    StatusText(status: vehicle.status).layoutPriority(1)
+                } trailing: {
+                    StatusText(status: vehicle.status)
                 }
                 .font(.footnote)
             }

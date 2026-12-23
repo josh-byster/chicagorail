@@ -104,16 +104,18 @@ private struct NextTrip: View {
             VStack(alignment: .leading, spacing: 16) {
                 HStack(spacing: 14) {
                     LineBar(line: trip.line)
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(trip.title).font(.title3.weight(.semibold))
-                        HStack(spacing: 6) {
-                            if !trip.line.isL { Text(trip.line.badge).foregroundStyle(Palette.quiet) }
-                            StatusText(status: trip.departure.status)
+                    Sides {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(trip.title).font(.title3.weight(.semibold))
+                            HStack(spacing: 6) {
+                                if !trip.line.isL { Text(trip.line.badge).foregroundStyle(Palette.quiet) }
+                                StatusText(status: trip.departure.status)
+                            }
+                            .font(.footnote)
                         }
-                        .font(.footnote)
+                    } trailing: {
+                        FigureText(trip.departure.figure(now: now), size: 48)
                     }
-                    Spacer(minLength: 4)
-                    FigureText(trip.departure.figure(now: now), size: 48).layoutPriority(1)
                 }
                 .fixedSize(horizontal: false, vertical: true)
                 if typeSize.isAccessibilitySize {
@@ -177,38 +179,31 @@ private struct TripRow: View {
     let now: Date?
     let origin: String
     let destination: String
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         NavigationLink(value: Screen.train(trip.run)) {
             HStack(spacing: 14) {
                 LineBar(line: trip.line).opacity(trip.trouble == nil ? 1 : 0.4)
-                VStack(alignment: .leading, spacing: 2) {
-                    HStack(spacing: 7) {
-                        Text(ChicagoTime.clock(trip.departure.expected)).strikethrough(trip.trouble != nil)
-                        Image(systemName: "arrow.right").imageScale(.small).foregroundStyle(Palette.quiet)
-                        Text(ChicagoTime.clock(trip.arrival.expected)).strikethrough(trip.trouble != nil)
-                        if !trip.alerts.isEmpty {
-                            Image(systemName: "exclamationmark.triangle").font(.footnote).foregroundStyle(Palette.warning)
+                Sides {
+                    VStack(alignment: .leading, spacing: 3) {
+                        times
+                        HStack(spacing: 6) {
+                            Text([trip.line.badge, trip.train.number].compactMap(\.self).joined(separator: " ")).foregroundStyle(Palette.quiet)
+                            news
                         }
+                        .font(.footnote)
                     }
-                    .font(.callout.weight(.semibold))
-                    .monospacedDigit()
-                    .foregroundStyle(trip.trouble == nil ? Palette.ink : Palette.quiet)
-                    HStack(spacing: 6) {
-                        Text(trip.train.number.map { "\(trip.line.badge) \($0)" } ?? trip.line.name).foregroundStyle(Palette.quiet)
-                        news
-                    }
-                    .font(.footnote)
-                }
-                Spacer(minLength: 4)
-                if trip.trouble == nil {
-                    VStack(alignment: .trailing, spacing: 2) {
-                        if let now {
-                            Ticking(trip.departure.wait(now: now).phrase).font(.subheadline.weight(.semibold))
+                } trailing: {
+                    if trip.trouble == nil {
+                        VStack(alignment: .farSide(typeSize), spacing: 3) {
+                            if let now {
+                                Ticking(trip.departure.wait(now: now).phrase).font(.subheadline.weight(.semibold))
+                            }
+                            Text("\(Wait.duration(minutes: trip.rideMinutes)) ride").font(.footnote).foregroundStyle(Palette.quiet)
                         }
-                        Text("\(Wait.duration(minutes: trip.rideMinutes)) ride").font(.footnote).foregroundStyle(Palette.quiet)
+                        .lineLimit(1)
                     }
-                    .lineLimit(1)
                 }
             }
             .fixedSize(horizontal: false, vertical: true)
@@ -219,6 +214,22 @@ private struct TripRow: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(trip.spoken(now: now))
         .accessibilityAddTraits(.isButton)
+    }
+
+    private var times: some View {
+        HStack(spacing: 7) {
+            Text(ChicagoTime.clock(trip.departure.expected)).strikethrough(trip.trouble != nil)
+            Image(systemName: "arrow.right").imageScale(.small).foregroundStyle(Palette.quiet)
+            Text(ChicagoTime.clock(trip.arrival.expected)).strikethrough(trip.trouble != nil)
+            if !trip.alerts.isEmpty {
+                Image(systemName: "exclamationmark.triangle").font(.footnote).foregroundStyle(Palette.warning)
+            }
+        }
+        .font(.callout.weight(.semibold))
+        .monospacedDigit()
+        .lineLimit(1)
+        .minimumScaleFactor(0.6)
+        .foregroundStyle(trip.trouble == nil ? Palette.ink : Palette.quiet)
     }
 
     @ViewBuilder private var news: some View {
@@ -240,16 +251,18 @@ private struct UnderwayRow: View {
         let wait = trip.arrival.wait(now: now)
         NavigationLink(value: Screen.train(trip.run)) {
             VStack(alignment: .leading, spacing: 6) {
-                HStack {
-                    Text(trip.title).fontWeight(.medium)
-                    if trip.arrival.status.isNews { StatusText(status: trip.arrival.status) }
-                    Spacer(minLength: 4)
+                Sides {
+                    HStack {
+                        Text(trip.title).fontWeight(.medium)
+                        if trip.arrival.status.isNews { StatusText(status: trip.arrival.status) }
+                    }
+                } trailing: {
                     Ticking(wait.isNow ? "Arriving now" : "Arrives \(wait.phrase)").fontWeight(.medium)
                 }
                 RunBar(fraction: trip.journey.fraction(now: now), color: Color(trip.line.color))
-                HStack {
+                Sides {
                     Text("Left \(ChicagoTime.clock(trip.departure.expected))")
-                    Spacer()
+                } trailing: {
                     TimeText(timing: trip.arrival)
                 }
                 .foregroundStyle(Palette.quiet)

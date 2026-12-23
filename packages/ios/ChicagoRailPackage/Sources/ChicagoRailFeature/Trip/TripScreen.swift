@@ -89,6 +89,7 @@ private struct TripFields: View {
     @Environment(Rail.self) private var rail
     @FocusState private var focused: TripEnds.End?
     @State private var turns = 0.0
+    @ScaledMetric(relativeTo: .footnote) private var labelWidth = 36.0
 
     var body: some View {
         HStack(spacing: 8) {
@@ -105,6 +106,7 @@ private struct TripFields: View {
                 }
             } label: {
                 Image(systemName: "arrow.up.arrow.down")
+                    .font(.system(size: 17))
                     .fontWeight(.medium)
                     .rotationEffect(.degrees(turns))
                     .frame(width: 44, height: 44)
@@ -118,6 +120,7 @@ private struct TripFields: View {
         .padding(.leading, 16)
         .padding(.trailing, 12)
         .background(Palette.card, in: .rect(cornerRadius: 20))
+        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
         .onChange(of: asking) { focused = asking }
         .task {
             // Once the screen has slid in: the keyboard would hold it up
@@ -128,7 +131,7 @@ private struct TripFields: View {
 
     private func field(_ end: TripEnds.End) -> some View {
         HStack(spacing: 12) {
-            Text(end.name).font(.footnote).foregroundStyle(Palette.quiet).frame(minWidth: 34, alignment: .leading)
+            Text(end.name).font(.footnote).foregroundStyle(Palette.quiet).frame(width: labelWidth, alignment: .leading)
             if asking == end {
                 TextField("", text: $query, prompt: Text("Choose a station").foregroundStyle(Palette.quiet))
                     .focused($focused, equals: end)

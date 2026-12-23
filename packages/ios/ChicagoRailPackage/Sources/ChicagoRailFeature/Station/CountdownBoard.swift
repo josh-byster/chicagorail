@@ -62,7 +62,7 @@ private struct Sign: View {
 
     private func row(_ countdown: Countdown) -> some View {
         NavigationLink(value: Screen.train(countdown.next.run)) {
-            HStack(spacing: 8) {
+            Sides {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(countdown.destination).font(.callout.weight(.semibold)).lineLimit(2)
                     if let then = countdown.thenText {
@@ -70,9 +70,11 @@ private struct Sign: View {
                     }
                 }
                 .multilineTextAlignment(.leading)
-                Spacer(minLength: 4)
-                if countdown.isLive { LiveDot() }
-                FigureText(Figure(countdown.wait), size: 32).layoutPriority(1)
+            } trailing: {
+                HStack(spacing: 8) {
+                    if countdown.isLive { LiveDot() }
+                    FigureText(Figure(countdown.wait), size: 32)
+                }
             }
             .frame(minHeight: 58)
         }

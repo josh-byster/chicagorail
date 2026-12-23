@@ -41,6 +41,7 @@ struct Nearby: View {
 /// A station and the next train from it
 private struct StationNextRow: View {
     let station: Station
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(Rail.self) private var rail
     @State private var board = Live<Board>()
 
@@ -55,20 +56,19 @@ private struct StationNextRow: View {
 
     private func content(_ now: Date) -> some View {
         let next = board.answer?.upcoming(now: now).first { !$0.timing.isOff }
-        return HStack(spacing: 12) {
+        return Sides {
             VStack(alignment: .leading, spacing: 5) {
                 Text(station.name).font(.callout.weight(.semibold)).lineLimit(2)
                 LineBars(lineIDs: station.lineIDs)
                 Text(detail(next)).font(.footnote).foregroundStyle(Palette.quiet).lineLimit(1)
             }
             .multilineTextAlignment(.leading)
-            Spacer(minLength: 8)
+        } trailing: {
             if let next {
-                VStack(alignment: .trailing, spacing: 2) {
+                VStack(alignment: .farSide(typeSize), spacing: 2) {
                     FigureText(next.timing.figure(now: now), size: 21)
                     StatusText(status: next.timing.status).font(.footnote)
                 }
-                .layoutPriority(1)
             } else {
                 Text(board.answer != nil ? "No more today" : board.error != nil ? "Couldn’t check" : "")
                     .font(.footnote)
