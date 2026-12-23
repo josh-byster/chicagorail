@@ -139,12 +139,15 @@ private struct WaysIn: View {
         NavigationLink(value: screen) {
             HStack(spacing: 14) {
                 Image(systemName: symbol).fontWeight(.medium).frame(width: iconWidth)
-                Text(title).fontWeight(.medium)
-                Spacer(minLength: 8)
-                if let note { Ticking(note).font(.subheadline).foregroundStyle(Palette.quiet) }
+                Sides {
+                    Text(title).fontWeight(.medium)
+                } trailing: {
+                    if let note { Ticking(note).font(.subheadline).foregroundStyle(Palette.quiet) }
+                }
                 Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(Palette.quiet)
             }
             .multilineTextAlignment(.leading)
+            .padding(.vertical, 6)
             .frame(minHeight: 56)
         }
         .buttonStyle(.pressable)

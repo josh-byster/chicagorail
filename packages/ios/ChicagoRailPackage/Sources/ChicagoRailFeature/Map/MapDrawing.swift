@@ -253,12 +253,15 @@ final class MapDrawing: NSObject, MKMapViewDelegate, UIGestureRecognizerDelegate
     private func nameStations() {
         guard let map else { return }
         let visible = map.bounds.inset(by: UIEdgeInsets(top: 0, left: insets.left, bottom: insets.bottom, right: 0)).insetBy(dx: 4, dy: 4)
-        // Off the trains too, though one can still glide under a name before it's placed again
-        var taken = trains.values.map { train in
+        // Off the trains too, though one can still glide under a name before it's placed again. The others are faint
+        // beside the one that's followed.
+        let obstacles = trains.values.filter { focus.train == nil || $0.vehicle.id == focus.train }
+        let covered = obstacles.map { train in
             let center = map.convert(train.coordinate, toPointTo: map)
             let size = map.view(for: train)?.bounds.size ?? CGSize(width: 20, height: 20)
             return CGRect(x: center.x - size.width / 2, y: center.y - size.height / 2, width: size.width, height: size.height)
         }
+        var taken = covered
         let marks = stations.values.compactMap { mark -> (mark: StationMark, view: StationMarkView, rank: Int)? in
             guard let view = map.view(for: mark) as? StationMarkView else { return nil }
             return rank(mark.station).map { (mark: mark, view: view, rank: $0) }
@@ -269,8 +272,9 @@ final class MapDrawing: NSObject, MKMapViewDelegate, UIGestureRecognizerDelegate
                 (side: side, frame: item.view.nameFrame(side).offsetBy(dx: center.x, dy: center.y).insetBy(dx: -2, dy: -1))
             }
             let inside = visible.contains(center) ? frames.filter { visible.contains($0.frame) } : []
-            // What was asked about is named even if it covers something
-            let place = inside.first { place in !taken.contains { $0.intersects(place.frame) } } ?? (item.rank == 0 && focus.train == nil ? inside.first : nil)
+            // What was asked about is named even if it covers something, other than the train that's followed
+            let place = inside.first { place in !taken.contains { $0.intersects(place.frame) } }
+                ?? (item.rank == 0 ? inside.first { place in focus.train == nil || !covered.contains { $0.intersects(place.frame) } } : nil)
             item.view.nameSide = place?.side
             if let place { taken.append(place.frame) }
         }
