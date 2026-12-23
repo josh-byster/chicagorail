@@ -13,8 +13,12 @@ const BASE_TITLE = 'Chicago Rail';
 const DEFAULT_DESCRIPTION =
   'Track Metra train departures and arrivals in real-time. View schedules, plan trips, and never miss your Chicago commuter train.';
 
-export function useSEO({ title, description }: SEOOptions = {}) {
+/** Null leaves the page's title to whatever is open over it, and puts this one back after */
+export function useSEO(options: SEOOptions | null) {
+  const { title, description } = options ?? {};
+  const speaks = options !== null;
   useEffect(() => {
+    if (!speaks) return;
     const fullTitle = title ? `${title} | ${BASE_TITLE}` : `${BASE_TITLE} - Metra Train Tracker & Schedule`;
     document.title = fullTitle;
 
@@ -42,5 +46,5 @@ export function useSEO({ title, description }: SEOOptions = {}) {
     if (twitterDescription) {
       twitterDescription.setAttribute('content', description || DEFAULT_DESCRIPTION);
     }
-  }, [title, description]);
+  }, [speaks, title, description]);
 }

@@ -119,6 +119,7 @@ export function Home() {
   const railroad = isL(fromId) ? 'CTA L' : 'Metra';
   useSEO(
     useMemo(() => {
+      if (trainId) return null;
       if (showTrips && fromStop && toStop) {
         return {
           title: `${fromStop.stop_name} to ${toStop.stop_name} - ${railroad} Schedule`,
@@ -132,7 +133,7 @@ export function Home() {
         };
       }
       return {};
-    }, [showTrips, showBoard, fromStop, toStop, railroad])
+    }, [trainId, showTrips, showBoard, fromStop, toStop, railroad])
   );
 
   const goBackRef = useRef(goBack);

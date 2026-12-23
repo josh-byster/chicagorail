@@ -127,4 +127,14 @@ test.describe('Getting around', () => {
     await page.getByRole('button', { name: 'Back', exact: true }).click();
     await expect(page).not.toHaveURL(/train=/);
   });
+
+  test('the title goes back with the page', async ({ page }) => {
+    await at(page);
+    await page.goto('/?from=NBROOK');
+    await expect(page).toHaveTitle(/Northbrook Departures/);
+    await boardRows(page).first().getByRole('button').click();
+    await expect(page).toHaveTitle(/train/);
+    await page.goBack();
+    await expect(page).toHaveTitle(/Northbrook Departures/);
+  });
 });
