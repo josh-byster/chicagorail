@@ -6,7 +6,7 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { ArrowLeftRight, ArrowRight, ArrowUpDown, CalendarDays, ChevronDown, CircleDot, MapPin, X } from 'lucide-react';
 import { format } from 'date-fns';
-import { Calendar } from '@/components/ui/calendar';
+import { DayCalendar } from '@/components/DayCalendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { StatusText } from '@/components/Realtime';
 import { RouteMark } from '@/components/RouteBadge';
@@ -14,6 +14,7 @@ import { RunBar } from '@/components/RunBar';
 import { LineBars } from '@/components/LineBars';
 import { Ticker } from '@/components/Ticker';
 import { useAhead } from '@/hooks/useAhead';
+import { useCalendarReady } from '@/hooks/useCalendarReady';
 import { useNow } from '@/hooks/useNow';
 import { useStationPicker, type StationField } from '@/hooks/useStationPicker';
 import { APP_CONFIG } from '@/config';
@@ -264,6 +265,7 @@ interface DateSegmentProps {
 
 function DateSegment({ selectedDate, isPreset, onDateChange }: DateSegmentProps) {
   const [open, setOpen] = useState(false);
+  useCalendarReady();
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -274,12 +276,10 @@ function DateSegment({ selectedDate, isPreset, onDateChange }: DateSegmentProps)
         </Segment>
       </PopoverTrigger>
       <PopoverContent className="w-auto overflow-hidden p-0" align="start">
-        <Calendar
-          mode="single"
+        <DayCalendar
           selected={selectedDate}
-          captionLayout="dropdown"
-          disabled={{ before: calendarDate(chicagoToday()) }}
-          startMonth={calendarDate(chicagoToday())}
+          first={calendarDate(chicagoToday())}
+          dropdown
           onSelect={(date) => {
             onDateChange(date);
             setOpen(false);
