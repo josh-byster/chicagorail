@@ -285,7 +285,7 @@ final class MapDrawing: NSObject, MKMapViewDelegate, UIGestureRecognizerDelegate
         for item in marks.sorted(by: { ($0.rank, $0.mark.station.id) < ($1.rank, $1.mark.station.id) }) {
             let center = map.convert(item.mark.coordinate, toPointTo: map)
             // The end of a line often has a train standing on it: there its name can go a little farther off
-            let gaps: [Double] = item.rank <= 2 ? [0, 6, 12] : [0]
+            let gaps: [Double] = item.rank <= 2 && focus.train == nil ? [0, 6, 12] : [0]
             let frames = gaps.flatMap { gap in
                 StationMarkView.Side.allCases.map { side in
                     let place = StationMarkView.NamePlace(side: side, gap: gap)
