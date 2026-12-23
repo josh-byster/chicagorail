@@ -8,10 +8,6 @@ import { GROUND, INK, mapColor, nameColor, type MapTheme } from './palette';
 import { DETAIL, DRAWN_LINES } from './track';
 import { CTA_FROM, CTA_IN, type TrainLayer } from './trainLayer';
 
-export const STYLE = {
-  light: 'https://tiles.openfreemap.org/styles/positron',
-  dark: 'https://tiles.openfreemap.org/styles/dark',
-};
 /** Pills that name a station */
 const PILL = {
   light: { fill: '#ffffff', edge: 'rgba(0, 0, 0, 0.1)' },

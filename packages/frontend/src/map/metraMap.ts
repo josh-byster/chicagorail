@@ -8,12 +8,12 @@
 import * as maplibregl from 'maplibre-gl';
 import type { ExpressionSpecification, GeoJSONSource, LngLatBoundsLike } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
-import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 import { runKey as keyOf } from '@/lib/vehicles';
 import type { RunningTrain } from '@/types/transit';
 import { kmPerPixel, middleOf, moveMs, zoomAround } from './camera';
 import { cta, isL, withoutLines } from './cta';
-import { addMetraLayers, BACK, lieAt, ON_CTA, ON_METRA, STYLE } from './layers';
+import { addMetraLayers, BACK, lieAt, ON_CTA, ON_METRA } from './layers';
+import { STYLE, workerUrl } from './load';
 import { drawAgainIn, easeCamera, headTo, isMoving, resting, valueOf, type Tween } from './motion';
 import { nearest } from './nearest';
 import { network } from './network';

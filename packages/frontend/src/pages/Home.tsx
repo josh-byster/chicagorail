@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { isL } from '@/map/cta';
+import { loadMap } from '@/map/load';
 import { holdKeyboard } from '@/lib/keyboard';
 import { chooseMap, mapChosen } from '@/lib/mapChoice';
 import { setDark, useDark } from '@/lib/theme';
@@ -52,7 +53,7 @@ function useMediaQuery(query: string) {
   return matches;
 }
 
-const LiveMap = lazy(() => import('@/components/LiveMap'));
+const LiveMap = lazy(loadMap);
 
 /** Room for the panel beside the map: tablets and up, and a phone on its side. The `beside:` variant in index.css is the same */
 const BESIDE = '(min-width: 700px), (min-width: 560px) and (max-height: 500px)';
