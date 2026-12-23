@@ -1,5 +1,5 @@
 import { assert, describe, it } from "@effect/vitest"
-import { ConfigProvider, Duration, Effect, Fiber, Layer, Option, Redacted, Ref } from "effect"
+import { Clock, ConfigProvider, Duration, Effect, Fiber, Layer, Option, Redacted, Ref } from "effect"
 import { HttpClient, HttpClientResponse } from "effect/http"
 import { TestClock } from "effect/testing"
 import GtfsRealtimeBindings from "gtfs-realtime-bindings"
@@ -86,6 +86,44 @@ describe("RealtimeFeed", () => {
     Effect.gen(function*() {
       const { requests } = yield* run({}, (feed) => Effect.andThen(feed.snapshot, feed.snapshot))
       assert.strictEqual(requests.filter((r) => r.path === "tripupdates").length, 1)
+    }))
+
+  it.effect("stays fresh however slow Metra is, without a request ever waiting for it", () =>
+    Effect.gen(function*() {
+      const { requests, result } = yield* run({}, (feed) =>
+        Effect.gen(function*() {
+          yield* TestClock.adjust(Duration.seconds(5))
+          const ages: Array<number> = []
+          for (let i = 0; i < 20; i++) {
+            yield* TestClock.adjust(Duration.seconds(13))
+            const before = yield* Clock.currentTimeMillis
+            // Nothing moves the clock here, so a request that waited would hang the test
+            const { fetchedAt } = Option.getOrThrow(yield* feed.snapshot)
+            ages.push((before - fetchedAt) / 1000)
+          }
+          return ages
+        }), { tripupdates: Duration.seconds(5) })
+      assert.isAtMost(Math.max(...result), 35)
+      // Every 30 seconds after the last one is done
+      assert.strictEqual(requests.filter((r) => r.path === "tripupdates").length, 8)
+    }))
+
+  it.effect("drops a snapshot once it's five minutes old, and picks up again when Metra is back", () =>
+    Effect.gen(function*() {
+      // One fetch works, then Metra is down for the next five (four tries each), a minute apart
+      const down = [200, ...Array.from({ length: 24 }, () => 500)]
+      const { result } = yield* run({ tripupdates: down }, (feed) =>
+        Effect.gen(function*() {
+          const availableAfter = (duration: Duration.Input) =>
+            Effect.andThen(TestClock.adjust(duration), Effect.map(feed.snapshot, Option.isSome))
+          return [
+            yield* availableAfter("1 second"),
+            yield* availableAfter("4 minutes"),
+            yield* availableAfter("90 seconds"),
+            yield* availableAfter("4 minutes")
+          ]
+        }))
+      assert.deepStrictEqual(result, [true, true, false, true])
     }))
 
   it.effect("answers without realtime instead of waiting on a slow Metra", () =>
