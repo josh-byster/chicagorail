@@ -24,7 +24,7 @@ test.describe('Planner continuity @phone', () => {
     await at(page);
     await page.setViewportSize({ width: 320, height: 740 });
     await page.goto('/?from=CUS&to=NBROOK');
-    await expect(page.getByText('View all stops')).toBeVisible();
+    await expect(page.getByRole('group', { name: 'Next train' })).toBeVisible();
     const origin = page.getByRole('button', { name: /^From / }).getByText('Chicago Union Station');
     expect(await origin.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
     for (const label of ['Departs', 'Arrives']) {

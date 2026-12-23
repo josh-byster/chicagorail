@@ -135,10 +135,10 @@ test.describe('Direct trips', () => {
     await expect(page.getByRole('heading', { name: 'Northbrook Station' })).toBeVisible();
   });
 
-  test('View all stops opens the train and Back returns to the trip', async ({ page }) => {
+  test('the whole card opens the train and Back returns to the trip', async ({ page }) => {
     await at(page);
     await page.goto('/?from=NBROOK&to=DEERFIELD');
-    await page.getByRole('button', { name: /View all stops/ }).click();
+    await page.getByRole('button', { name: /Train 2101/ }).click();
     await expect(page).toHaveURL(/train=MD-N_MN2101_V1_A/);
     await page.getByRole('button', { name: /Back/ }).click();
     await expect(page).toHaveURL(/to=DEERFIELD/);

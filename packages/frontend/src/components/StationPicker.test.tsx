@@ -36,10 +36,18 @@ beforeAll(() => {
 });
 afterEach(() => vi.restoreAllMocks());
 describe('station picker', () => {
-  it.each([['Clear origin', 'to=CUS'], ['Clear destination', 'from=NB']])('can %s and retain the other stop and date', async (button, remaining) => {
+  it('can clear the destination and retain the origin and date', async () => {
     show('/?from=NB&to=CUS&date=2026-09-20&route=MD-N');
-    await userEvent.click(screen.getByRole('button', { name: button }));
-    expect(screen.getByTestId('url')).toHaveTextContent(`?${remaining}&date=2026-09-20`);
+    await userEvent.click(screen.getByRole('button', { name: 'Clear destination' }));
+    expect(screen.getByTestId('url')).toHaveTextContent('?from=NB&date=2026-09-20');
+  });
+  it('can change the origin and retain the destination and date', async () => {
+    vi.spyOn(api, 'getStations').mockResolvedValue([aurora, union, northbrook]);
+    vi.spyOn(api, 'getReachable').mockResolvedValue({ stop: union, stopIds: ['NB', 'AURORA'] });
+    show('/?from=NB&to=CUS&date=2026-09-20&route=MD-N');
+    await userEvent.click(screen.getByRole('button', { name: 'From Northbrook' }));
+    await userEvent.click(await screen.findByRole('option', { name: 'Aurora' }));
+    expect(screen.getByTestId('url')).toHaveTextContent('?from=AURORA&to=CUS&date=2026-09-20');
   });
   it('shows direct choices immediately, crosses out others, and skips them with the keyboard', async () => {
     vi.spyOn(api, 'getStations').mockResolvedValue([aurora, union, northbrook]);

@@ -11,7 +11,8 @@ export function Chip({ selected = false, className, ...props }: ChipProps) {
       type="button"
       aria-pressed={selected}
       className={cn(
-        'inline-flex h-8 items-center gap-2 rounded-full px-3.5 text-sm font-medium whitespace-nowrap transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
+        // Taller to the touch than it looks
+        'pressable relative inline-flex h-9 shrink-0 items-center gap-2 rounded-full px-3.5 text-sm font-medium whitespace-nowrap after:absolute after:-inset-y-1 after:inset-x-0 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
         selected
           ? 'bg-primary text-primary-foreground'
           : 'bg-card text-muted-foreground hover:bg-accent hover:text-accent-foreground',

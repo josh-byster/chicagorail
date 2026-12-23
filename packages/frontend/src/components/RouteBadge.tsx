@@ -36,6 +36,33 @@ export function RouteTile({ route, className }: { route: Route; className?: stri
   );
 }
 
+/** A line's tile with its name on it, to start a row where trains are on more than one line */
+export function LineTile({ route, off = false }: { route: Route; /** Its train isn't running */ off?: boolean }) {
+  return (
+    <span
+      className={cn(
+        'flex size-11 shrink-0 items-center justify-center rounded-xl text-[11px] font-bold tracking-tight whitespace-nowrap',
+        off && 'bg-muted text-muted-foreground'
+      )}
+      style={off ? undefined : fill(route)}
+      title={route.route_long_name}
+    >
+      {route.route_short_name}
+    </span>
+  );
+}
+
+/** Where every train is on the same line, its colour alone, down the side of the row */
+export function LineBar({ route, off = false }: { route: Route; off?: boolean }) {
+  return (
+    <span
+      aria-hidden="true"
+      className="block h-12 w-1 rounded-full bg-hairline-strong"
+      style={off ? undefined : { background: `#${route.route_color}` }}
+    />
+  );
+}
+
 export function RouteDot({ route, className }: { route: Route; className?: string }) {
   return (
     <span
