@@ -109,4 +109,48 @@ describe("vehiclesInService", () => {
     const back = withVehicles([position({ ...where, timestamp: at("2026-11-27", "10:15") })], at("2026-11-27", "10:16"))
     assert.deepStrictEqual(summary(back), ["T5 2026-11-27 2"])
   })
+
+  it("is still coming to a stop it's close to, however late, and past it only once past", () => {
+    // T1 is due at Naperville (B, 41.78, -88.15) at 18:40 and Western Ave at 18:50; at 18:46 the schedule has it past B
+    const ten = at("2026-11-27", "18:46")
+    const near = (latitude: number, longitude: number) =>
+      summary(withVehicles([position({ startDate: friday, latitude, longitude, timestamp: ten })], ten))
+    // 330 m before, on the line from Aurora
+    assert.deepStrictEqual(near(41.7795, -88.154), ["T1 2026-11-27 1"])
+    // 340 m past, on the line to Western Ave, though a train this early should be before it
+    assert.deepStrictEqual(near(41.7806, -88.146), ["T1 2026-11-27 2"])
+    const early = position({ startDate: friday, latitude: 41.7806, longitude: -88.146, timestamp: at("2026-11-27", "18:36") })
+    assert.deepStrictEqual(summary(withVehicles([early], early.timestamp)), ["T1 2026-11-27 2"])
+  })
+
+  it("is done once it's at the last stop and was due there, though Metra goes on tagging it with the trip", () => {
+    // Chicago Union Station, due 19:00
+    const atD = { startDate: friday, latitude: 41.8805, longitude: -87.6405 }
+    const s = (time: string, tripUpdates: R.Snapshot["tripUpdates"] = new Map()): R.Snapshot => ({
+      ...withVehicles([position({ ...atD, timestamp: at("2026-11-27", time) })], at("2026-11-27", time)),
+      tripUpdates
+    })
+    assert.deepStrictEqual(summary(s("19:01")), [])
+    // Not before it's due
+    assert.deepStrictEqual(summary(s("18:58")), ["T1 2026-11-27 3"])
+    assert.deepStrictEqual(summary(s("19:01", new Map([[trip("T1"), [update({ delay: 300 })]]]))), ["T1 2026-11-27 3"])
+    // Short of it, it's only late
+    const short = withVehicles([position({ startDate: friday, latitude: 41.87, longitude: -87.66, timestamp: at("2026-11-27", "19:01") })], at("2026-11-27", "19:01"))
+    assert.deepStrictEqual(summary(short), ["T1 2026-11-27 3"])
+  })
+
+  it("is one train when two are tagged with the same trip, and none once either has finished it", () => {
+    const inYard = { startDate: friday, latitude: 41.86, longitude: -87.68 }
+    const where = (vehicles: ReadonlyArray<R.VehiclePosition>, time: string) =>
+      P.vehiclesInService(feed, withVehicles(vehicles, at("2026-11-27", time))).map((v) => v.vehicle.longitude)
+    const at1835 = { timestamp: at("2026-11-27", "18:35") }
+    const running = position({ startDate: friday, latitude: 41.77, longitude: -88.23, ...at1835 })
+    assert.deepStrictEqual(where([position({ ...inYard, ...at1835 }), running], "18:35"), [-88.23])
+    assert.deepStrictEqual(where([running, position({ ...inYard, ...at1835 })], "18:35"), [-88.23])
+    const at1902 = { timestamp: at("2026-11-27", "19:02") }
+    assert.deepStrictEqual(where([
+      position({ ...inYard, ...at1902 }),
+      position({ startDate: friday, latitude: 41.88, longitude: -87.64, ...at1902 })
+    ], "19:02"), [])
+  })
 })
