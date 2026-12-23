@@ -9,8 +9,9 @@
  */
 
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, ChevronDown } from 'lucide-react';
-import type { GetTripDetailsResponse, RealtimePrediction, TripStop } from '@/types/transit';
+import type { GetTripDetailsResponse, RealtimePrediction, Route, TripStop } from '@/types/transit';
 import { LineAlerts, TrainAlerts } from '@/components/Alerts';
 import { JourneyBar } from '@/components/JourneyBar';
 import { LineBar, TrainMarker } from '@/components/RouteBadge';
@@ -21,6 +22,7 @@ import { useSEO } from '@/hooks/useSEO';
 import { useTripDetails } from '@/hooks/useTripDetails';
 import { inkOn } from '@/lib/color';
 import { StatusText } from '@/components/Realtime';
+import { knownTrain } from '@/lib/knownTrain';
 import { expected, isOff, isShifted } from '@/lib/liveTime';
 import * as serviceDay from '@/lib/serviceDay';
 import { formatTime, relativeDeparture } from '@/lib/time';
@@ -38,6 +40,8 @@ interface TrainViewProps {
   /** Whatever else belongs beside the back button */
   actions?: ReactNode;
 }
+
+const HEADING = 'text-[28px] leading-8 font-semibold tracking-[-0.025em] text-balance break-words';
 
 /** Drawing the whole line in takes this long, however many stops it has */
 const DRAW_MS = 420;
@@ -66,13 +70,17 @@ export function TrainView({ tripId, serviceDate, onStationSelect, onBack, action
   const answer = useRef<HTMLDListElement>(null);
   const scrolled = useScrolledPast(answer, !!trip);
 
-  const color = trip ? `#${trip.route.route_color}` : 'var(--muted)';
+  // Opened from a list, which train it is needn't wait for its stops
+  const client = useQueryClient();
+  const [known] = useState(() => knownTrain(client, tripId));
+  const route = trip?.route ?? known?.route;
+  const color = route ? `#${route.route_color}` : 'var(--muted)';
   const frame = { style: { '--line': color } as CSSProperties, onBack, actions };
 
   if (isLoading) {
     return (
-      <Screen {...frame}>
-        <LoadingTrain />
+      <Screen {...frame} title={known && <Title {...known} line={<Swap shown>{isOnL(known.route) ? 'CTA L' : known.route.route_long_name}</Swap>} />}>
+        <LoadingTrain goingTo={known?.headsign} />
       </Screen>
     );
   }
@@ -97,7 +105,7 @@ export function TrainView({ tripId, serviceDate, onStationSelect, onBack, action
 
   // Where it is comes from the API, the same answer the live list and the MCP server get
   // The L keeps to its timetable less closely, so without a report of its own a train's place is anyone's guess
-  const onL = cta.lineById.has(trip.route.route_id);
+  const onL = isOnL(trip.route);
   const isRunning = trip.progress.state === 'running' && (!onL || trip.progress.source === 'reported');
   const roundTrip = stops.length > 2 && origin.stop.stop_id === terminus.stop.stop_id;
   const goingTo = roundTrip ? `${trip.trip_headsign} and back` : trip.trip_headsign;
@@ -115,16 +123,9 @@ export function TrainView({ tripId, serviceDate, onStationSelect, onBack, action
       {...frame}
       title={
         <>
-          <LineBar route={trip.route} className="h-9" />
-          <span className="flex min-w-0 flex-1 flex-col leading-tight">
-            <span className="truncate text-[17px] font-semibold tracking-tight tabular-nums">
-              {number ? `Train ${number}` : onL ? trip.route.route_long_name : trip.route.route_short_name}
-            </span>
-            <span className="grid text-[13px] text-muted-foreground">
-              <Swap shown={!scrolled}>{line}</Swap>
-              <Swap shown={scrolled}>to {goingTo}</Swap>
-            </span>
-          </span>
+          <Title route={trip.route} number={number ?? null} line={<Swap shown={!scrolled}>{line}</Swap>}>
+            <Swap shown={scrolled}>to {goingTo}</Swap>
+          </Title>
           <SlimAnswer main={main} shown={scrolled} />
         </>
       }
@@ -133,7 +134,7 @@ export function TrainView({ tripId, serviceDate, onStationSelect, onBack, action
         <div className="flex flex-col gap-1">
           <h1
             aria-label={`${withoutLines(origin.stop.stop_name)} → ${goingTo}`}
-            className="text-[28px] leading-8 font-semibold tracking-[-0.025em] text-balance break-words"
+            className={HEADING}
           >
             {goingTo}
           </h1>
@@ -183,6 +184,26 @@ export function TrainView({ tripId, serviceDate, onStationSelect, onBack, action
         <LineAlerts alerts={trip.lineAlerts} />
       </div>
     </Screen>
+  );
+}
+
+const isOnL = (route: Route) => cta.lineById.has(route.route_id);
+
+/** Which train it is */
+function Title({ route, number, line, children }: { route: Route; number: string | null; line: ReactNode; children?: ReactNode }) {
+  return (
+    <>
+      <LineBar route={route} className="h-9" />
+      <span className="flex min-w-0 flex-1 flex-col leading-tight">
+        <span className="truncate text-[17px] font-semibold tracking-tight tabular-nums">
+          {number ? `Train ${number}` : isOnL(route) ? route.route_long_name : route.route_short_name}
+        </span>
+        <span className="grid text-[13px] text-muted-foreground">
+          {line}
+          {children}
+        </span>
+      </span>
+    </>
   );
 }
 
@@ -481,14 +502,15 @@ function StopDot({ isMain, quiet, color }: { isMain: boolean; quiet: boolean; co
   );
 }
 
-/** The same shape as a train, still, until there is one */
-function LoadingTrain() {
+/** The same shape as a train, still, until there is one; with where it's going, when that's known */
+function LoadingTrain({ goingTo }: { goingTo?: string }) {
   return (
-    <div role="status" aria-label="Loading train" className="trip-loading flex flex-col [--muted:color-mix(in_oklab,var(--card),var(--foreground)_9%)]">
-      <div className="flex flex-col gap-5 px-5 pt-2">
+    <div role="status" aria-label="Loading train" className="flex flex-col [--muted:color-mix(in_oklab,var(--card),var(--foreground)_9%)]">
+      {goingTo && <h1 className={cn('px-5 pt-2', HEADING)}>{goingTo}</h1>}
+      <div className={cn('trip-loading flex flex-col gap-5 px-5', goingTo ? 'pt-1' : 'pt-2')}>
         <div className="flex flex-col gap-2.5">
-          <Bar className="h-7 w-40" />
-          <Bar className="h-3.5 w-52" />
+          {!goingTo && <Bar className="h-7 w-40" />}
+          <Bar className="my-1 h-3.5 w-52" />
         </div>
         <div className="flex items-end justify-between pt-1">
           <div className="flex flex-col gap-2.5 pb-1">
@@ -506,7 +528,7 @@ function LoadingTrain() {
           </div>
         </div>
       </div>
-      <div className="relative flex flex-col px-5 pt-5">
+      <div className="trip-loading relative flex flex-col px-5 pt-5">
         <span className="absolute top-11 bottom-6 left-[29px] w-2.5 bg-muted" />
         {[36, 24, 32, 20, 28].map((width, i) => (
           <div key={i} className="flex h-12 items-center justify-between pr-3 pl-12">

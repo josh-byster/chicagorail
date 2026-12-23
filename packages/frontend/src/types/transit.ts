@@ -51,6 +51,8 @@ export type Direction = 'inbound' | 'outbound';
 /** One train on a station's board */
 export interface BoardRow {
   tripId: string;
+  /** Null on the L, whose trains have none */
+  trainNumber: string | null;
   /** The agency service day the train belongs to (YYYY-MM-DD); differs from the calendar date after midnight */
   serviceDate: string;
   /** When it leaves (or gets to) this station */
