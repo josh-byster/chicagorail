@@ -66,20 +66,45 @@ struct TimesText: View {
     var showsTime = true
 
     var body: some View {
-        text.font(.caption.weight(.medium)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.75).quiet()
-            .accessibilityLabel(
-                [line?.text, showsTime ? ChicagoTime.clock(timing.expected) : nil, timing.status.label]
-                    .compactMap(\.self).joined(separator: ", ")
-            )
+        // In large text there's less room: how it's running matters more than when it should have come, or its line's name
+        ViewThatFits(in: .horizontal) {
+            text(line, showsReplaced: true)
+            text(line, showsReplaced: false)
+            text(nil, showsReplaced: false)
+        }
+        .font(.caption.weight(.medium)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.75).quiet()
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(
+            [line?.text, showsTime ? ChicagoTime.clock(timing.expected) : nil, timing.status.label]
+                .compactMap(\.self).joined(separator: ", ")
+        )
     }
 
-    private var text: Text {
+    private func text(_ line: LineBadge?, showsReplaced: Bool) -> Text {
         let status = Text(timing.status.label).foregroundStyle(Color(timing.status.tone))
         let start = Text(line.map { "\($0.text)  " } ?? "")
         guard showsTime, !timing.isOff else { return Text("\(start)\(status)") }
         let time = Text(ChicagoTime.clock(timing.expected))
-        guard let replaced = timing.replacedTime else { return Text("\(start)\(time)  \(status)") }
+        guard showsReplaced, let replaced = timing.replacedTime else { return Text("\(start)\(time)  \(status)") }
         return Text("\(start)\(Text(ChicagoTime.clockDigits(replaced)).strikethrough()) \(time)  \(status)")
+    }
+}
+
+/// A station's name where there's little room: "Union Station" when "Chicago Union Station" doesn't fit.
+struct CompactName: View {
+    let name: String
+    let start: String
+
+    init(_ name: String, before start: String = "") {
+        self.name = name
+        self.start = start
+    }
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            Text(start + name)
+            Text(start + name.replacing("Chicago Union", with: "Union"))
+        }
     }
 }
 

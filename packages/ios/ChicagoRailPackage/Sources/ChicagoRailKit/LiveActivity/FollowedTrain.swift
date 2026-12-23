@@ -143,7 +143,7 @@ extension FollowedTrain {
         let label: String
         if isCanceled {
             headline = .words(RunningStatus.canceled.label)
-            label = "\(title) isn’t running"
+            label = "This train isn’t running"
         } else if let skipped {
             headline = .words(RunningStatus.skipped.label)
             label = "at \(skipped)"

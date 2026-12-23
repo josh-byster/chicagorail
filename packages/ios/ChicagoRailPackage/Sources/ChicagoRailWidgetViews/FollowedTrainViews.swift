@@ -53,14 +53,15 @@ public struct FollowedTrainTitle: View {
     }
 }
 
-/// How it's running, unless that's already the largest thing.
+/// How it's running, unless that's already the largest thing. An L train isn't called live: nothing updates this by
+/// itself, and it says when it was true.
 public struct FollowedTrainStatus: View {
     private let moment: FollowedTrainMoment
 
     public init(_ moment: FollowedTrainMoment) { self.moment = moment }
 
     public var body: some View {
-        if moment.headline != .words(moment.status.label) {
+        if moment.status != .live, moment.headline != .words(moment.status.label) {
             Text(moment.status.label)
                 .font(.footnote.weight(.bold))
                 .foregroundStyle(Color(moment.status.tone))
@@ -134,7 +135,11 @@ public struct FollowedTrainRide: View {
             if let replaced = timing.replacedTime {
                 Text(ChicagoTime.clockDigits(replaced)).strikethrough().fontWeight(.medium).quiet()
             }
-            Text(ChicagoTime.clock(timing.expected)).strikethrough(timing.isOff)
+            if timing.isOff {
+                Text(ChicagoTime.clock(timing.expected)).strikethrough().fontWeight(.medium).quiet()
+            } else {
+                Text(ChicagoTime.clock(timing.expected))
+            }
         }
         .fixedSize()
     }

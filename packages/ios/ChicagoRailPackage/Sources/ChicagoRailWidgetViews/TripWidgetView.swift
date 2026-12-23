@@ -103,7 +103,7 @@ private struct NextTrain: View {
                 VStack(alignment: .leading, spacing: 0) {
                     Text(destination)
                         .font(.subheadline.weight(.bold)).lineLimit(1).minimumScaleFactor(0.8)
-                    Text("from \(origin)")
+                    CompactName(origin, before: "from ")
                         .font(.caption2.weight(.medium)).lineLimit(1).minimumScaleFactor(0.8).quiet()
                 }
             }
