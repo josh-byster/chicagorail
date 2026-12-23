@@ -137,4 +137,25 @@ test.describe('Getting around', () => {
     await page.goBack();
     await expect(page).toHaveTitle(/Northbrook Departures/);
   });
+
+  test('the keyboard starts in the new screen, not back at the top of the page', async ({ page }) => {
+    await at(page);
+    await page.goto('/?from=NBROOK');
+    const row = boardRows(page).first().getByRole('button');
+    await row.focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('region', { name: 'Train', exact: true })).toBeVisible();
+    await page.keyboard.press('Tab');
+    await expect(page.getByRole('button', { name: 'Back' })).toBeFocused();
+  });
+
+  test('a screen reader is taken to the new screen', async ({ page }) => {
+    await at(page);
+    await page.goto('/?from=NBROOK');
+    await boardRows(page).first().getByRole('button').click();
+    await expect(page.getByRole('region', { name: 'Train', exact: true })).toBeVisible();
+    await expect(page.getByRole('group', { name: 'Train details' })).toBeFocused();
+    await page.getByRole('button', { name: 'Back', exact: true }).click();
+    await expect(page.getByRole('group', { name: 'Station trains' })).toBeFocused();
+  });
 });
