@@ -106,6 +106,7 @@ private struct SearchHeader: View {
 
 /// The ways in besides search, a line each: the map above already shows the trains
 private struct WaysIn: View {
+    @ScaledMetric private var iconWidth = 26
     @Environment(Rail.self) private var rail
     @Environment(\.horizontalSizeClass) private var width
 
@@ -135,7 +136,7 @@ private struct WaysIn: View {
     private func row(_ screen: Screen, _ title: String, symbol: String, note: String? = nil) -> some View {
         NavigationLink(value: screen) {
             HStack(spacing: 14) {
-                Image(systemName: symbol).font(.system(size: 18, weight: .medium)).frame(width: 26)
+                Image(systemName: symbol).fontWeight(.medium).frame(width: iconWidth)
                 Text(title).fontWeight(.medium)
                 Spacer(minLength: 8)
                 if let note { Ticking(note).font(.subheadline).foregroundStyle(Palette.quiet) }

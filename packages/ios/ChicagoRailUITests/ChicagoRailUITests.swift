@@ -126,6 +126,16 @@ final class ChicagoRailUITests: XCTestCase {
         attach("train-after-back")
     }
 
+    func testTrainsThatHaveLeftComeLast() {
+        open("?from=CUS&to=NAPERVILLE")
+        seeRow("Next: Train 1265")
+        let left = app.staticTexts["Already left Chicago Union Station"]
+        for _ in 0..<12 where !(left.exists && left.isHittable) { app.swipeUp() }
+        XCTAssertTrue(left.isHittable)
+        app.swipeUp()
+        attach("trip-left")
+    }
+
     // MARK: Harder conditions
 
     func testOffline() {
