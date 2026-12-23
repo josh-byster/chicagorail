@@ -1,4 +1,5 @@
 import { useNow } from '@/hooks/useNow';
+import { cn } from '@/lib/utils';
 import { formatAgo, secondsAgo } from '@/lib/time';
 
 interface LiveStatusProps {
@@ -27,15 +28,11 @@ export function LiveStatus({ updatedAt, live, onlyWhenStale = false }: LiveStatu
   if (!updatedAt || (onlyWhenStale && !stale)) return null;
 
   return (
-    <div className="flex items-center gap-2 text-xs text-muted-foreground tabular-nums">
-      <span className="relative flex size-2">
-        {live && (
-          <span className="absolute inline-flex size-full animate-ping rounded-full bg-success opacity-60 motion-reduce:hidden" />
-        )}
-        <span
-          className={`relative inline-flex size-2 rounded-full ${live ? 'bg-success' : 'bg-muted-foreground/50'}`}
-        />
-      </span>
+    <div className="flex items-center gap-2 text-sm text-muted-foreground tabular-nums">
+      <span
+        className={cn('size-2 rounded-full', live ? 'animate-livepulse bg-success' : 'bg-muted-foreground/50')}
+        aria-hidden="true"
+      />
       <span>
         {live ? 'Live' : 'Scheduled'}
         {/* Only worth saying when it has gone stale */}

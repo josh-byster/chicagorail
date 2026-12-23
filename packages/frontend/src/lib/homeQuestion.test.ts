@@ -119,8 +119,4 @@ describe('the home page’s question', () => {
     expect(showing('?view=live')).toEqual({ kind: 'live' });
     expect(after('?view=live', { type: 'pickStation', stopId: 'CUS' })).toBe('?from=CUS');
   });
-
-  it('a saved trip asks about both ends at once', () => {
-    expect(after('', { type: 'pickTrip', from: 'NBROOK', to: 'CUS' })).toBe('?from=NBROOK&to=CUS');
-  });
 });

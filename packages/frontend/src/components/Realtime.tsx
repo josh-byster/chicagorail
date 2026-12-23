@@ -11,18 +11,38 @@ const variant = {
   skipped: 'destructive',
 } as const;
 
+const ink = {
+  success: 'text-success',
+  warning: 'text-warning',
+  destructive: 'text-destructive',
+};
+
 /** "On time" / "4 min late" / "Canceled", coloured by how much it matters */
 export function StatusBadge({ realtime }: { realtime: RealtimePrediction }) {
-  return <Badge variant={variant[realtime.status]}>{delayLabel(realtime)}</Badge>;
+  const kind = variant[realtime.status];
+  return <Badge variant={kind} className={ink[kind]}>{delayLabel(realtime)}</Badge>;
 }
 
-const ink = { success: 'text-success', warning: 'text-warning', destructive: 'text-destructive' };
-
 /** The same as plain coloured text, where a row already has enough boxes */
-export function StatusText({ realtime, className }: { realtime: RealtimePrediction; className?: string }) {
+export function StatusText({
+  realtime,
+  place,
+  className,
+}: {
+  realtime: RealtimePrediction;
+  /** Where it isn't stopping, when it's skipping one of a rider's two stations */
+  place?: string;
+  className?: string;
+}) {
   return (
     <span className={cn('text-[13px] font-medium whitespace-nowrap', ink[variant[realtime.status]], className)}>
       {delayLabel(realtime)}
+      {realtime.status === 'skipped' && place && ` at ${place}`}
     </span>
   );
+}
+
+/** This time comes from where the train is. Still, unlike the one by the heading: a list of them pulsing is a distraction */
+export function LiveDot() {
+  return <span className="size-2 shrink-0 rounded-full bg-success" role="img" aria-label="Live" title="Live" />;
 }

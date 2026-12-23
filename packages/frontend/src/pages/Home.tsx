@@ -1,9 +1,8 @@
-import { Link, useLocation } from 'react-router-dom';
+import { useLocation } from 'react-router-dom';
 import { ErrorBoundary } from 'react-error-boundary';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
-  Bookmark,
   CircleDot,
   Map as MapIcon,
   MapPin,
@@ -17,7 +16,7 @@ import { chooseMap, mapChosen } from '@/lib/mapChoice';
 import { setDark, useDark } from '@/lib/theme';
 import { StationBoard } from '@/components/StationBoard';
 import { ServiceAlerts } from '@/components/Alerts';
-import { LiveNow, SearchBar } from '@/components/EntryPoints';
+import { LiveNow, SearchBar, WaysIn } from '@/components/EntryPoints';
 import { Footer } from '@/components/Footer';
 import { MapTools, PanelToggle, Wordmark } from '@/components/MapControls';
 import { TripTicket } from '@/components/TripTicket';
@@ -26,8 +25,6 @@ import { DateChooser, TrainRow, TripFields } from '@/components/TripPlanner';
 import { StationSearch } from '@/components/StationPicker';
 import { DirectionSwitch } from '@/components/DirectionSwitch';
 import { RouteFilterButtons } from '@/components/RouteFilterButtons';
-import { UpNext } from '@/components/UpNext';
-import { Saved } from './Saved';
 import type { RunningTrain, Stop } from '@/types/transit';
 import type { EntryPoint } from '@/lib/links';
 import { bySoonestArrival, defaultInbound, runKey } from '@/lib/vehicles';
@@ -42,8 +39,6 @@ import type { StationField } from '@/lib/homeQuestion';
 import { dayOf } from '@/lib/serviceDay';
 import { useSEO } from '@/hooks/useSEO';
 import { useFlip } from '@/hooks/useFlip';
-import { useRecentStops } from '@/hooks/useRecent';
-import { useSavedTrips } from '@/hooks/useSavedTrips';
 import { useScreenMotion, useScrollMemory } from '@/hooks/useScreenMotion';
 
 function useMediaQuery(query: string) {
@@ -59,11 +54,13 @@ function useMediaQuery(query: string) {
 
 const LiveMap = lazy(() => import('@/components/LiveMap'));
 
-/** The floating panel on large screens: its gap from the edges and its width, in px */
-const PANEL = { gap: 10, width: 400 };
+/** Room for the panel beside the map: tablets and up, and a phone on its side. The `beside:` variant in index.css is the same */
+const BESIDE = '(min-width: 700px), (min-width: 560px) and (max-height: 500px)';
+/** The floating panel beside the map: its gap from the edges and its width, in px */
+const PANEL = { gap: 10, width: 400, narrow: 340 };
 
 export function Home() {
-  const { question, screen, asking, dispatch, choose, selectedDate, isToday, isTomorrow, dateLabel, search } =
+  const { question, screen, asking, dispatch, goBack, choose, selectedDate, isToday, isTomorrow, dateLabel, search } =
     useHomeQuestion();
   const { from: fromId, to: toId, route: routeId, date: dateString } = question;
   const trainId = question.train?.tripId ?? null;
@@ -71,8 +68,7 @@ export function Home() {
   const setRoute = (route: string | undefined) => dispatch({ type: 'setRoute', route });
 
   const { pathname } = useLocation();
-  /** Saved is a page of its own, in the same panel over the same map */
-  const kind = pathname === '/saved' ? 'saved' : screen.kind;
+  const { kind } = screen;
   const exploring = kind === 'start';
   const way = useScreenMotion(kind);
   const scroller = useScrollMemory(
@@ -81,7 +77,8 @@ export function Home() {
     way
   );
 
-  const large = useMediaQuery('(min-width: 1024px)');
+  const large = useMediaQuery(BESIDE);
+  const panelWidth = useMediaQuery('(min-width: 900px)') ? PANEL.width : PANEL.narrow;
   const [mapOpen, setMapOpen] = useState(mapChosen);
   const showMap = (open: boolean) => {
     chooseMap(open);
@@ -122,7 +119,6 @@ export function Home() {
   const railroad = isL(fromId) ? 'CTA L' : 'Metra';
   useSEO(
     useMemo(() => {
-      if (kind === 'saved') return { title: 'Saved trips' };
       if (showTrips && fromStop && toStop) {
         return {
           title: `${fromStop.stop_name} to ${toStop.stop_name} - ${railroad} Schedule`,
@@ -136,11 +132,9 @@ export function Home() {
         };
       }
       return {};
-    }, [kind, showTrips, showBoard, fromStop, toStop, railroad])
+    }, [showTrips, showBoard, fromStop, toStop, railroad])
   );
 
-  /** One step back: from a train to whatever was open under it, from an answer to the start (and today) */
-  const goBack = () => dispatch({ type: 'back' });
   const goBackRef = useRef(goBack);
   useEffect(() => {
     goBackRef.current = goBack;
@@ -170,10 +164,10 @@ export function Home() {
   const inset = useMemo(
     () =>
       large
-        ? { left: panelOpen ? PANEL.gap + PANEL.width : 0, top: 48, bottom: 0 }
+        ? { left: panelOpen ? PANEL.gap + panelWidth : 0, top: 48, bottom: 0 }
         : // A sheet pulled nearly full leaves nothing to frame: keep to the part above its middle height
           { left: 0, top: 48, bottom: Math.min(sheetHeight, window.innerHeight * 0.55) },
-    [large, panelOpen, sheetHeight]
+    [large, panelOpen, panelWidth, sheetHeight]
   );
 
   /** The answer to what's been asked: a train, a board, or trips between two stations */
@@ -216,9 +210,6 @@ export function Home() {
   );
 
   const dark = useDark();
-  const { data: savedTrips } = useSavedTrips();
-  const { data: recentStops } = useRecentStops();
-  const hasOwn = savedTrips.length + recentStops.length > 0;
   const running = useMemo(() => [...vehicles].sort(bySoonestArrival), [vehicles]);
   const towardDowntown = useMemo(() => running.filter((v) => v.direction === 'inbound'), [running]);
   const awayFromDowntown = useMemo(() => running.filter((v) => v.direction === 'outbound'), [running]);
@@ -262,11 +253,6 @@ export function Home() {
         <header className="mx-auto flex min-h-16 w-full max-w-[1080px] items-center gap-1 px-3 sm:px-6">
           <Wordmark className="mr-auto" />
           {mapToggle}
-          <Button asChild variant="ghost" size="lg">
-            <Link to="/saved" aria-label="Saved trips">
-              <Bookmark data-icon="inline-start" /><span className="hidden sm:inline">Saved</span>
-            </Link>
-          </Button>
           <Button
             variant="ghost"
             size="icon-lg"
@@ -281,25 +267,34 @@ export function Home() {
       <nav
         aria-label="Start"
         className={cn(
-          'mx-auto flex w-full flex-col gap-5 px-5',
-          mapOpen ? 'pt-1 pb-4 lg:pt-5' : 'max-w-[488px] py-8 sm:pt-[8vh]'
+          'mx-auto flex w-full flex-col gap-3 px-5 beside:gap-5',
+          mapOpen ? 'pt-1 pb-4 beside:pt-5' : 'max-w-[488px] py-8 sm:pt-[8vh]'
         )}
       >
         <h1 className="sr-only">Chicago Rail</h1>
-        <SearchBar onEnter={onEnter} planner={!large && hasOwn} />
-        <UpNext trips={savedTrips} stops={recentStops} limit={large ? 3 : 2} />
-        <LiveNow trains={running} rows={large ? (hasOwn ? 2 : 4) : undefined} onEnter={onEnter} onOpenTrain={openTrain} />
-        <TripTicket
-          selectedDate={selectedDate}
-          isToday={isToday}
-          isTomorrow={isTomorrow}
-          onDateChange={(date) => dispatch({ type: 'setDate', date: dayOf(date) })}
-          onEnter={onEnter}
-        />
-        <div className="flex flex-col gap-2">
-          <ServiceAlerts agency="metra" />
-          <ServiceAlerts agency="cta" />
-        </div>
+        <SearchBar onEnter={onEnter} />
+        {large ? (
+          <>
+            <LiveNow trains={running} rows={4} onEnter={onEnter} onOpenTrain={openTrain} />
+            <TripTicket
+              selectedDate={selectedDate}
+              isToday={isToday}
+              isTomorrow={isTomorrow}
+              onDateChange={(date) => dispatch({ type: 'setDate', date: dayOf(date) })}
+              onEnter={onEnter}
+            />
+            <div className="flex flex-col gap-2">
+              <ServiceAlerts agency="metra" />
+              <ServiceAlerts agency="cta" />
+            </div>
+          </>
+        ) : (
+          <div className="flex flex-col">
+            <WaysIn live={running.length} onEnter={onEnter} />
+            <ServiceAlerts agency="metra" plain />
+            <ServiceAlerts agency="cta" plain />
+          </div>
+        )}
       </nav>
       <Footer />
     </div>
@@ -351,8 +346,38 @@ export function Home() {
     }));
   }, [openTrip]);
 
+  /** The question that's been answered: beside Back over the map, on its own line where Back shares its row with the header */
+  const answered = kind !== 'live' && !searching;
+  const fields = (
+    <TripFields
+      onEdit={(field) => {
+        setStationQuery('');
+        setEditing(field);
+      }}
+      fromStop={fromStop}
+      toStop={toStop}
+      onClearFrom={() => dispatch({ type: 'clear', field: 'from' })}
+      onClearTo={() => dispatch({ type: 'clear', field: 'to' })}
+      onSwap={() => dispatch({ type: 'swap' })}
+    />
+  );
+
+  const back = (
+    <button
+      type="button"
+      onClick={goBack}
+      aria-label="Back"
+      title="Back (Esc)"
+      className="pressable glass flex size-11 shrink-0 items-center justify-center rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+    >
+      <ArrowLeft className="size-5" />
+    </button>
+  );
+  /** A search opens in place, its box beside Back where the start's was: sliding in would shake it */
+  const inPlace = mapOpen && !!searching;
+
   /** Everything past the start: an open train, or a back arrow, then the question and its answer */
-  const detail = trainId && kind !== 'saved' ? (
+  const detail = trainId ? (
     <div key={kind} data-way={way ?? undefined} className="screen">
       <TrainView
         key={`${trainId}-${serviceDate ?? ''}`}
@@ -365,29 +390,27 @@ export function Home() {
     </div>
   ) : (
     <>
-      <div className="sticky top-0 z-10 flex h-14 items-center gap-2 bg-panel px-4">
-        <button
-          type="button"
-          onClick={goBack}
-          aria-label="Back"
-          title="Back (Esc)"
-          className="glass flex size-10 shrink-0 items-center justify-center rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
-        >
-          <ArrowLeft className="size-5" />
-        </button>
-        {!mapOpen && <Wordmark className="mr-auto text-base" />}
-        {mapToggle}
-      </div>
-      <div key={kind} data-way={way ?? undefined} className="screen relative flex flex-col gap-5 px-5 pt-2 pb-6">
-        {kind === 'saved' ? (
-          <Saved onEnter={onEnter} />
-        ) : kind === 'live' ? (
+      {!inPlace && (
+        <div className="sticky top-0 z-10 flex min-h-14 items-start gap-2 bg-panel px-4 py-1.5">
+          {back}
+          {mapOpen && answered && <div className="min-w-0 flex-1">{fields}</div>}
+          {!mapOpen && <Wordmark className="mr-auto self-center text-base" />}
+          {mapToggle}
+        </div>
+      )}
+      <div
+        key={kind}
+        data-way={inPlace ? undefined : (way ?? undefined)}
+        className={cn('screen relative flex flex-col gap-5 px-5 pb-6', !inPlace && 'pt-2')}
+      >
+        {kind === 'live' ? (
           live
         ) : (
           <>
             {searching ? (
               <StationSearch
                 variant="inline"
+                leading={inPlace && back}
                 field={searching}
                 label={
                   searching === 'to'
@@ -415,17 +438,7 @@ export function Home() {
             ) : (
               <>
                 <div className="flex flex-col gap-4">
-                  <TripFields
-                    onEdit={(field) => {
-                      setStationQuery('');
-                      setEditing(field);
-                    }}
-                    fromStop={fromStop}
-                    toStop={toStop}
-                    onClearFrom={() => dispatch({ type: 'clear', field: 'from' })}
-                    onClearTo={() => dispatch({ type: 'clear', field: 'to' })}
-                    onSwap={() => dispatch({ type: 'swap' })}
-                  />
+                  {!mapOpen && fields}
                   {dateChooser}
                 </div>
                 {answers}
@@ -468,10 +481,14 @@ export function Home() {
         </Suspense>
       </ErrorBoundary>
       <div
-        className="pointer-events-none absolute top-3.5 right-0 flex justify-start px-4 transition-[left] motion-reduce:transition-none duration-300 lg:justify-center"
+        className={cn(
+          'pointer-events-none absolute top-2.5 right-0 flex justify-start px-2.5 transition-[left,opacity] duration-(--t-move) motion-reduce:transition-none beside:justify-center',
+          // No room for it over the sheet on a short screen
+          !large && window.innerHeight - sheetHeight < 60 && 'opacity-0'
+        )}
         style={{ left: inset.left }}
       >
-        <Wordmark className="[paint-order:stroke] [-webkit-text-stroke:5px_var(--map-ground)]" />
+        <Wordmark className="glass h-11 rounded-full pr-4 pl-2.5 text-lg" />
       </div>
       <MapTools
         onHideMap={() => showMap(false)}
@@ -487,7 +504,7 @@ export function Home() {
               'floating-panel absolute z-20 rounded-3xl transition-[translate,visibility] duration-(--t-move) ease-(--ease-move) motion-reduce:transition-none',
               !panelOpen && 'invisible -translate-x-[calc(100%+2rem)]'
             )}
-            style={{ left: PANEL.gap, top: PANEL.gap, bottom: PANEL.gap, width: PANEL.width }}
+            style={{ left: PANEL.gap, top: PANEL.gap, bottom: PANEL.gap, width: panelWidth }}
           >
             <div
               key={kind}
@@ -552,7 +569,7 @@ function LiveList({ inbound, onInboundChange, towardDowntown, awayFromDowntown, 
             counts={{ inbound: towardDowntown.length, outbound: awayFromDowntown.length }}
           />
           {lines.length > 1 && <RouteFilterButtons routes={lines} selectedRoute={only} onFilterChange={setRouteId} />}
-          <ul ref={list} className="-mx-2 flex flex-col">
+          <ul ref={list} className="relative -mx-2 flex flex-col">
             {trains
               .filter((train) => !only || train.route.route_id === only)
               .map((train) => (

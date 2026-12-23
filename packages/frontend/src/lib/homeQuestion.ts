@@ -3,7 +3,7 @@
  * changes it.
  *
  * The question lives in the URL (see `links.ts`), so Back, reloads and shared
- * links all work. Everything that changes it goes through `next`: picking or
+ * links all work, and Back is the browser's own (`useSteps`). Everything that changes it goes through `next`: picking or
  * clearing a station, swapping, opening a train, stepping back, a way in from
  * the start page. Nothing else decides what a change leaves behind.
  */
@@ -90,12 +90,10 @@ export type HomeEvent =
   | { type: 'choose'; field: StationField; stopId: string }
   /** A station tapped on the map or among a train's stops, or found from the start page */
   | { type: 'pickStation'; stopId: string }
-  /** A saved trip: both ends at once */
-  | { type: 'pickTrip'; from: string; to: string }
   | { type: 'clear'; field: StationField }
   | { type: 'swap' }
   | { type: 'openTrain'; tripId: string; serviceDate: string }
-  /** The Back button or Escape: one step out */
+  /** Back, with nothing of ours behind this screen to go to: one step out */
   | { type: 'back' }
   | { type: 'setDate'; date: string }
   | { type: 'setRoute'; route: string | undefined };
@@ -127,8 +125,6 @@ function changes(q: Question, event: HomeEvent): HomeQuery | typeof RESET | null
       return waitingFor ? answer(q, waitingFor, event.stopId) : forStations({ [event.field]: event.stopId });
     case 'pickStation':
       return waitingFor && !q.train ? answer(q, waitingFor, event.stopId) : forStations({ from: event.stopId, to: null });
-    case 'pickTrip':
-      return forStations({ from: event.from, to: event.to });
     case 'clear':
       return forStations({ [event.field]: null });
     case 'swap':
@@ -160,8 +156,9 @@ export function next(search: URLSearchParams, event: HomeEvent, today: string): 
   return params;
 }
 
-/** Picking a date or a line refines what's on screen rather than asking something new, so Back skips it */
-export const replacesHistory = (event: HomeEvent): boolean => event.type === 'setDate' || event.type === 'setRoute';
+/** Picking a date or a line, or turning a trip around, refines what's on screen rather than asking something new, so Back skips it */
+export const replacesHistory = (event: HomeEvent): boolean =>
+  event.type === 'setDate' || event.type === 'setRoute' || event.type === 'swap';
 
 /** The home page's path after an event, from wherever the site is */
 export function pathAfter(search: URLSearchParams, event: HomeEvent, today: string): string {

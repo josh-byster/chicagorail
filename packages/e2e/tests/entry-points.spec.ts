@@ -4,7 +4,9 @@
 import type { Page } from '@playwright/test';
 import { at, expect, test } from './support.ts';
 
-const enter = async (page: Page, name: string) => {
+/** A phone's start page has a line for this, a panel beside the map its From field */
+const planning = /^Plan a trip|From choose station/i;
+const enter = async (page: Page, name: string | RegExp) => {
   await at(page);
   await page.goto('/');
   await page.getByRole('navigation', { name: 'Start' }).getByRole('button', { name }).click();
@@ -17,7 +19,7 @@ const back = (page: Page) => page.getByRole('button', { name: 'Back', exact: tru
 
 test.describe('Ways in @phone', () => {
   test('planning a trip asks for one end, then the other', async ({ page }) => {
-    await enter(page, 'From choose station');
+    await enter(page, planning);
     await pick(page, 'northb', 'Northbrook');
     await expect(page.getByText('From Northbrook', { exact: true })).toBeVisible();
     // Only where a direct train goes, before anything is typed
@@ -49,7 +51,7 @@ test.describe('Ways in @phone', () => {
   });
 
   test('Back steps out one question at a time, as does the browser’s', async ({ page }) => {
-    await enter(page, 'From choose station');
+    await enter(page, planning);
     await pick(page, 'northb', 'Northbrook');
     await back(page);
     await expect(page).toHaveURL(/\?view=trip$/);
@@ -64,7 +66,7 @@ test.describe('Ways in @phone', () => {
   });
 
   test('clearing a planned trip’s destination shows the station', async ({ page }) => {
-    await enter(page, 'From choose station');
+    await enter(page, planning);
     await pick(page, 'northb', 'Northbrook');
     await pick(page, 'deer', 'Deerfield');
     await page.getByRole('button', { name: 'Clear destination' }).click();
@@ -73,7 +75,7 @@ test.describe('Ways in @phone', () => {
 });
 
 test('the search box keeps focus from one end of a trip to the other', async ({ page }) => {
-  await enter(page, 'From choose station');
+  await enter(page, planning);
   const search = (name: string) => page.getByRole('combobox', { name });
   await expect(search('From: search stations')).toBeFocused();
   await page.keyboard.type('northb');

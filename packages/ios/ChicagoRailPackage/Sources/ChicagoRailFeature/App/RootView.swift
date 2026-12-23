@@ -88,6 +88,9 @@ private struct Panel: View {
                 .navigationDestination(for: Screen.self) { screen in
                     destination(screen)
                         .background(Palette.panel)
+                        // Solid, so what scrolls under it is gone rather than blurred
+                        .toolbarBackground(Palette.panel, for: .navigationBar)
+                        .toolbarBackground(.visible, for: .navigationBar)
                 }
         }
         .tint(Palette.ink)

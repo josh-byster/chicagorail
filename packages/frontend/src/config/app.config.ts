@@ -7,12 +7,6 @@ export const APP_CONFIG = {
   limits: {
     /** Maximum recent stops to store in localStorage */
     maxRecentStops: 5,
-
-    /** Maximum saved trips to store in localStorage */
-    maxSavedTrips: 5,
-
-    /** Departures shown on the board before "Show more" */
-    departuresPageSize: 12,
   },
 
   /** Search configuration */
@@ -24,7 +18,6 @@ export const APP_CONFIG = {
   /** LocalStorage keys */
   storage: {
     recentStops: 'chicagorail:recent-stops',
-    savedTrips: 'chicagorail:saved-trips',
   },
 
   /** Date format strings (date-fns compatible) */
@@ -36,6 +29,6 @@ export const APP_CONFIG = {
     display: 'EEEE, MMMM d',
 
     /** Date picker display */
-    datePicker: 'MMM d, yyyy',
+    datePicker: 'EEE, MMM d',
   },
 } as const;

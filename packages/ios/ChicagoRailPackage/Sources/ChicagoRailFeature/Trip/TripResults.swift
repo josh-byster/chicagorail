@@ -5,7 +5,7 @@ import SwiftUI
 struct TripResults: View {
     let from: String
     let to: String
-    let day: ServiceDay
+    @Binding var day: ServiceDay
     @State private var search = Live<TripSearch>()
     @State private var underway = Live<TripSearch>()
     @State private var lineID: String?
@@ -15,8 +15,12 @@ struct TripResults: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
+            HStack {
+                DayMenu(day: $day)
+                Spacer()
+                if isToday { Freshness(answer: search.answer) }
+            }
             if let answer = search.answer {
-                if isToday { Freshness(answer: answer) }
                 if answer.lines.count > 1 { LineFilter(lines: answer.lines, selection: $lineID) }
                 AlertsCard(answer.alerts)
                 Clocked { now in
@@ -161,14 +165,9 @@ private struct NextTrip: View {
     private var ride: some View {
         VStack(spacing: 5) {
             Text(Wait.duration(minutes: trip.rideMinutes)).font(.footnote).foregroundStyle(Palette.quiet).lineLimit(1).minimumScaleFactor(0.7)
-            HStack(spacing: 0) {
-                Circle().frame(width: 8, height: 8)
-                Rectangle().frame(height: 2)
-                Circle().frame(width: 8, height: 8)
-            }
-            .foregroundStyle(Color(trip.line.color))
+            Capsule().fill(Color(trip.line.color)).frame(height: 4)
         }
-        .padding(.bottom, 8)
+        .padding(.bottom, 9)
     }
 }
 

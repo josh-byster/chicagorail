@@ -8,7 +8,7 @@ describe('the way a screen comes in', () => {
     expect(wayOf(NavigationType.Push, { back: false }, 0, 1)).toBe('forward');
   });
 
-  it('goes back for the page’s own Back button, which adds to the history', () => {
+  it('goes back for a step out that adds to the history', () => {
     expect(wayOf(NavigationType.Push, { back: true }, 1, 2)).toBe('back');
   });
 

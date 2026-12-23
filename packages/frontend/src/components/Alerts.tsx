@@ -60,22 +60,28 @@ const FEW_LINES = 4;
 /**
  * Everything Metra, or CTA about the L, is saying, on the start page. Most of it is elevators and construction, so it
  * stays folded; trains not running as scheduled are counted on the outside. Nothing when there's nothing.
+ * `plain`: a line among the others on a phone, rather than a card.
  */
-export function ServiceAlerts({ agency }: { agency: 'metra' | 'cta' }) {
+export function ServiceAlerts({ agency, plain = false }: { agency: 'metra' | 'cta'; plain?: boolean }) {
   const { data: alerts = [] } = useQuery(queries.alerts(agency));
   if (alerts.length === 0) return null;
   const trains = alerts.filter((alert) => alert.aboutTrain).length;
   return (
-    <Card className="gap-0 overflow-hidden p-0">
+    <Card className={cn('gap-0 overflow-hidden p-0', plain && '-mx-2 bg-transparent')}>
       <details className="group">
-        <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2.5 rounded-2xl px-4 text-sm font-medium outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden">
+        <summary
+          className={cn(
+            'flex cursor-pointer list-none items-center rounded-2xl font-medium outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden',
+            plain ? 'min-h-14 gap-3.5 px-2 text-base' : 'min-h-12 gap-2.5 px-4 text-sm'
+          )}
+        >
           <TriangleAlert
-            className={cn('size-4 shrink-0', trains > 0 ? 'text-warning' : 'text-muted-foreground')}
+            className={cn('shrink-0', plain ? 'size-5' : 'size-4', trains > 0 ? 'text-warning' : 'text-muted-foreground')}
             aria-hidden="true"
           />
           {agency === 'cta' ? 'L alerts' : 'Metra alerts'}
-          <span className="text-muted-foreground tabular-nums">{alerts.length}</span>
-          <span className="ml-auto text-warning">
+          <span className="text-sm text-muted-foreground tabular-nums">{alerts.length}</span>
+          <span className="ml-auto text-sm text-warning">
             {trains > 0 && `${trains} train ${trains === 1 ? 'change' : 'changes'}`}
           </span>
           <ChevronDown className="size-4 shrink-0 text-muted-foreground transition-[rotate] duration-(--t-quick) group-open:rotate-180 motion-reduce:transition-none" />
