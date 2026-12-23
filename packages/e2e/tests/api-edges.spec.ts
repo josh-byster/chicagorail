@@ -250,6 +250,24 @@ test.describe('HTTP failures', () => {
     await expect(boardRows(page).first()).toContainText('5:29 PM');
   });
 
+  test('the live list never says there are no trains when it could not ask', async ({ page }) => {
+    await at(page);
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await page.route('**/v1/vehicles**', async (route) => {
+      await held;
+      await route.fulfill(fail(502));
+    });
+    await page.goto('/?view=live');
+    await expect(page.getByRole('status', { name: 'Finding live trains' })).toBeVisible();
+    release();
+    await expect(page.getByRole('alert')).toBeVisible();
+    await expect(page.getByText('No live trains right now.')).toHaveCount(0);
+    await page.unroute('**/v1/vehicles**');
+    await page.getByRole('button', { name: 'Try again' }).click();
+    await expect(page.getByRole('tab', { name: /^Inbound/ })).toBeVisible();
+  });
+
   test('a slow board shows it is loading, never "no departures"', async ({ page }) => {
     await at(page);
     let release = () => {};

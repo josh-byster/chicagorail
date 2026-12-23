@@ -18,6 +18,7 @@ import { StationBoard } from '@/components/StationBoard';
 import { ServiceAlerts } from '@/components/Alerts';
 import { LiveNow, SearchBar, WaysIn } from '@/components/EntryPoints';
 import { Footer } from '@/components/Footer';
+import { LoadError } from '@/components/LoadError';
 import { MapTools, PanelToggle, Wordmark } from '@/components/MapControls';
 import { TripTicket } from '@/components/TripTicket';
 import { Button } from '@/components/ui/button';
@@ -86,10 +87,11 @@ export function Home() {
   };
   /** Large screens: the panel can be put away to see the whole map */
   const [panelOpen, setPanelOpen] = useState(true);
-  const { vehicles } = useVehicles(
+  const liveTrains = useVehicles(
     'metra',
     mapOpen || exploring || kind === 'live' || question.entry === 'station'
   );
+  const { vehicles } = liveTrains;
   // The L's are only on the map: there are too many to list, and its riders look for a station
   const { vehicles: lTrains } = useVehicles('cta', mapOpen);
   const mapped = useMemo(() => [...vehicles, ...lTrains], [vehicles, lTrains]);
@@ -327,6 +329,7 @@ export function Home() {
   // Trains in service, the live way in
   const live = (
     <LiveList
+      {...liveTrains}
       inbound={inbound}
       onInboundChange={setInbound}
       towardDowntown={towardDowntown}
@@ -541,7 +544,7 @@ export function Home() {
   );
 }
 
-interface LiveListProps {
+interface LiveListProps extends Omit<ReturnType<typeof useVehicles>, 'vehicles'> {
   inbound: boolean;
   onInboundChange: (inbound: boolean) => void;
   towardDowntown: RunningTrain[];
@@ -550,7 +553,17 @@ interface LiveListProps {
 }
 
 /** Every train running, one direction at a time, soonest to arrive first */
-function LiveList({ inbound, onInboundChange, towardDowntown, awayFromDowntown, onOpenTrain }: LiveListProps) {
+function LiveList({
+  inbound,
+  onInboundChange,
+  towardDowntown,
+  awayFromDowntown,
+  onOpenTrain,
+  isLoading,
+  error,
+  isFetching,
+  retry,
+}: LiveListProps) {
   const [routeId, setRouteId] = useState<string>();
   const list = useFlip<HTMLUListElement>();
   const trains = inbound ? towardDowntown : awayFromDowntown;
@@ -563,7 +576,11 @@ function LiveList({ inbound, onInboundChange, towardDowntown, awayFromDowntown, 
   return (
     <section className="flex flex-col gap-4">
       <h1 className="flex items-center gap-2.5 text-[28px] leading-tight font-semibold tracking-tight">Live trains</h1>
-      {total === 0 ? (
+      {isLoading ? (
+        <LiveListLoading />
+      ) : error ? (
+        <LoadError message={error} onRetry={retry} isRetrying={isFetching} />
+      ) : total === 0 ? (
         <p className="text-sm text-muted-foreground">No live trains right now.</p>
       ) : (
         <>
@@ -585,5 +602,27 @@ function LiveList({ inbound, onInboundChange, towardDowntown, awayFromDowntown, 
         </>
       )}
     </section>
+  );
+}
+
+/** The same shape as the list: which way, which line, then the trains */
+function LiveListLoading() {
+  return (
+    <div role="status" aria-label="Finding live trains" className="trip-loading flex flex-col gap-4">
+      <div className="h-11 rounded-full bg-card" />
+      <div className="h-9 w-2/3 rounded-full bg-card" />
+      <div>
+        {[40, 48, 36, 44, 40].map((width, i) => (
+          <div key={i} className="flex h-[77px] flex-col justify-center gap-2.5">
+            <div className="flex justify-between">
+              <span className="h-4 rounded bg-muted" style={{ width: `${width * 4}px` }} />
+              <span className="h-4 w-10 rounded bg-muted" />
+            </div>
+            <span className="h-1 rounded-full bg-muted" />
+            <span className="h-3 w-24 rounded bg-muted" />
+          </div>
+        ))}
+      </div>
+    </div>
   );
 }
