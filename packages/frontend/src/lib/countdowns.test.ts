@@ -3,7 +3,8 @@ import type { BoardRow } from '@/types/transit';
 import { byLine, countdowns, shortWait } from './countdowns';
 
 const NOW = Date.parse('2026-11-27T17:00:00-06:00');
-const row = (line: string, place: string, minutes: number): BoardRow => ({
+const row = (line: string, place: string, minutes: number, direction: 0 | 1 = 0): BoardRow => ({
+  direction,
   tripId: `${line}-${minutes}`,
   trainNumber: null,
   serviceDate: '2026-11-27',
@@ -26,16 +27,21 @@ it('drops trains that have gone, and gives the time of one that is hours away', 
   expect(read([row('P', 'Linden', -1), row('P', 'Linden', 300)])).toEqual([['Linden', '10:00 PM', null]]);
 });
 
+it('leaves out a place hours off when a train the same way comes sooner', () => {
+  const rows = [row('Blue', 'Forest Park', 3), row('Blue', 'Racine', 90), row('Blue', 'UIC-Halsted', 20), row('Blue', "O'Hare", 200, 1), row('Brn', 'Kimball', 4), row('Brn', 'Loop', 300)];
+  expect(read(rows).map(([place]) => place)).toEqual(['Forest Park', "O'Hare", 'UIC-Halsted', 'Kimball', 'Loop']);
+});
+
 it('keeps lines to the same place apart', () => {
   expect(read([row('Brn', 'Loop', 3), row('P', 'Loop', 2)])).toHaveLength(2);
 });
 
 it('puts each line on one sign, whatever its number of destinations', () => {
   const board = countdowns([row('Red', 'Howard', 3), row('Blue', 'O\'Hare', 2), row('Red', '95th', 4)], NOW);
-  expect(byLine(board).map(({ row: r, first, last, size }) => [r.next.place, first, last, size])).toEqual([
-    ["O'Hare", true, true, 1],
-    ['95th', true, false, 2],
-    ['Howard', false, true, 2],
+  expect(byLine(board).map(({ row: r, first, last }) => [r.next.place, first, last])).toEqual([
+    ["O'Hare", true, true],
+    ['95th', true, false],
+    ['Howard', false, true],
   ]);
 });
 
