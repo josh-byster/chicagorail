@@ -8,14 +8,20 @@ struct StationScreen: View {
     @State private var lineID: String?
     @State private var chosenDirection: Direction?
     @State private var board = Live<Board>()
+    /// Its name has scrolled away, so the bar gives it
+    @State private var isScrolled = false
     @Environment(Rail.self) private var rail
     @Environment(Navigator.self) private var navigator
+    @Environment(\.verticalSizeClass) private var height
 
     init(id: String, day: ServiceDay?) {
         self.id = id
         _chosenDay = State(initialValue: day)
     }
 
+    private var name: String { station?.shortName ?? "Station" }
+    /// A phone on its side has no height to spare for a large title
+    private var hasLargeTitle: Bool { height != .compact }
     private var station: Station? { rail.stations[id] ?? board.answer?.station }
     private var day: ServiceDay { .showing(chosenDay, now: rail.now) }
     private var isToday: Bool { day == rail.today }
@@ -23,6 +29,10 @@ struct StationScreen: View {
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 14) {
+                // Not the system's large title, which goes missing after a screen without one and on an iPad on its side
+                if hasLargeTitle {
+                    Text(name).font(.largeTitle.bold()).lineLimit(2).minimumScaleFactor(0.7).accessibilityAddTraits(.isHeader)
+                }
                 HStack {
                     if isToday { Freshness(answer: board.answer) }
                     Spacer()
@@ -42,9 +52,12 @@ struct StationScreen: View {
             .gutter()
             .padding(.bottom, 24)
         }
+        .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top > 44 } action: { _, isPast in
+            withAnimation(.snappy(duration: 0.25)) { isScrolled = isPast }
+        }
         .refreshable { await board.refresh() }
-        .navigationTitle(station?.shortName ?? "Station")
-        .navigationBarTitleDisplayMode(.large)
+        .navigationTitle(name)
+        .navigationBarTitleDisplayMode(.inline)
         .toolbar { toolbar }
         .keeping(board, "\(id) \(day.rawValue)") { [id, day] api in try await api.board(at: id, day: day) }
     }
@@ -102,6 +115,10 @@ struct StationScreen: View {
     }
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
+        ToolbarItem(placement: .principal) {
+            let isShown = isScrolled || !hasLargeTitle
+            Text(name).font(.headline).lineLimit(1).opacity(isShown ? 1 : 0).accessibilityHidden(!isShown)
+        }
         ToolbarItem(placement: .topBarTrailing) { ShareLink(item: RailLink.station(id, day: isToday ? nil : day).url) }
     }
 }

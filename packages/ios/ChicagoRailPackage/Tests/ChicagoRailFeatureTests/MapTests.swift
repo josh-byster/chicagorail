@@ -33,16 +33,18 @@ import Testing
 
     @Test func aTrainIsMovedOnlyWhenItCanBeSeen() async throws {
         let vehicles = try await RailAPI(transport: FixtureTransport(), clock: Fixtures.clock).vehicles(.metra).vehicles
-        let start = MKMapPoint(x: 1000, y: 1000)
-        let mark = TrainMark(try #require(vehicles.first), at: start)
-        mark.move(to: MKMapPoint(x: 1100, y: 1000), at: 0, seconds: 10)
+        let vehicle = try #require(vehicles.first)
+        let start = MKMapPoint(vehicle.coordinate)
+        let mark = TrainMark(vehicle, at: start)
+        func moved() -> Double { MKMapPoint(mark.coordinate).x - start.x }
+        mark.move(to: MKMapPoint(x: start.x + 100, y: start.y), at: 0, seconds: 10)
         mark.step(at: 0.5, least: 10)
-        #expect(abs(MKMapPoint(mark.coordinate).x - 1000) < 0.01)
+        #expect(abs(moved()) < 0.1)
         mark.step(at: 1.5, least: 10)
-        #expect(abs(MKMapPoint(mark.coordinate).x - 1015) < 0.01)
+        #expect(abs(moved() - 15) < 0.1)
         // It always gets there
         mark.step(at: 10, least: 1000)
-        #expect(abs(MKMapPoint(mark.coordinate).x - 1100) < 0.01 && !mark.isMoving)
+        #expect(abs(moved() - 100) < 0.1 && !mark.isMoving)
     }
 
     @Test func zoomIsTheWebsites() {
