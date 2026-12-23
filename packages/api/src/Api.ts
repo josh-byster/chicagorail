@@ -89,6 +89,8 @@ const ServiceDay = Schema.optionalKey(Model.ServiceDate)
 const SERVICE_DAY =
   "With `service_date` instead of `after` and `before`: that whole service day (what's still to come, if it's today), through its trains after midnight, with no limit unless `limit` is given."
 
+const AgencyParam = Schema.optionalKey(Model.Agency)
+
 const eventQuery = {
   after: Schema.optionalKey(InstantParam).annotate({ description: "Start of the window (inclusive). Default: now" }),
   before: Schema.optionalKey(InstantParam).annotate({
@@ -102,6 +104,7 @@ const eventQuery = {
 export class ScheduleGroup extends HttpApiGroup.make("schedule")
   .add(
     HttpApiEndpoint.get("listRoutes", "/routes", {
+      query: { agency: AgencyParam },
       success: Model.RoutesResponse
     }).annotate(Caching, SCHEDULE).annotateMerge(OpenApi.annotations({ summary: "All routes (lines)" })),
     HttpApiEndpoint.get("getRoute", "/routes/:route_id", {
@@ -116,6 +119,7 @@ export class ScheduleGroup extends HttpApiGroup.make("schedule")
         }),
         near: Schema.optionalKey(NearParam).annotate({ description: "Sort by distance from this point" }),
         route_id: Schema.optionalKey(RouteId).annotate({ description: "Only stops served by this route" }),
+        agency: AgencyParam,
         limit: Schema.optionalKey(Limit(500, 500))
       },
       success: Model.StopsResponse,
@@ -213,11 +217,12 @@ export class ServiceGroup extends HttpApiGroup.make("service")
         "Every train with a position from Metra's realtime feed in the last 15 minutes, with the stop it is at or heading to and how it is running there. Empty when realtime is unavailable; check `realtime.available`."
     })),
     HttpApiEndpoint.get("listAlerts", "/alerts", {
+      query: { agency: AgencyParam },
       success: Model.AlertsResponse
     }).annotate(Caching, LIVE).annotateMerge(OpenApi.annotations({
-      summary: "Everything Metra is saying about its service right now",
+      summary: "Everything Metra, or CTA about the L, is saying about its service right now",
       description:
-        "Metra's service alerts in force, in its own words, for every line. Empty when realtime is unavailable; check `realtime.available`."
+        "Service alerts in force, in the railroad's own words, for every line. Metra's unless `agency=cta`. Empty when they are unavailable; check `realtime.available`."
     }))
   )
   .prefix("/v1")
@@ -245,6 +250,6 @@ export class Api extends HttpApi.make("chicagorail")
     title: "Chicago Rail API",
     version: "1.0.0",
     description:
-      "Metra schedules and live train predictions. Times are ISO 8601 with the America/Chicago offset; service dates are the agency's calendar days. Errors are RFC 9457 problems (application/problem+json)."
+      "Metra schedules and live train predictions, and schedules for CTA's L. A stop, route or trip id says which railroad it belongs to; lists are Metra's unless `agency=cta`. Not affiliated with Metra or CTA. Times are ISO 8601 with the America/Chicago offset; service dates are the agency's calendar days. Errors are RFC 9457 problems (application/problem+json)."
   }))
 {}

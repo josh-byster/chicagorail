@@ -4,7 +4,7 @@ Guidance for Claude Code in this repository.
 
 ## Project
 
-Chicago Rail tracks Metra trains: a public REST API (`api.chicagorail.app`, docs at `/docs`), an MCP server for AI assistants (`mcp.chicagorail.app/mcp`), a React website (`chicagorail.app`, Vercel) and an iOS app. pnpm workspace, Node 24.
+Chicago Rail tracks Metra trains, with CTA's L beside them from its timetable (no live trains yet; that needs a Train Tracker key): a public REST API (`api.chicagorail.app`, docs at `/docs`), an MCP server for AI assistants (`mcp.chicagorail.app/mcp`), a React website (`chicagorail.app`, Vercel) and an iOS app. pnpm workspace, Node 24.
 
 ## Packages
 
@@ -26,6 +26,13 @@ pnpm check          # lint + typecheck + tests for the Effect packages + OpenAPI
 pnpm openapi        # regenerate the website's API types after changing packages/api/src/Api.ts or Model.ts
 pnpm api:dev        # API on :3000; run the website with VITE_API_ORIGIN=http://localhost:3000
 pnpm --filter ./packages/transit test:watch
+```
+
+The L's schedule is bundled, not downloaded by the server: CTA's feed includes every bus and is too big. It runs out, so rebuild it about monthly (CTA's `calendar.txt` says until when), and always both together:
+
+```bash
+node packages/api/scripts/build-cta-schedule.ts        # schedule-cta/
+pnpm --filter ./packages/frontend geo:cta              # the map's L
 ```
 
 ## Correctness rules (the reason this rewrite exists)

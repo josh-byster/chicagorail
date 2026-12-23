@@ -55,18 +55,24 @@ export const stop = (feed: F.Feed, s: F.Stop): Wire<typeof Model.Stop> => ({
   route_ids: feed.routes.filter((r) => feed.routesByStop.get(s.id)?.has(r.id) === true).map((r) => r.id)
 })
 
-/** Metra's direction_id 1 runs toward downtown Chicago */
-const towardDowntown = (d: number | undefined) => (d === 1 ? "inbound" : d === 0 ? "outbound" : null)
+const COMMUTER_RAIL = 2
 
-export const tripRef = (feed: F.Feed, trip: F.Trip): Wire<typeof Model.TripRef> => {
+/** Metra's direction_id 1 runs toward downtown Chicago. The L's lines run through it, so theirs says nothing. */
+const towardDowntown = (feed: F.Feed, trip: F.Trip) => {
+  if (routeOf(feed, trip).type !== COMMUTER_RAIL) return null
+  return trip.directionId === 1 ? "inbound" : trip.directionId === 0 ? "outbound" : null
+}
+
+/** `from`: the stop it's asked about, which can have a destination of its own */
+export const tripRef = (feed: F.Feed, trip: F.Trip, from?: F.StopTime): Wire<typeof Model.TripRef> => {
   const destination = stopRefById(feed, (trip.stopTimes[trip.stopTimes.length - 1] as F.StopTime).stopId)
   return {
     trip_id: trip.id,
     route_id: trip.routeId,
-    headsign: trip.headsign ?? destination.name,
+    headsign: (from ?? trip.stopTimes[0])?.headsign ?? trip.headsign ?? destination.name,
     short_name: nullable(F.trainNumber(trip)),
     direction_id: direction(trip.directionId),
-    direction: towardDowntown(trip.directionId),
+    direction: towardDowntown(feed, trip),
     origin: stopRefById(feed, (trip.stopTimes[0] as F.StopTime).stopId),
     destination
   }
@@ -104,8 +110,12 @@ const call = (feed: F.Feed, c: Timetable.LiveCall): Wire<typeof Model.TimedCall>
 
 const boardingRules = (st: F.StopTime) => ({ pickup: boarding(st.pickupType), drop_off: boarding(st.dropOffType) })
 
-const train = (feed: F.Feed, t: { readonly trip: F.Trip; readonly serviceDate: Time.ServiceDate }) => ({
-  trip: tripRef(feed, t.trip),
+const train = (
+  feed: F.Feed,
+  t: { readonly trip: F.Trip; readonly serviceDate: Time.ServiceDate },
+  from?: F.StopTime
+) => ({
+  trip: tripRef(feed, t.trip, from),
   route: routeRef(routeOf(feed, t.trip)),
   service_date: t.serviceDate
 })
@@ -133,14 +143,14 @@ export const serviceAlert = (feed: F.Feed, a: Realtime.Alert): Wire<typeof Model
 })
 
 export const stopEvent = (feed: F.Feed, e: Timetable.StopEvent): Wire<typeof Model.StopEvent> => ({
-  ...train(feed, e),
+  ...train(feed, e, e.stopTime),
   alerts: e.alerts.map(alert),
   ...call(feed, e),
   ...boardingRules(e.stopTime)
 })
 
 export const directTrip = (feed: F.Feed, t: Timetable.DirectTrip): Wire<typeof Model.DirectTrip> => ({
-  ...train(feed, t),
+  ...train(feed, t, t.departure.stopTime),
   alerts: t.alerts.map(alert),
   departure: call(feed, t.departure),
   arrival: call(feed, t.arrival),

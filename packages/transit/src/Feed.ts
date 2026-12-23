@@ -50,6 +50,8 @@ export interface StopTime {
   /** 0 regular, 1 none, 2 phone agency, 3 coordinate with driver */
   readonly pickupType: number
   readonly dropOffType: number
+  /** What the train says it's going to from here, when that changes along the way */
+  readonly headsign: string | undefined
 }
 
 export interface Trip {
@@ -263,7 +265,8 @@ export const build = (version: string, tables: Gtfs.GtfsTables): Result.Result<F
         arrival: st.arrival_time,
         departure: st.departure_time,
         pickupType: st.pickup_type,
-        dropOffType: st.drop_off_type
+        dropOffType: st.drop_off_type,
+        headsign: st.stop_headsign
       })
       timesByTrip.set(st.trip_id, list)
       maxTime = Math.max(maxTime, st.departure_time, st.arrival_time)

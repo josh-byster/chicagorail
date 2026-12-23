@@ -21,6 +21,7 @@ import { StatusBadge, StatusText } from '@/components/Realtime';
 import { expected, isOff, isShifted } from '@/lib/liveTime';
 import * as serviceDay from '@/lib/serviceDay';
 import { JourneyBar } from '@/components/JourneyBar';
+import { cta, withoutLines } from '@/map/cta';
 import { relativeDeparture } from '@/lib/time';
 
 interface TrainViewProps {
@@ -43,8 +44,8 @@ export function TrainView({ tripId, serviceDate, onStationSelect }: TrainViewPro
       () =>
         trip
           ? {
-              title: `${trip.route.route_short_name} train${number ? ` #${number}` : ''} to ${trip.trip_headsign} - Metra Schedule`,
-              description: `Every scheduled stop for Metra ${trip.route.route_long_name} train${number ? ` #${number}` : ''} to ${trip.trip_headsign}.`,
+              title: `${trip.route.route_short_name} train${number ? ` #${number}` : ''} to ${trip.trip_headsign} - ${cta.lineById.has(trip.route.route_id) ? 'CTA L' : 'Metra'} Schedule`,
+              description: `Every scheduled stop for ${trip.route.route_long_name} train${number ? ` #${number}` : ''} to ${trip.trip_headsign}.`,
             }
           : {},
       [trip, number]
@@ -78,7 +79,11 @@ export function TrainView({ tripId, serviceDate, onStationSelect }: TrainViewPro
   const terminus = stops[stops.length - 1];
 
   // Where it is comes from the API, the same answer the live list and the MCP server get
-  const isRunning = trip.progress.state === 'running';
+  // Nothing says where the L's trains are, so they're only ever their timetable
+  const onL = cta.lineById.has(trip.route.route_id);
+  const isRunning = !onL && trip.progress.state === 'running';
+  const roundTrip = stops.length > 2 && origin?.stop.stop_id === terminus?.stop.stop_id;
+  const goingTo = roundTrip ? `${trip.trip_headsign} and back` : trip.trip_headsign;
   const nextIndex = trip.progress.stop_index ?? -1;
   const nextStop = nextIndex >= 0 ? stops[nextIndex] : undefined;
   // Metra sometimes says nothing about the next stop but does about later ones
@@ -92,9 +97,9 @@ export function TrainView({ tripId, serviceDate, onStationSelect }: TrainViewPro
           <RouteTile route={trip.route} className="size-11 rounded-full" />
           <span className="flex min-w-0 flex-1 flex-col leading-tight">
             <span className="text-lg font-semibold tracking-tight tabular-nums">
-              {number ? `Train ${number}` : trip.route.route_short_name}
+              {number ? `Train ${number}` : onL ? trip.route.route_long_name : trip.route.route_short_name}
             </span>
-            <span className="truncate text-sm text-foreground/70">{trip.route.route_long_name}</span>
+            <span className="truncate text-sm text-foreground/70">{onL ? 'CTA L · scheduled times' : trip.route.route_long_name}</span>
           </span>
           {trip.canceled ? (
             <Badge variant="destructive">Canceled</Badge>
@@ -103,12 +108,12 @@ export function TrainView({ tripId, serviceDate, onStationSelect }: TrainViewPro
           )}
         </div>
         <h1
-          aria-label={`${origin?.stop.stop_name} → ${trip.trip_headsign}`}
+          aria-label={`${origin && withoutLines(origin.stop.stop_name)} → ${goingTo}`}
           className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 text-[22px] leading-[1.15] font-semibold tracking-tight"
         >
-          <span className="break-words">{origin?.stop.stop_name}</span>
+          <span className="break-words">{origin && withoutLines(origin.stop.stop_name)}</span>
           <ArrowRight className="size-5 text-foreground/60" />
-          <span className="text-right break-words">{trip.trip_headsign}</span>
+          <span className="text-right break-words">{goingTo}</span>
         </h1>
         {origin && terminus && !trip.canceled && (
           <JourneyBar
@@ -214,7 +219,7 @@ function StopRow({ stop, routeColor, isFirst, isLast, isPast, isNext, onSelect }
         <span
           className={`truncate text-sm ${isNext || isFirst || isLast ? 'font-semibold' : ''} ${isPast ? 'text-muted-foreground' : ''}`}
         >
-          {stop.stop.stop_name}
+          {withoutLines(stop.stop.stop_name)}
         </span>
         {(isNext || stop.call.realtime?.status === 'skipped') && (
           <span className="flex">

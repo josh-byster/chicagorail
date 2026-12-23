@@ -9,6 +9,7 @@ import { Clock, Effect, Layer, Option, Result } from "effect"
 import { HttpApiBuilder } from "effect/http-api"
 import { metraAliases } from "./Aliases.ts"
 import { Api } from "./Api.ts"
+import { CtaFeed } from "./CtaFeed.ts"
 import * as Errors from "./Errors.ts"
 import * as Present from "./Present.ts"
 import { RealtimeFeed } from "./RealtimeFeed.ts"
@@ -23,6 +24,30 @@ const findStop = (feed: F.Feed, id: StopId) =>
 
 const findRoute = (feed: F.Feed, id: RouteId) =>
   Effect.fromResult(Result.mapError(Queries.findRoute(feed, id), () => new Errors.RouteNotFound({ route_id: id })))
+
+type Agency = "metra" | "cta"
+
+/**
+ * Metra's schedule and, when it loaded, the L's. They share no ids, so an id
+ * says whose schedule to look in; one nobody has is looked for in Metra's, and
+ * not found.
+ */
+const makeSchedules = Effect.gen(function*() {
+  const schedule = yield* ScheduleFeed
+  const cta = yield* CtaFeed
+  const metra = Effect.map(schedule.current, (c) => c.feed)
+  const having = (has: (feed: F.Feed) => boolean) =>
+    Effect.map(metra, (feed) => has(feed) ? feed : Option.getOrElse(Option.filter(cta.feed, has), () => feed))
+  return {
+    /** None when the L's schedule didn't load */
+    of: (agency: Agency = "metra"): Effect.Effect<Option.Option<F.Feed>> =>
+      agency === "cta" ? Effect.succeed(cta.feed) : Effect.asSome(metra),
+    withStop: (id: StopId) => having((feed) => feed.stopsById.has(id)),
+    withRoute: (id: RouteId) => having((feed) => feed.routesById.has(id)),
+    withTrip: (id: TripId) => having((feed) => feed.tripsById.has(id)),
+    isCta: (feed: F.Feed) => Option.exists(cta.feed, (l) => l === feed)
+  }
+})
 
 interface WhenQuery {
   readonly after?: number
@@ -68,15 +93,17 @@ export const ScheduleHandlers = HttpApiBuilder.group(
   Api,
   "schedule",
   Effect.fn(function*(handlers) {
-    const schedule = yield* ScheduleFeed
-    const feed = Effect.map(schedule.current, (c) => c.feed)
+    const schedules = yield* makeSchedules
 
     return handlers.handleAll({
-      listRoutes: () => Effect.map(feed, (f) => ({ routes: f.routes.map(Present.route) })),
+      listRoutes: ({ query }) =>
+        Effect.map(schedules.of(query.agency), (feed) => ({
+          routes: Option.match(feed, { onNone: () => [], onSome: (f) => f.routes.map(Present.route) })
+        })),
 
       getRoute: ({ params }) =>
         Effect.gen(function*() {
-          const f = yield* feed
+          const f = yield* schedules.withRoute(params.route_id)
           const route = yield* findRoute(f, params.route_id)
           return {
             route: Present.route(route),
@@ -86,7 +113,9 @@ export const ScheduleHandlers = HttpApiBuilder.group(
 
       listStops: ({ query }) =>
         Effect.gen(function*() {
-          const f = yield* feed
+          const found = yield* schedules.of(query.agency)
+          if (Option.isNone(found)) return { stops: [] }
+          const f = found.value
           const routeId = query.route_id
           if (routeId !== undefined) yield* findRoute(f, routeId)
           const candidates = query.q === undefined ? f.stops : Queries.searchStops(f, query.q, metraAliases)
@@ -112,13 +141,13 @@ export const ScheduleHandlers = HttpApiBuilder.group(
 
       getStop: ({ params }) =>
         Effect.gen(function*() {
-          const f = yield* feed
+          const f = yield* schedules.withStop(params.stop_id)
           return Present.stop(f, yield* findStop(f, params.stop_id))
         }),
 
       reachableStops: ({ params, query }) =>
         Effect.gen(function*() {
-          const f = yield* feed
+          const f = yield* schedules.withStop(params.stop_id)
           const stop = yield* findStop(f, params.stop_id)
           const serviceDate = query.service_date ??
             Time.localDateOf(Time.instantFromMillis(yield* Clock.currentTimeMillis), f.timeZone)
@@ -138,21 +167,23 @@ export const ServiceHandlers = HttpApiBuilder.group(
   Api,
   "service",
   Effect.fn(function*(handlers) {
-    const schedule = yield* ScheduleFeed
+    const schedules = yield* makeSchedules
     const realtime = yield* RealtimeFeed
+    const cta = yield* CtaFeed
+    const schedule = yield* ScheduleFeed
+    const metra = Effect.map(schedule.current, (c) => c.feed)
 
-    const context = Effect.gen(function*() {
-      const { feed } = yield* schedule.current
-      const snapshot = yield* realtime.snapshot
+    const contextOf = Effect.fnUntraced(function*(feed: F.Feed) {
+      const isCta = schedules.isCta(feed)
+      const snapshot = yield* (isCta ? cta.alerts : realtime.snapshot)
       const timetable: Timetable.Timetable = {
         feed,
         snapshot: Option.getOrElse(snapshot, () => Realtime.emptySnapshot(Time.instantFromMillis(0)))
       }
-      const status = Present.realtimeStatus(
-        feed,
-        realtime.configured,
-        Option.map(snapshot, (s) => s.fetchedAt)
-      )
+      // CTA's snapshot is only its alerts: it says nothing about how trains are running
+      const status = isCta
+        ? Present.realtimeStatus(feed, false, Option.none())
+        : Present.realtimeStatus(feed, realtime.configured, Option.map(snapshot, (s) => s.fetchedAt))
       return { feed, timetable, status }
     })
 
@@ -163,7 +194,7 @@ export const ServiceHandlers = HttpApiBuilder.group(
         Queries.TripNotFound | Queries.TripNotRunning
       >
     ) {
-      const { feed, status, timetable } = yield* context
+      const { feed, status, timetable } = yield* Effect.flatMap(schedules.withTrip(tripId), contextOf)
       const run = yield* Effect.fromResult(
         Result.mapError(find(timetable), (e) =>
           e._tag === "TripNotFound"
@@ -179,7 +210,7 @@ export const ServiceHandlers = HttpApiBuilder.group(
       readonly query: WhenQuery & { readonly route_id?: RouteId }
     }) =>
       Effect.gen(function*() {
-        const { feed, status, timetable } = yield* context
+        const { feed, status, timetable } = yield* Effect.flatMap(schedules.withStop(params.stop_id), contextOf)
         const when = yield* resolveWhen(feed, query, 20)
         const stop = yield* findStop(feed, params.stop_id)
         if (query.route_id !== undefined) yield* findRoute(feed, query.route_id)
@@ -206,7 +237,11 @@ export const ServiceHandlers = HttpApiBuilder.group(
           if (query.origin === query.destination) {
             return yield* new Errors.InvalidRequest({ detail: "`origin` and `destination` must be different stops" })
           }
-          const { feed, status, timetable } = yield* context
+          const { feed, status, timetable } = yield* Effect.flatMap(schedules.withStop(query.origin), contextOf)
+          if (feed !== (yield* schedules.withStop(query.destination)) && feed.stopsById.has(query.origin)) {
+            yield* findStop(yield* schedules.withStop(query.destination), query.destination)
+            return yield* new Errors.InvalidRequest({ detail: "No train runs between a Metra station and an L station" })
+          }
           const when = yield* resolveWhen(feed, query, 10)
           const origin = yield* findStop(feed, query.origin)
           const destination = yield* findStop(feed, query.destination)
@@ -224,7 +259,7 @@ export const ServiceHandlers = HttpApiBuilder.group(
 
       listVehicles: ({ query }) =>
         Effect.gen(function*() {
-          const { feed, status, timetable } = yield* context
+          const { feed, status, timetable } = yield* Effect.flatMap(metra, contextOf)
           if (query.route_id !== undefined) yield* findRoute(feed, query.route_id)
           const vehicles = Timetable.runningTrains(timetable)
             .filter((v) => query.route_id === undefined || v.trip.routeId === query.route_id)
@@ -237,15 +272,23 @@ export const ServiceHandlers = HttpApiBuilder.group(
           }
         }),
 
-      listAlerts: () =>
-        Effect.gen(function*() {
-          const { feed, status, timetable } = yield* context
-          return {
-            alerts: Alerts.trainsFirst(timetable.snapshot).map((a) => Present.serviceAlert(feed, a)),
-            realtime: status,
-            generated_at: yield* generatedAt(feed)
-          }
-        }),
+      listAlerts: Effect.fnUntraced(function*({ query }) {
+        const feed = Option.getOrUndefined(yield* schedules.of(query.agency)) ?? (yield* metra)
+        const isCta = query.agency === "cta"
+        const snapshot = yield* (isCta ? cta.alerts : realtime.snapshot)
+        return {
+          alerts: Option.match(snapshot, {
+            onNone: () => [],
+            onSome: (s) => Alerts.trainsFirst(s).map((a) => Present.serviceAlert(feed, a))
+          }),
+          realtime: Present.realtimeStatus(
+            feed,
+            isCta || realtime.configured,
+            Option.map(snapshot, (s) => s.fetchedAt)
+          ),
+          generated_at: yield* generatedAt(feed)
+        }
+      }),
 
       getCurrentTrip: Effect.fnUntraced(function*({ params }) {
         const now = Time.instantFromMillis(yield* Clock.currentTimeMillis)
@@ -298,5 +341,5 @@ export const SystemHandlers = HttpApiBuilder.group(
   })
 )
 
-/** Every handler group; requires ScheduleFeed and RealtimeFeed */
+/** Every handler group; requires ScheduleFeed, RealtimeFeed and CtaFeed */
 export const HandlersLayer = Layer.mergeAll(ScheduleHandlers, ServiceHandlers, SystemHandlers)

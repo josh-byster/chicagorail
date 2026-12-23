@@ -427,7 +427,7 @@ export const RailToolkitLayer = RailToolkit.toLayer(Effect.gen(function*() {
     }),
 
     list_lines: Effect.fn("list_lines")(function*() {
-      const { routes } = yield* call(rail.schedule.listRoutes())
+      const { routes } = yield* call(rail.schedule.listRoutes({ query: {} }))
       return { lines: routes.map((r) => ({ line_id: r.route_id, name: r.name, color: r.color })) }
     }),
 

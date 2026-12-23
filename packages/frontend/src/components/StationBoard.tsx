@@ -5,10 +5,12 @@
 
 import { RefreshCw } from 'lucide-react';
 import { LineAlerts } from './Alerts';
+import { LBoard } from './LBoard';
 import { LiveStatus } from './LiveStatus';
 import { RouteFilterButtons } from './RouteFilterButtons';
 import { ScheduleBoard } from './ScheduleBoard';
 import { useStationBoard } from '@/hooks/useStationBoard';
+import { isL } from '@/map/cta';
 import { stationTitle } from '@/lib/stationTitle';
 import type { Stop } from '@/types/transit';
 
@@ -66,6 +68,9 @@ export function StationBoard({
 
       <LineAlerts alerts={board.alerts} />
 
+      {isL(stopId) && isToday && board.rows.length > 0 ? (
+        <LBoard rows={board.rows} contextSearch={contextSearch} />
+      ) : (
       <ScheduleBoard
         rows={board.rows}
         placeHeading="Destination"
@@ -76,6 +81,7 @@ export function StationBoard({
         isToday={isToday}
         contextSearch={contextSearch}
       />
+      )}
     </section>
   );
 }

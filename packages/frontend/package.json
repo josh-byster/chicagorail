@@ -12,7 +12,8 @@
     "test": "vitest",
     "test:run": "vitest run",
     "test:coverage": "vitest run --coverage",
-    "geo": "node scripts/build-geo.ts"
+    "geo": "node scripts/build-geo.ts",
+    "geo:cta": "node scripts/build-cta-geo.ts"
   },
   "dependencies": {
     "@chicagorail/transit": "workspace:*",

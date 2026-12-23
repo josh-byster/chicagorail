@@ -10,12 +10,15 @@
  * Tests switch scenario and time with GET /__e2e/scenario/:name?now=<epoch ms>.
  */
 import { NodeHttpServer, NodeRuntime, NodeServices } from "@effect/platform-node";
+import { buildFeed, CtaFeed } from "@chicagorail/api/CtaFeed";
 import { RealtimeFeed } from "@chicagorail/api/RealtimeFeed";
 import { ScheduleFeed } from "@chicagorail/api/ScheduleFeed";
-import { Clock, Config, Effect, Layer } from "effect";
+import { Realtime as Rt, RouteId, Time } from "@chicagorail/transit";
+import { Clock, Config, Effect, Layer, Option } from "effect";
 import { HttpRouter, HttpServerResponse } from "effect/http";
 import { createServer } from "node:http";
 import { AppLayer } from "@chicagorail/api/Server";
+import { ctaFiles } from "../../transit/test/support/ctaFixture.ts";
 import { loadFeed } from "./feed.ts";
 import { FRIDAY_5PM, isScenario, type Scenario, snapshotFor } from "./scenarios.ts";
 
@@ -45,6 +48,32 @@ const Realtime = Layer.succeed(
   RealtimeFeed.of({ configured: true, snapshot: Effect.sync(() => snapshotFor(state.scenario, now())) }),
 );
 
+/** A few of the L's trains, and one thing CTA says about the Red Line */
+const Cta = Layer.effect(
+  CtaFeed,
+  Effect.map(Effect.fromResult(buildFeed(ctaFiles)), (feed) =>
+    CtaFeed.of({
+      feed: Option.some(feed),
+      alerts: Effect.sync(() =>
+        Option.some({
+          ...Rt.emptySnapshot(Time.instantFromMillis(now())),
+          alerts: [
+            {
+              id: "cta-1",
+              title: "Elevator at Argyle Temporarily Out-of-Service",
+              text: "The elevator at Argyle is out of service.",
+              activePeriods: [],
+              routeIds: [RouteId.make("Red")],
+              stopIds: [],
+              tripIds: [],
+            },
+          ],
+        }),
+      ),
+    }),
+  ),
+);
+
 const Control = HttpRouter.add("GET", "/__e2e/scenario/:name", (request) =>
   Effect.gen(function* () {
     const { name } = yield* HttpRouter.params;
@@ -64,7 +93,7 @@ const Server = Layer.unwrap(
 );
 
 HttpRouter.serve(Layer.mergeAll(AppLayer, Control)).pipe(
-  Layer.provide([Schedule, Realtime, ShiftedClock, NodeServices.layer]),
+  Layer.provide([Schedule, Realtime, Cta, ShiftedClock, NodeServices.layer]),
   Layer.provide(Server),
   Layer.launch,
   NodeRuntime.runMain,

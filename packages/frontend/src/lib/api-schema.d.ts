@@ -217,8 +217,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Everything Metra is saying about its service right now
-         * @description Metra's service alerts in force, in its own words, for every line. Empty when realtime is unavailable; check `realtime.available`.
+         * Everything Metra, or CTA about the L, is saying about its service right now
+         * @description Service alerts in force, in the railroad's own words, for every line. Metra's unless `agency=cta`. Empty when they are unavailable; check `realtime.available`.
          */
         get: operations["service.listAlerts"];
         put?: never;
@@ -339,7 +339,7 @@ export interface components {
             url: string | null;
             /** @description It names a particular train, e.g. one not running its whole route, rather than a line or station */
             about_train: boolean;
-            /** @description The lines Metra tagged it with */
+            /** @description The lines it is tagged with */
             routes: components["schemas"]["RouteRef"][];
         };
         RouteRef: {
@@ -354,6 +354,11 @@ export interface components {
         };
         /** @description A route (line) identifier from the GTFS feed, for example `BNSF` */
         RouteId: string;
+        /**
+         * @description Whose trains: metra (the default), or cta for the L
+         * @enum {string}
+         */
+        Agency: "metra" | "cta";
         RouteNotFoundEncoded: {
             detail?: string;
             instance?: string;
@@ -469,7 +474,7 @@ export interface components {
             /** @description The number riders know the train by, e.g. 1200 */
             short_name: string | null;
             direction_id: (0 | 1) | null;
-            /** @description inbound: toward downtown Chicago (Metra's direction_id 1); outbound: away from it */
+            /** @description inbound: toward downtown Chicago (Metra's direction_id 1); outbound: away from it. null for the L, whose lines run through downtown */
             direction: ("inbound" | "outbound") | null;
             origin: components["schemas"]["StopRef"];
             destination: components["schemas"]["StopRef"];
@@ -566,7 +571,7 @@ export interface components {
          * @enum {string}
          */
         BoardingRule: "regular" | "none" | "phone_agency" | "coordinate_with_driver";
-        /** @description Something Metra says about its service, in its own words */
+        /** @description Something Metra or CTA says about its service, in its own words */
         Alert: {
             id: string;
             title: string;
@@ -739,7 +744,7 @@ export interface components {
             color: string | null;
             text_color: string | null;
             description: string | null;
-            /** @description GTFS route_type; 2 is rail */
+            /** @description GTFS route_type; 2 is commuter rail (Metra), 1 is the L (CTA) */
             type: number;
             url: string | null;
         };
@@ -757,7 +762,9 @@ export type $defs = Record<string, never>;
 export interface operations {
     "schedule.listRoutes": {
         parameters: {
-            query?: never;
+            query?: {
+                agency?: components["schemas"]["Agency"];
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -848,6 +855,7 @@ export interface operations {
                 q?: string;
                 near?: string;
                 route_id?: components["schemas"]["RouteId_1"];
+                agency?: components["schemas"]["Agency"];
                 limit?: string;
             };
             header?: never;
@@ -1309,7 +1317,9 @@ export interface operations {
     };
     "service.listAlerts": {
         parameters: {
-            query?: never;
+            query?: {
+                agency?: components["schemas"]["Agency"];
+            };
             header?: never;
             path?: never;
             cookie?: never;

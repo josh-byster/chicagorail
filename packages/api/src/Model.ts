@@ -19,6 +19,11 @@ const IsoDateTime = Schema.String.annotate({
 
 const nullable = Schema.NullOr
 
+export const Agency = Schema.Literals(["metra", "cta"]).annotate({
+  identifier: "Agency",
+  description: "Whose trains: metra (the default), or cta for the L"
+})
+
 export const ServiceDate = Time.ServiceDate
 
 export const BoardingRule = Schema.Literals(["regular", "none", "phone_agency", "coordinate_with_driver"]).annotate({
@@ -44,7 +49,7 @@ export const RouteRef = Schema.Struct({
 export const Route = Schema.Struct({
   ...RouteRef.fields,
   description: nullable(Schema.String),
-  type: Schema.Int.annotate({ description: "GTFS route_type; 2 is rail" }),
+  type: Schema.Int.annotate({ description: "GTFS route_type; 2 is commuter rail (Metra), 1 is the L (CTA)" }),
   url: nullable(Schema.String)
 }).annotate({ identifier: "Route" })
 
@@ -75,7 +80,7 @@ export const TripRef = Schema.Struct({
   short_name: nullable(Schema.String).annotate({ description: "The number riders know the train by, e.g. 1200" }),
   direction_id: nullable(Schema.Literals([0, 1])),
   direction: nullable(Schema.Literals(["inbound", "outbound"])).annotate({
-    description: "inbound: toward downtown Chicago (Metra's direction_id 1); outbound: away from it"
+    description: "inbound: toward downtown Chicago (Metra's direction_id 1); outbound: away from it. null for the L, whose lines run through downtown"
   }),
   origin: StopRef,
   destination: StopRef
@@ -101,14 +106,14 @@ export const Alert = Schema.Struct({
   title: Schema.String,
   text: Schema.String,
   url: nullable(Schema.String)
-}).annotate({ identifier: "Alert", description: "Something Metra says about its service, in its own words" })
+}).annotate({ identifier: "Alert", description: "Something Metra or CTA says about its service, in its own words" })
 
 export const ServiceAlert = Schema.Struct({
   ...Alert.fields,
   about_train: Schema.Boolean.annotate({
     description: "It names a particular train, e.g. one not running its whole route, rather than a line or station"
   }),
-  routes: Schema.Array(RouteRef).annotate({ description: "The lines Metra tagged it with" })
+  routes: Schema.Array(RouteRef).annotate({ description: "The lines it is tagged with" })
 }).annotate({ identifier: "ServiceAlert" })
 
 const LineAlerts = Schema.Array(Alert).annotate({ description: "About these lines or stations as a whole" })

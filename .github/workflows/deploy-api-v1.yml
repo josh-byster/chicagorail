@@ -7,6 +7,7 @@ on:
       - 'packages/transit/**'
       - 'packages/api/**'
       - 'schedule/**'
+      - 'schedule-cta/**'
       - 'package.json'
       - 'pnpm-lock.yaml'
       - 'pnpm-workspace.yaml'

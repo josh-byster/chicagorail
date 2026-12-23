@@ -85,7 +85,7 @@ const Cors = HttpRouter.cors({
 
 const Home = HttpRouter.add("GET", "/", HttpServerResponse.redirect("/docs", { status: 302 }))
 
-/** All routes; requires ScheduleFeed, RealtimeFeed and the platform services */
+/** All routes; requires ScheduleFeed, RealtimeFeed, CtaFeed and the platform services */
 export const AppLayer = Layer.mergeAll(
   HttpApiBuilder.layer(Api, { openapiPath: "/v1/openapi.json" }),
   HttpApiScalar.layer(Api, { path: "/docs" }),

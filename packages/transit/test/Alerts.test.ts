@@ -19,6 +19,7 @@ describe("trainNumbersIn", () => {
     assert.deepStrictEqual(numbers("Trains #365, 367 and #369 Delayed"), ["365", "367", "369"])
     assert.deepStrictEqual(numbers("RID - 115th St./Morgan Park Station Construction"), [])
     assert.deepStrictEqual(numbers("Metra 2026 Holiday Trains"), [])
+    assert.deepStrictEqual(numbers("Red Line trains 20 minutes late"), [])
   })
 })
 

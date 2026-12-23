@@ -7,14 +7,16 @@ import { useMemo } from 'react';
 import { queries } from '@/lib/queries';
 import { searchStations } from '@/lib/stations';
 import { APP_CONFIG } from '@/config';
+import { cta } from '@/map/cta';
 import { network } from '@/map/network';
+import { describeL } from '@/lib/api';
 import type { Stop } from '@/types/transit';
 
 /** The map's own stations: searchable before the API answers, or if it doesn't */
-const BUNDLED: Stop[] = network.stations.map(({ id, name }) => ({
+const BUNDLED: Stop[] = [...network.stations, ...cta.stations].map(({ id, name }) => ({
   stop_id: id,
   stop_name: name,
-  stop_desc: '',
+  stop_desc: describeL(id),
   also_known_as: [],
 }));
 

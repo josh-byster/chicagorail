@@ -17,7 +17,7 @@ test('dark mode switches and is remembered', async ({ page }) => {
 test('says where times come from', async ({ page }) => {
   await at(page);
   await page.goto('/');
-  await expect(page.getByText(/Times come from Metra’s GTFS feeds.*Not affiliated with Metra/)).toBeVisible();
+  await expect(page.getByText(/Times come from Metra’s and CTA’s GTFS feeds.*Not affiliated with/)).toBeVisible();
 });
 
 test('on a phone the map sits above the pane, and a station board works @phone', async ({ page }) => {

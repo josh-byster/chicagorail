@@ -1,6 +1,7 @@
 /** How the map is drawn: a basemap pared back to land and water, with Metra on top */
 
 import type { ExpressionSpecification, Map as MapLibre } from 'maplibre-gl';
+import { cta, isL, withoutLines } from './cta';
 import { forPill, lies, PLACEMENT } from './labels';
 import { network } from './network';
 import { DETAIL, LINE_SHAPES } from './track';
@@ -24,7 +25,10 @@ const PILL = {
  */
 const FONT = ['Inter Medium', 'Inter Variable'];
 const FONT_BOLD = ['Inter Semibold', 'Inter Variable'];
-const LIES = lies(network.stations, network.lines);
+const LIES = new Map([
+  ...lies(network.stations, network.lines),
+  ...lies(cta.stations, cta.lines.map(({ id }) => ({ id, shapes: cta.tracks.filter((t) => t.lines.includes(id)).map((t) => t.path) }))),
+]);
 /** Puts each station's name on the side its track leaves clear */
 const besideTrack = (placed = (lie: keyof typeof PLACEMENT) => PLACEMENT[lie]) =>
   [
@@ -35,6 +39,24 @@ const besideTrack = (placed = (lie: keyof typeof PLACEMENT) => PLACEMENT[lie]) =
   ] as unknown as ExpressionSpecification;
 /** Towns with a station of the same name: once stations are named, the map would say it twice */
 const STATION_TOWNS = network.stations.map((s) => s.name);
+
+/** How far apart lines that share track are, at zooms 8 and 14 */
+const LANE = [1.2, 4.4] as const;
+/** The L comes in from here: with the whole of Metra on screen it's only scraps around downtown */
+const CTA_FROM = 8.75;
+/** Which stations a layer is about */
+export const ON_METRA: ExpressionSpecification = ['!', ['get', 'cta']];
+/** How strongly the L is drawn: fading in with zoom, and by how much of it is picked out */
+export const ctaOpacity = (lit: ExpressionSpecification | number = 1): ExpressionSpecification => [
+  'interpolate',
+  ['linear'],
+  ['zoom'],
+  CTA_FROM,
+  0,
+  CTA_FROM + 0.75,
+  lit,
+];
+export const ON_CTA: ExpressionSpecification = ['get', 'cta'] as unknown as ExpressionSpecification;
 
 /** Lines leave downtown to the north and west above this, to the south below it */
 const DOWNTOWN_LAT = 41.7;
@@ -211,11 +233,30 @@ export function addMetraLayers(map: MapLibre, theme: MapTheme): void {
     type: 'geojson',
     data: {
       type: 'FeatureCollection',
-      features: network.stations.map((s) => ({
+      features: [...network.stations, ...cta.stations].map((s) => ({
         type: 'Feature',
-        properties: { id: s.id, name: s.name, south: s.lat < DOWNTOWN_LAT, track: LIES.get(s.id), lines: ` ${s.lines.join(' ')} ` },
+        properties: { id: s.id, cta: isL(s.id), name: withoutLines(s.name), south: s.lat < DOWNTOWN_LAT, track: LIES.get(s.id), lines: ` ${s.lines.join(' ')} ` },
         geometry: { type: 'Point', coordinates: [s.lon, s.lat] },
       })),
+    },
+  });
+  map.addSource('cta-lines', {
+    type: 'geojson',
+    tolerance: 0.1,
+    data: {
+      type: 'FeatureCollection',
+      features: [
+        ...cta.tracks.map(({ lines, path }) => ({
+          type: 'Feature' as const,
+          properties: { lanes: lines.length },
+          geometry: { type: 'LineString' as const, coordinates: path },
+        })),
+        ...cta.lanes.map(({ line, path, place }) => ({
+          type: 'Feature' as const,
+          properties: { id: line.id, name: line.name, color: mapColor(line.color, theme), place },
+          geometry: { type: 'LineString' as const, coordinates: path },
+        })),
+      ],
     },
   });
   map.addSource('metra-trains', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
@@ -230,6 +271,42 @@ export function addMetraLayers(map: MapLibre, theme: MapTheme): void {
   const width = (z8: number, z14: number) =>
     ['interpolate', ['exponential', 1.5], ['zoom'], 8, z8, 14, z14] as ExpressionSpecification;
 
+  // The L, thinner than Metra and under it. Lines that share track run side by side.
+  /** A width per lane, by zoom */
+  const perLane = (lanes: ExpressionSpecification, z8: number, z14: number, more = 0) =>
+    [
+      'interpolate',
+      ['exponential', 1.5],
+      ['zoom'],
+      8,
+      ['+', ['*', lanes, z8], more],
+      14,
+      ['+', ['*', lanes, z14], more],
+    ] as unknown as ExpressionSpecification;
+  map.addLayer(
+    {
+      id: 'cta-casing',
+      type: 'line',
+      source: 'cta-lines',
+      filter: ['has', 'lanes'],
+      minzoom: CTA_FROM,
+      layout: { 'line-join': 'round' },
+      paint: { 'line-color': ground, 'line-width': perLane(['get', 'lanes'], ...LANE, 2), 'line-opacity': ctaOpacity() },
+    },
+    under
+  );
+  map.addLayer(
+    {
+      id: 'cta-lines',
+      type: 'line',
+      source: 'cta-lines',
+      filter: ['has', 'place'],
+      minzoom: CTA_FROM,
+      layout: { 'line-cap': 'round', 'line-join': 'round' },
+      paint: { 'line-color': ['get', 'color'], 'line-width': width(1.1, 3.4), 'line-offset': perLane(['get', 'place'], ...LANE) },
+    },
+    under
+  );
   map.addLayer(
     {
       id: 'metra-casing',
@@ -271,9 +348,26 @@ export function addMetraLayers(map: MapLibre, theme: MapTheme): void {
   });
   map.addLayer(
     {
+      id: 'cta-stations',
+      type: 'circle',
+      source: 'metra-stations',
+      filter: ON_CTA,
+      minzoom: 11,
+      paint: {
+        'circle-radius': width(1, 3.4),
+        'circle-color': ground,
+        'circle-stroke-color': theme === 'dark' ? '#a8a8ad' : '#4a4a50',
+        'circle-stroke-width': width(0.8, 1.5),
+      },
+    },
+    under
+  );
+  map.addLayer(
+    {
       id: 'metra-stations',
       type: 'circle',
       source: 'metra-stations',
+      filter: ON_METRA,
       minzoom: 9.5,
       paint: {
         'circle-radius': width(1.8, 4.5),
@@ -284,10 +378,27 @@ export function addMetraLayers(map: MapLibre, theme: MapTheme): void {
     },
     under
   );
+  // Below Metra's names, which get the room first
+  map.addLayer({
+    id: 'cta-station-names',
+    type: 'symbol',
+    source: 'metra-stations',
+    filter: ON_CTA,
+    minzoom: 12.25,
+    layout: {
+      'text-field': ['get', 'name'],
+      'text-font': FONT,
+      'text-size': ['interpolate', ['linear'], ['zoom'], 12.25, 10.5, 15, 12.5],
+      'text-variable-anchor-offset': besideTrack(),
+      'text-justify': 'auto',
+    },
+    paint: { 'text-color': theme === 'dark' ? '#b4b4ba' : '#55555b', 'text-halo-color': ground, 'text-halo-width': 1.6 },
+  });
   map.addLayer({
     id: 'metra-station-names',
     type: 'symbol',
     source: 'metra-stations',
+    filter: ON_METRA,
     minzoom: 10.5,
     layout: {
       'text-field': ['get', 'name'],

@@ -11,6 +11,7 @@ import {
   Sun,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { isL } from '@/map/cta';
 import { holdKeyboard } from '@/lib/keyboard';
 import { chooseMap, mapChosen } from '@/lib/mapChoice';
 import { setDark, useDark } from '@/lib/theme';
@@ -95,22 +96,23 @@ export function Home() {
   const showTrips = !!fromId && !!toId;
   const showBoard = !!fromId && !toId;
 
+  const railroad = isL(fromId) ? 'CTA L' : 'Metra';
   useSEO(
     useMemo(() => {
       if (showTrips && fromStop && toStop) {
         return {
-          title: `${fromStop.stop_name} to ${toStop.stop_name} - Metra Schedule`,
-          description: `View Metra train schedule from ${fromStop.stop_name} to ${toStop.stop_name}. Find departure times, travel duration, and plan your Chicago commuter train trip.`,
+          title: `${fromStop.stop_name} to ${toStop.stop_name} - ${railroad} Schedule`,
+          description: `View ${railroad} train schedule from ${fromStop.stop_name} to ${toStop.stop_name}. Find departure times, travel duration, and plan your Chicago train trip.`,
         };
       }
       if (showBoard && fromStop) {
         return {
-          title: `${fromStop.stop_name} Departures - Metra Schedule`,
-          description: `Metra departures from ${fromStop.stop_name} station. View upcoming trains, schedules, and plan your Chicago commuter rail connection.`,
+          title: `${fromStop.stop_name} Departures - ${railroad} Schedule`,
+          description: `${railroad} departures from ${fromStop.stop_name} station. View upcoming trains, schedules, and plan your Chicago rail connection.`,
         };
       }
       return {};
-    }, [showTrips, showBoard, fromStop, toStop])
+    }, [showTrips, showBoard, fromStop, toStop, railroad])
   );
 
   const exploring = screen.kind === 'start';
@@ -268,11 +270,15 @@ export function Home() {
           onDateChange={(date) => dispatch({ type: 'setDate', date: dayOf(date) })}
           onEnter={onEnter}
         />
-        <ServiceAlerts />
+        <div className="flex flex-col gap-2">
+          <ServiceAlerts agency="metra" />
+          <ServiceAlerts agency="cta" />
+        </div>
         <LiveNow trains={running} onEnter={onEnter} onOpenTrain={openTrain} />
       </nav>
       <p className="mx-auto mt-auto max-w-xl px-5 pt-2 pb-5 text-xs leading-relaxed text-muted-foreground">
-        Times come from Metra’s GTFS feeds and can change. Not affiliated with Metra.
+        Times come from Metra’s and CTA’s GTFS feeds and can change; the L’s are scheduled, not live. Not affiliated with
+        Metra or CTA.
       </p>
     </div>
   );

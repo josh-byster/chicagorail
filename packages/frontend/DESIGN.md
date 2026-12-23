@@ -38,3 +38,10 @@ Keep transitions under a third of a second, and never fade results that are alre
 ## Acceptance checks
 
 Exercise both station orders, a future date, keyboard selection, browser history, empty live data, saved trips, and hiding the map and the panel, on desktop and phone, in light and dark. Shared trip links must show the requested stations and day.
+
+## The L
+
+- Drawn under Metra and thinner, in CTA's colors. It fades in as the map nears the city; with all of Metra on screen it would only be scraps around downtown.
+- Lines that share track run side by side, never stacked: five of them on the Wabash side of the Loop.
+- A station's board is one row per line and destination, counting down ("4 min, then 11, 19 min"). Rows keep their order as trains go by.
+- Everything about it says "Scheduled". No trains are drawn on the map and none are said to be at a stop, because nothing tells us where they are.

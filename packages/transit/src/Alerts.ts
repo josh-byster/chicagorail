@@ -41,10 +41,10 @@ export const trainsFirst = (snapshot: Snapshot): ReadonlyArray<Alert> => {
   return [...alerts.filter(namesTrain), ...alerts.filter((alert) => !namesTrain(alert))]
 }
 
-/** The train numbers in a headline: "#365", "Train 367", "Trains #365 and #367" */
+/** The train numbers in a headline: "#365", "Train 367", "Trains #365 and #367", but not "trains 20 minutes late" */
 export const trainNumbersIn = (headline: string): ReadonlySet<string> =>
   new Set(
-    [...headline.matchAll(/(?:#\s*|\btrains?\s+(?:no\.?\s*)?)(\d{1,4})\b((?:\s*(?:,|&|and|\/)\s*#?\d{1,4}\b)*)/gi)]
+    [...headline.matchAll(/(?:#\s*|\btrains?\s+(?:no\.?\s*)?)(\d{1,4})\b(?!\s*min)((?:\s*(?:,|&|and|\/)\s*#?\d{1,4}\b)*)/gi)]
       .flatMap(([, first, rest]) => [first as string, ...((rest ?? "").match(/\d+/g) ?? [])])
   )
 

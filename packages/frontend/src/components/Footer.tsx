@@ -38,7 +38,8 @@ export function Footer() {
               className="font-medium underline underline-offset-4 hover:text-foreground"
             >
               Metra
-            </a>
+            </a>{' '}
+            and CTA
             {lastUpdated && (
               <>
                 {' '}
@@ -46,7 +47,7 @@ export function Footer() {
               </>
             )}
           </p>
-          <p>Not affiliated with Metra or the RTA.</p>
+          <p>Not affiliated with Metra, CTA or the RTA.</p>
         </div>
       </div>
     </footer>

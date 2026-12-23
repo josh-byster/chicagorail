@@ -7,13 +7,14 @@ import { HttpRouter, HttpServer } from "effect/http"
 import { HttpApi, HttpApiMiddleware, HttpApiTest } from "effect/http-api"
 import { Api, Caching } from "../src/Api.ts"
 import { HandlersLayer } from "../src/Handlers.ts"
+import { CtaFeed } from "../src/CtaFeed.ts"
 import { RealtimeFeed } from "../src/RealtimeFeed.ts"
 import { ScheduleFeed } from "../src/ScheduleFeed.ts"
 import { AppLayer, cachePolicy } from "../src/Server.ts"
 import { at, date, feed, route, stop, trip } from "../../transit/test/support/fixture.ts"
 
 const Feeds = (snapshot: Option.Option<Realtime.Snapshot> = Option.none()) =>
-  Layer.mergeAll(ScheduleFeed.layerStatic(feed), RealtimeFeed.layerStatic(snapshot))
+  Layer.mergeAll(ScheduleFeed.layerStatic(feed), RealtimeFeed.layerStatic(snapshot), CtaFeed.layerStatic())
 
 const ClientServices = (snapshot?: Option.Option<Realtime.Snapshot>) =>
   Layer.mergeAll(HandlersLayer, HttpServer.layerServices).pipe(
@@ -266,7 +267,7 @@ describe("with realtime", () => {
     it.effect("lists every alert, about trains first, with its lines", () =>
       Effect.gen(function*() {
         const api = yield* client
-        const res = yield* api.service.listAlerts()
+        const res = yield* api.service.listAlerts({ query: {} })
         assert.deepStrictEqual(res.alerts.map((a) => [a.id, a.about_train, a.routes.map((r) => String(r.route_id))]), [
           ["train", true, []],
           ["line", false, ["R1"]],

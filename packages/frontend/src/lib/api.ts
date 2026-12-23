@@ -25,6 +25,7 @@ import type {
 } from '@/types/transit';
 import { API_CONFIG } from '@/config';
 import { ApiError, NetworkError, logger } from '@/shared/lib';
+import { cta, isL } from '@/map/cta';
 import { chicagoToday } from './time';
 
 type Schemas = components['schemas'];
@@ -76,16 +77,27 @@ async function call<T>(request: () => Promise<{ data?: T; error?: unknown; respo
 
 const toRoute = (r: Schemas['RouteRef']): Route => ({
   route_id: r.route_id,
-  route_short_name: r.short_name ?? r.route_id,
+  // The L's lines have no short names: "Red" from "Red Line", rather than an id like "Brn"
+  route_short_name: r.short_name ?? r.name.replace(/ Line$/, ''),
   route_long_name: r.name,
   route_color: r.color ?? '6B7280',
   route_text_color: r.text_color ?? 'FFFFFF',
 });
 
+/** Under an L station's name in a list, where Metra has stations of the same name: "L · Red, Purple" */
+export const describeL = (stopId: string): string => {
+  const lines = cta.stationById.get(stopId)?.lines ?? [];
+  return lines.length === 0 ? '' : `L · ${lines.map((id) => cta.lineById.get(id)?.name.replace(/ Line$/, '')).join(', ')}`;
+};
+
+/** An L board is only ever its next trains, and this is hours of them at most stations */
+const L_BOARD_TRAINS = 100;
+const L_TRIPS = 50;
+
 const toStop = (s: Schemas['Stop'] | Schemas['StopListItem']): Stop => ({
   stop_id: s.stop_id,
   stop_name: s.name,
-  stop_desc: s.description ?? '',
+  stop_desc: describeL(s.stop_id) || (s.description ?? ''),
   also_known_as: [...s.also_known_as],
 });
 
@@ -150,8 +162,13 @@ const toRunningTrain = (v: Schemas['VehicleInService']): RunningTrain => ({
 class ApiClient {
   /** Every station */
   async getStations(options?: RequestOptions): Promise<Stop[]> {
-    const data = await call(() => client.GET('/v1/stops', { params: { query: {} }, signal: options?.signal }));
-    return data.stops.map(toStop);
+    const of = async (agency: Schemas['Agency']) => {
+      const data = await call(() => client.GET('/v1/stops', { params: { query: { agency } }, signal: options?.signal }));
+      return data.stops;
+    };
+    // Without the L's, Metra's are still an answer
+    const [metra, l] = await Promise.all([of('metra'), of('cta').catch(() => [])]);
+    return [...metra, ...l.filter((s) => isL(s.stop_id))].map(toStop);
   }
 
   /**
@@ -198,6 +215,7 @@ class ApiClient {
           query: {
             service_date: params?.date ?? chicagoToday(),
             ...(params?.routeId ? { route_id: params.routeId } : {}),
+            ...(isL(stopId) && (params?.date ?? chicagoToday()) === chicagoToday() ? { limit: L_BOARD_TRAINS.toString() } : {}),
           },
         },
         signal: options?.signal,
@@ -221,7 +239,7 @@ class ApiClient {
     const when =
       params && 'after' in params
         ? { after: params.after, before: params.before, limit: params.limit?.toString() }
-        : { service_date: params?.date ?? chicagoToday() };
+        : { service_date: params?.date ?? chicagoToday(), ...(isL(originStopId) ? { limit: L_TRIPS.toString() } : {}) };
     const data = await call(() =>
       client.GET('/v1/trips', {
         params: {
@@ -255,9 +273,9 @@ class ApiClient {
     return data.schedule.loaded_at;
   }
 
-  /** Everything Metra is saying about its service right now, about particular trains first */
-  async getAlerts(options?: RequestOptions): Promise<ServiceAlert[]> {
-    const data = await call(() => client.GET('/v1/alerts', { signal: options?.signal }));
+  /** Everything Metra, or CTA about the L, is saying about its service right now; about particular trains first */
+  async getAlerts(agency: Schemas['Agency'], options?: RequestOptions): Promise<ServiceAlert[]> {
+    const data = await call(() => client.GET('/v1/alerts', { params: { query: { agency } }, signal: options?.signal }));
     return data.alerts.map(({ id, title, text, about_train, routes }) => ({
       id,
       title,

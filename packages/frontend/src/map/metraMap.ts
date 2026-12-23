@@ -11,10 +11,12 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 import { runKey as keyOf } from '@/lib/vehicles';
 import type { RunningTrain } from '@/types/transit';
-import { addMetraLayers, mapColor, STYLE, trainImageId, type MapTheme } from './layers';
+import { isL } from './cta';
+import { addMetraLayers, ctaOpacity, mapColor, ON_CTA, ON_METRA, STYLE, trainImageId, type MapTheme } from './layers';
 import { nearest } from './nearest';
 import { DETAIL, headings } from './track';
-import { linesThrough, network } from './network';
+import { network } from './network';
+import { linesThrough, stationById } from './stations';
 
 // Vite bundles MapLibre away from its worker, so say where the worker is
 maplibregl.setWorkerUrl(workerUrl);
@@ -183,7 +185,8 @@ export function createMetraMap(container: HTMLElement, initialTheme: MapTheme, e
     map.setFilter('metra-marked-names', isIn(marked));
     map.setFilter('metra-hovered', isIn(pointedAt));
     map.setFilter('metra-hovered-name', isIn(pointedAt));
-    map.setFilter('metra-station-names', ['!', inPill]);
+    map.setFilter('metra-station-names', ['all', ON_METRA, ['!', inPill]]);
+    map.setFilter('cta-station-names', ['all', ON_CTA, ['!', inPill]]);
     map.setFilter('metra-termini', ['all', isIn(network.termini), ['!', inPill]]);
   };
 
@@ -194,14 +197,17 @@ export function createMetraMap(container: HTMLElement, initialTheme: MapTheme, e
     const lit = (dimmed: number): ExpressionSpecification | number =>
       lines ? ['case', ['in', ['get', 'id'], ['literal', lines]], 1, dimmed] : 1;
     map.setPaintProperty('metra-lines', 'line-opacity', lit(0.2));
+    map.setPaintProperty('cta-lines', 'line-opacity', ctaOpacity(lit(0.2)));
     map.setPaintProperty('metra-line-names', 'text-opacity', lit(0.25));
     // Stations on other lines fall back with them
     const litStations: ExpressionSpecification | number = lines
       ? ['case', ['any', ...lines.map((id) => ['in', ` ${id} `, ['get', 'lines']] as ExpressionSpecification)], 1, 0.3]
       : 1;
-    map.setPaintProperty('metra-stations', 'circle-opacity', litStations);
-    map.setPaintProperty('metra-stations', 'circle-stroke-opacity', litStations);
-    map.setPaintProperty('metra-station-names', 'text-opacity', litStations);
+    for (const on of ['metra', 'cta']) {
+      map.setPaintProperty(`${on}-stations`, 'circle-opacity', litStations);
+      map.setPaintProperty(`${on}-stations`, 'circle-stroke-opacity', litStations);
+      map.setPaintProperty(`${on}-station-names`, 'text-opacity', litStations);
+    }
     map.setFilter('metra-marked', ['in', ['get', 'id'], ['literal', [...stationIds]]]);
     drawNames();
     const litTrains: ExpressionSpecification | number = lines
@@ -217,7 +223,7 @@ export function createMetraMap(container: HTMLElement, initialTheme: MapTheme, e
     sourceOf('metra-trip').setData({
       type: 'FeatureCollection',
       features: stops.flatMap(({ id, passed }) => {
-        const station = network.stationById.get(id);
+        const station = stationById(id);
         if (!station) return [];
         return {
           type: 'Feature' as const,
@@ -255,11 +261,11 @@ export function createMetraMap(container: HTMLElement, initialTheme: MapTheme, e
         [x - reach, y - reach],
         [x + reach, y + reach],
       ],
-      { layers: ['metra-trains', 'metra-marked', 'metra-hovered', 'metra-stations'] }
+      { layers: ['metra-trains', 'metra-marked', 'metra-hovered', 'metra-stations', 'cta-stations'] }
     );
     const dots = drawn.flatMap(({ layer, properties }) => {
       const train = layer.id === 'metra-trains' ? trainOf(properties.key) : undefined;
-      const station = train ? undefined : network.stationById.get(String(properties.id));
+      const station = train ? undefined : stationById(String(properties.id));
       const at: Point | undefined = train ? shown.get(keyOf(train)) : station && [station.lon, station.lat];
       if (!at) return [];
       const { x: dotX, y: dotY } = map.project(at);
@@ -272,7 +278,7 @@ export function createMetraMap(container: HTMLElement, initialTheme: MapTheme, e
     const pill = labelAt('metra-hovered-name', 'metra-marked-names');
     if (pill) return { stopId: String(pill.id), onDot: true };
     // A name by itself is already readable, so only its dot turns it into a pill
-    const name = labelAt('metra-termini', 'metra-station-names');
+    const name = labelAt('metra-termini', 'metra-station-names', 'cta-station-names');
     return name ? { stopId: String(name.id), onDot: false } : null;
   };
   const hover = (found: Found | null) => {
@@ -328,7 +334,7 @@ export function createMetraMap(container: HTMLElement, initialTheme: MapTheme, e
     },
     frameStations(stationIds, padding) {
       follow(false);
-      const points = stationIds.flatMap((id) => network.stationById.get(id) ?? []);
+      const points = stationIds.flatMap((id) => stationById(id) ?? []);
       if (points.length === 0) {
         map.fitBounds(network.bounds, { padding, absolutePadding: true, duration: cameraDuration(800) });
         return;
@@ -341,7 +347,7 @@ export function createMetraMap(container: HTMLElement, initialTheme: MapTheme, e
           [Math.max(...lons), Math.max(...lats)],
         ],
         // The padding left from riding along with a train is replaced, not added to
-        { padding, absolutePadding: true, maxZoom: points.length === 1 ? 10.5 : 12, duration: cameraDuration(800) }
+        { padding, absolutePadding: true, maxZoom: points.length > 1 ? 12 : isL(stationIds[0]) ? 13 : 10.5, duration: cameraDuration(800) }
       );
     },
     frameTrain(train, padding) {

@@ -21,6 +21,7 @@ import { LiveStatus } from './LiveStatus';
 import { useDirectTrips, useTripsUnderway } from '@/hooks/useTrips';
 import { useSavedTrips } from '@/hooks/useSavedTrips';
 import { expected, expectedMs, isShifted, rideMinutes, tripTrouble, tripsUnderway } from '@/lib/liveTime';
+import { isL } from '@/map/cta';
 import { trainPath } from '@/lib/links';
 import { useNow } from '@/hooks/useNow';
 import { StatusBadge } from './Realtime';
@@ -58,8 +59,9 @@ export function TripsResults({
   const [visibleLater, setVisibleLater] = useState(LATER_SHOWN);
   const { trips, alerts, error, updatedAt, live, retry, isFetching } = useDirectTrips(from, to, date);
   const now = useNow();
+  // (Not on the L, where the next one matters more and nothing says where that one is.)
   // A train that has just left drops off the list, but the rider on it still wants to see it
-  const underway = tripsUnderway(useTripsUnderway(from, to, isToday), now).filter(
+  const underway = tripsUnderway(useTripsUnderway(from, to, isToday && !isL(from)), now).filter(
     (t) => !routeId || t.route.route_id === routeId
   );
   const openTrain = (trip: DirectTrip) =>
@@ -174,7 +176,8 @@ export function TripsResults({
         <Card className="overflow-hidden">
           <CardHeader className="pb-1">
             <h3 className="text-lg font-semibold tracking-tight">{isToday ? 'Later today' : 'More trains'}</h3>
-            {lastTrip && (
+            {/* The L's list is only its next trains */}
+            {lastTrip && !isL(from) && (
               <span className="text-xs text-muted-foreground tabular-nums">
                 Last train {utils.formatTime(expected(lastTrip.departure))}
               </span>

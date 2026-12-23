@@ -83,6 +83,7 @@ export const StopTimeRow = Schema.Struct({
   departure_time: GtfsTimeFromString,
   stop_id: StopId,
   stop_sequence: IntFromString.check(Schema.isGreaterThanOrEqualTo(0)),
+  stop_headsign: optional(Schema.String),
   /** 0 regular, 1 none, 2 phone agency, 3 coordinate with driver */
   pickup_type: enumColumn([0, 1, 2, 3], 0),
   drop_off_type: enumColumn([0, 1, 2, 3], 0)

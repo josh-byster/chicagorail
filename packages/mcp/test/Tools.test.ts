@@ -1,6 +1,7 @@
 import { assert, describe, it } from "@effect/vitest"
 import { Api } from "@chicagorail/api/Api"
 import { HandlersLayer } from "@chicagorail/api/Handlers"
+import { CtaFeed } from "@chicagorail/api/CtaFeed"
 import { RealtimeFeed } from "@chicagorail/api/RealtimeFeed"
 import { ScheduleFeed } from "@chicagorail/api/ScheduleFeed"
 import { Effect, Layer, Option, Result } from "effect"
@@ -23,7 +24,7 @@ const railFeed = Result.getOrThrow(
 const RailTest = Layer.effect(Rail, HttpApiTest.groups(Api, ["schedule", "service", "system"])).pipe(
   Layer.provide(Layer.mergeAll(HandlersLayer, HttpServer.layerServices)),
   Layer.provide(HttpApiMiddleware.layerProblemDetails({ includeDetails: true })),
-  Layer.provide(Layer.mergeAll(ScheduleFeed.layerStatic(railFeed), RealtimeFeed.layerStatic(Option.none())))
+  Layer.provide(Layer.mergeAll(ScheduleFeed.layerStatic(railFeed), RealtimeFeed.layerStatic(Option.none()), CtaFeed.layerStatic()))
 )
 
 const registrations = McpServer.toolkit(RailToolkit).pipe(Layer.provide(RailToolkitLayer), Layer.provide(RailTest))

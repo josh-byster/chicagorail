@@ -101,7 +101,8 @@ export function ScheduleBoard({
       <div>
         <ul aria-label={placeHeading} className="-mx-2">
           {shown.map((row) => (
-            <li key={`${row.tripId}-${row.serviceDate}`}>
+            // An L train can call twice, on its way to the Loop and back
+            <li key={`${row.tripId}-${row.serviceDate}-${row.call.scheduled}`}>
               <button
                 type="button"
                 onClick={() =>

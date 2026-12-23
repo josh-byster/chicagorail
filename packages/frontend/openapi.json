@@ -3,7 +3,7 @@
   "info": {
     "title": "Chicago Rail API",
     "version": "1.0.0",
-    "description": "Metra schedules and live train predictions. Times are ISO 8601 with the America/Chicago offset; service dates are the agency's calendar days. Errors are RFC 9457 problems (application/problem+json)."
+    "description": "Metra schedules and live train predictions, and schedules for CTA's L. A stop, route or trip id says which railroad it belongs to; lists are Metra's unless `agency=cta`. Not affiliated with Metra or CTA. Times are ISO 8601 with the America/Chicago offset; service dates are the agency's calendar days. Errors are RFC 9457 problems (application/problem+json)."
   },
   "paths": {
     "/v1/routes": {
@@ -12,7 +12,16 @@
           "Schedule"
         ],
         "operationId": "schedule.listRoutes",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "agency",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/Agency"
+            },
+            "required": false
+          }
+        ],
         "security": [],
         "responses": {
           "200": {
@@ -142,6 +151,14 @@
             "in": "query",
             "schema": {
               "$ref": "#/components/schemas/RouteId_1"
+            },
+            "required": false
+          },
+          {
+            "name": "agency",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/Agency"
             },
             "required": false
           },
@@ -922,7 +939,16 @@
           "Service"
         ],
         "operationId": "service.listAlerts",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "agency",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/Agency"
+            },
+            "required": false
+          }
+        ],
         "security": [],
         "responses": {
           "200": {
@@ -956,8 +982,8 @@
             }
           }
         },
-        "description": "Metra's service alerts in force, in its own words, for every line. Empty when realtime is unavailable; check `realtime.available`.",
-        "summary": "Everything Metra is saying about its service right now"
+        "description": "Service alerts in force, in the railroad's own words, for every line. Metra's unless `agency=cta`. Empty when they are unavailable; check `realtime.available`.",
+        "summary": "Everything Metra, or CTA about the L, is saying about its service right now"
       }
     },
     "/v1/feed": {
@@ -1328,7 +1354,7 @@
             "items": {
               "$ref": "#/components/schemas/RouteRef"
             },
-            "description": "The lines Metra tagged it with"
+            "description": "The lines it is tagged with"
           }
         },
         "required": [
@@ -1408,6 +1434,14 @@
         "minLength": 1,
         "pattern": "^\\S[\\s\\S]*\\S$|^\\S$|^$",
         "description": "A route (line) identifier from the GTFS feed, for example `BNSF`"
+      },
+      "Agency": {
+        "type": "string",
+        "enum": [
+          "metra",
+          "cta"
+        ],
+        "description": "Whose trains: metra (the default), or cta for the L"
       },
       "RouteNotFoundEncoded": {
         "type": "object",
@@ -1860,7 +1894,7 @@
                 "type": "null"
               }
             ],
-            "description": "inbound: toward downtown Chicago (Metra's direction_id 1); outbound: away from it"
+            "description": "inbound: toward downtown Chicago (Metra's direction_id 1); outbound: away from it. null for the L, whose lines run through downtown"
           },
           "origin": {
             "$ref": "#/components/schemas/StopRef"
@@ -2225,7 +2259,7 @@
           "url"
         ],
         "additionalProperties": false,
-        "description": "Something Metra says about its service, in its own words"
+        "description": "Something Metra or CTA says about its service, in its own words"
       },
       "InvalidRequestEncoded": {
         "type": "object",
@@ -2884,7 +2918,7 @@
             "type": "integer",
             "minimum": -9007199254740991,
             "maximum": 9007199254740991,
-            "description": "GTFS route_type; 2 is rail"
+            "description": "GTFS route_type; 2 is commuter rail (Metra), 1 is the L (CTA)"
           },
           "url": {
             "anyOf": [

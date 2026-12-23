@@ -54,15 +54,15 @@ export function LineAlerts({ alerts }: { alerts: Alert[] }) {
   );
 }
 
-/** More lines than this and it's about Metra in general, so they aren't listed */
+/** More lines than this and it's about the railroad in general, so they aren't listed */
 const FEW_LINES = 4;
 
 /**
- * Everything Metra is saying, on the start page. Most of it is elevators and construction, so it
+ * Everything Metra, or CTA about the L, is saying, on the start page. Most of it is elevators and construction, so it
  * stays folded; trains not running as scheduled are counted on the outside. Nothing when there's nothing.
  */
-export function ServiceAlerts() {
-  const { data: alerts = [] } = useQuery(queries.alerts());
+export function ServiceAlerts({ agency }: { agency: 'metra' | 'cta' }) {
+  const { data: alerts = [] } = useQuery(queries.alerts(agency));
   if (alerts.length === 0) return null;
   const trains = alerts.filter((alert) => alert.aboutTrain).length;
   return (
@@ -73,7 +73,7 @@ export function ServiceAlerts() {
             className={cn('size-4 shrink-0', trains > 0 ? 'text-warning' : 'text-muted-foreground')}
             aria-hidden="true"
           />
-          Metra alerts
+          {agency === 'cta' ? 'L alerts' : 'Metra alerts'}
           <span className="text-sm font-medium text-muted-foreground tabular-nums">{alerts.length}</span>
           <span className="ml-auto text-sm font-semibold text-warning">
             {trains > 0 && `${trains} train ${trains === 1 ? 'change' : 'changes'}`}
