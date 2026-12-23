@@ -132,13 +132,17 @@ const DUE_MS = 30 * 1000
  * A train carries how late it is at its next stop on to the rest of its trip.
  */
 export const snapshotOf = (matches: ReadonlyArray<Match>, fetchedAt: Instant, at: Instant): Snapshot => {
-  const byTrip = new Map<TripId, ReadonlyArray<Match>>()
-  for (const m of matches) byTrip.set(m.trip.id, [...(byTrip.get(m.trip.id) ?? []), m])
-  const mapped = <A>(f: (m: Match, sequence: number) => A) =>
-    new Map([...byTrip].map(([id, ms]) => [id, ms.map((m) => f(m, (m.trip.stopTimes[m.index] as StopTime).sequence))]))
+  const mapped = <A>(of: ReadonlyArray<Match>, f: (m: Match, sequence: number) => A) => {
+    const byTrip = new Map<TripId, ReadonlyArray<A>>()
+    for (const m of of) {
+      const { sequence } = m.trip.stopTimes[m.index] as StopTime
+      byTrip.set(m.trip.id, [...(byTrip.get(m.trip.id) ?? []), f(m, sequence)])
+    }
+    return byTrip
+  }
   return {
     ...emptySnapshot(fetchedAt),
-    tripUpdates: mapped(({ serviceDate, train, trip }, stopSequence) => ({
+    tripUpdates: mapped(matches, ({ serviceDate, train, trip }, stopSequence) => ({
       tripId: trip.id,
       startDate: serviceDate,
       canceled: false,
@@ -149,7 +153,8 @@ export const snapshotOf = (matches: ReadonlyArray<Match>, fetchedAt: Instant, at
         relationship: "scheduled" as const
       }]
     })),
-    vehicles: mapped(({ serviceDate, train, trip }, currentStopSequence) => ({
+    // CTA now and then puts a train it has lost at 0, 0: when it's coming still holds, where it is doesn't
+    vehicles: mapped(matches.filter(({ train }) => train.latitude !== 0 || train.longitude !== 0), ({ serviceDate, train, trip }, currentStopSequence) => ({
       tripId: trip.id,
       startDate: serviceDate,
       latitude: train.latitude,

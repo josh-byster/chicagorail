@@ -12,7 +12,7 @@ Chicago Rail's website is a live map of Metra and the L with everything else flo
 ## Layout
 
 - The map fills the window. On large screens a 400 px panel floats 10 px from the left edge; the button beside it tucks it away, and asking for something new brings it back. On phones the panel is a sheet with three heights: the start page opens at the middle, an answer opens nearly full.
-- The wordmark sits over the map. Saved, the theme and Hide map share one vertical pill at the top right; zoom is another at the bottom right.
+- The wordmark sits over the map on a solid pill, so lines never run through it. Saved, the theme and Hide map share one vertical pill at the top right; zoom is another at the bottom right.
 - Hide map gives the same panel as a plain page, and the browser remembers it. The planner must work without the map: it loads separately, and a browser that can't draw it still gets everything else.
 - Camera framing leaves out what the panel or sheet covers.
 
@@ -40,6 +40,8 @@ A plain, heavy C with round ends, like a line on the map: the color of the text 
 
 - Flat land, lakes and faint roads. Town names wait until the map is closer than the whole network.
 - Metra publishes its track as straight hops, so lines are smoothed: sweeping curves for the whole network, true to the track up close (`smooth`).
+- A train rides its track to each new report over 14 seconds, never past the last one, ignoring small wobbles. Far from its line it's drawn where it was reported. It jumps when how it got there isn't clear.
+- Camera moves take under a second, on a gentler curve than `--ease-move`, which is abrupt for a whole screen, and give way to the rider's hand. An open train gets a solid ring that closes in once.
 - Trains are the front of a train on a tile of their line's color, the same as in the lists, always upright, with a small gap around them. Arrows were tried and read as part of the line; pointing at a train says where it's going. The L's are smaller, under Metra's, and come in with its lines.
 - Lines are flat: no glow, and in the dark slightly muted (`mapColor`). The outer ends of lines are named in plain text; only a station being asked about, or under the pointer, gets a pill, and it replaces the plain name. Dots are small but caught from 16px away (24px by touch), and names are clickable too (`nearest`). Names sit beside the track, never on it (`labels`). Everything on the map is set in Inter, like the page. Trains carry no label: pointing at one says its number, where it's going and how it's running.
 - The lines being asked about keep their color; the others, with their stations and trains, fall back.

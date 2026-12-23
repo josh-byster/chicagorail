@@ -468,10 +468,10 @@ export function Home() {
         </Suspense>
       </ErrorBoundary>
       <div
-        className="pointer-events-none absolute top-3.5 right-0 flex justify-start px-4 transition-[left] motion-reduce:transition-none duration-300 lg:justify-center"
+        className="pointer-events-none absolute top-2.5 right-0 flex justify-start px-2.5 transition-[left] motion-reduce:transition-none duration-300 lg:justify-center"
         style={{ left: inset.left }}
       >
-        <Wordmark className="[paint-order:stroke] [-webkit-text-stroke:5px_var(--map-ground)]" />
+        <Wordmark className="glass h-11 rounded-full pr-4 pl-2.5 text-lg" />
       </div>
       <MapTools
         onHideMap={() => showMap(false)}
