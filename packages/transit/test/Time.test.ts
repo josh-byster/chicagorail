@@ -14,6 +14,15 @@ describe("ServiceDate", () => {
     assert.isTrue(Exit.isFailure(Schema.decodeExit(Time.ServiceDate)("20261127")))
   })
 
+  it("rejects years there's no looking either side of", () => {
+    for (const bad of ["0000-01-01", "0099-12-31", "9999-12-31"]) {
+      assert.isTrue(Exit.isFailure(Schema.decodeExit(Time.ServiceDate)(bad)), bad)
+    }
+    for (const edge of ["1000-01-01", "9998-12-31"]) {
+      assert.strictEqual(Time.localDateOf(Time.midnightOf(Time.addDays(date(edge), 3), chicago), chicago), Time.addDays(date(edge), 3))
+    }
+  })
+
   it("decodes GTFS YYYYMMDD dates", () => {
     assert.strictEqual(Schema.decodeSync(Time.ServiceDateFromGtfs)("20240229"), "2024-02-29")
     assert.isTrue(Exit.isFailure(Schema.decodeExit(Time.ServiceDateFromGtfs)("20230229")))

@@ -65,8 +65,14 @@ const parseCivil = (s: string): CivilDate | undefined => {
   return back.year === civil.year && back.month === civil.month && back.day === civil.day ? civil : undefined
 }
 
+/**
+ * Years no one means: queries look a few days either side of a date, and past
+ * these there's no four-digit year to look in
+ */
+const isUsableYear = (year: number) => year >= 1000 && year <= 9998
+
 export const ServiceDate = Schema.String.check(
-  Schema.makeFilter((s: string) => parseCivil(s) !== undefined, {
+  Schema.makeFilter((s: string) => isUsableYear(parseCivil(s)?.year ?? 0), {
     expected: "a calendar date in the form YYYY-MM-DD"
   })
 ).pipe(Schema.brand("ServiceDate")).annotate({
