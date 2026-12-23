@@ -322,6 +322,7 @@ export const SystemHandlers = HttpApiBuilder.group(
   Effect.fn(function*(handlers) {
     const schedule = yield* ScheduleFeed
     const realtime = yield* RealtimeFeed
+    const cta = yield* CtaFeed
 
     return handlers.handleAll({
       feed: () =>
@@ -329,6 +330,7 @@ export const SystemHandlers = HttpApiBuilder.group(
           const { current, lastRefreshError } = yield* schedule.state
           const { feed } = current
           const snapshot = yield* realtime.snapshot
+          const now = Time.instantFromMillis(yield* Clock.currentTimeMillis)
           return {
             schedule: {
               version: feed.version,
@@ -339,6 +341,10 @@ export const SystemHandlers = HttpApiBuilder.group(
               source: current.source,
               loaded_at: Time.formatInstant(Time.instantFromMillis(current.loadedAt), feed.timeZone),
               last_refresh_error: Option.getOrNull(lastRefreshError)
+            },
+            runs_out: {
+              metra: Present.scheduleEnd(feed, now),
+              cta: Option.getOrNull(Option.map(cta.feed, (l) => Present.scheduleEnd(l, now)))
             },
             realtime: Present.realtimeStatus(
               feed,

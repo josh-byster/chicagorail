@@ -236,7 +236,7 @@ export class SystemGroup extends HttpApiGroup.make("system")
   .add(
     HttpApiEndpoint.get("feed", "/v1/feed", {
       success: Model.FeedResponse
-    }).annotate(Caching, NO_STORE).annotateMerge(OpenApi.annotations({ summary: "Which schedule is loaded and whether realtime data is flowing" })),
+    }).annotate(Caching, NO_STORE).annotateMerge(OpenApi.annotations({ summary: "Which schedule is loaded, when it runs out, and whether realtime data is flowing" })),
     HttpApiEndpoint.get("health", "/health", {
       success: Model.HealthResponse
     }).annotate(Caching, NO_STORE).annotateMerge(OpenApi.annotations({ summary: "Health check" }))

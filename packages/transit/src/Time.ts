@@ -93,6 +93,9 @@ export const serviceDateDays = (date: ServiceDate): number => daysFromCivil(pars
 export const addDays = (date: ServiceDate, days: number): ServiceDate =>
   serviceDateFromDays(serviceDateDays(date) + days)
 
+/** Days from one date to another; negative when it's earlier */
+export const daysBetween = (from: ServiceDate, to: ServiceDate): number => serviceDateDays(to) - serviceDateDays(from)
+
 /** 0 = Sunday ... 6 = Saturday */
 export const dayOfWeek = (date: ServiceDate): number => {
   // 1970-01-01 was a Thursday (4)
