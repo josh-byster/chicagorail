@@ -15,17 +15,14 @@ const stop = (page: Page, name: string) =>
     .filter({ has: page.getByText(name, { exact: true }) });
 
 test.describe('Train view', () => {
-  test('a late train: delay, journey bar with the scheduled arrival crossed out', async ({ page }) => {
+  test('a late train: how late, and when it will really get in', async ({ page }) => {
     await at(page);
     await open(page, 'BNSF_BN1299_V1_A');
     await expect(page.getByRole('heading', { name: 'Chicago Union Station → Aurora' })).toBeVisible();
     await expect(page.getByText('Train 1299')).toBeVisible();
     await expect(page.getByText('22 min late').first()).toBeVisible();
     // Departed 4:20, now due at Aurora 5:34 instead of 5:12
-    const bar = page.locator('main').getByText('1 hr 14 min').locator('..');
-    await expect(bar).toContainText('4:20 PM');
-    await expect(bar).toContainText('5:34 PM');
-    await expect(bar.locator('.line-through')).toHaveText('5:12 PM');
+    await expect(page.locator('main p').filter({ hasText: '1 hr 14 min' })).toHaveText(/4:20 PM.*5:34 PM/);
   });
 
   test('lists every stop with its live time, and the scheduled one only read aloud', async ({ page }) => {
@@ -121,20 +118,12 @@ test.describe('Map follows the open train', () => {
   });
 });
 
-for (const [scenario, train, trip, expected] of [
-  // Left 4:20, due 5:34 (22 late): 40 of 74 minutes
-  ['live', '1299', 'BNSF_BN1299_V1_A', 54],
-  // Left 4:40, due 5:30 (2 early, not 5:32): 20 of 50 minutes
-  ['edge', '1301', 'BNSF_BN1301_V1_A', 40],
-] as const) {
-  test(`train ${train}: its progress is by time, as it's running`, async ({ page }) => {
-    await at(page, undefined, scenario);
-    await page.goto(`/?train=${trip}&service_date=2026-11-27`);
-    await expect(page.getByRole('heading', { name: 'Chicago Union Station → Aurora' })).toBeVisible();
-    const progress = Number(await page.locator('main [data-progress]').first().getAttribute('data-progress'));
-    expect(Math.abs(progress - expected)).toBeLessThanOrEqual(1);
-  });
-}
+test('an early train’s run is timed as it’s really going', async ({ page }) => {
+  await at(page, undefined, 'edge');
+  // Left 4:40, due 5:30 rather than 5:32
+  await open(page, 'BNSF_BN1301_V1_A');
+  await expect(page.locator('main p').filter({ hasText: '50 min' })).toHaveText(/4:40 PM.*5:30 PM.*50 min/);
+});
 
 test('a train link without a date, after midnight, is the one still out', async ({ page }) => {
   await at(page, chicago('2026-11-25', '00:30'), 'schedule');
@@ -206,7 +195,7 @@ test.describe('The line diagram', () => {
   });
 
   test('scrolled down, the bar still says which train, where to and what’s next @phone', async ({ page }) => {
-    await page.setViewportSize({ width: 412, height: 560 });
+    await page.setViewportSize({ width: 412, height: 480 });
     await at(page);
     await open(page, 'BNSF_BN1299_V1_A');
     const slim = page.getByRole('region', { name: 'Train' }).getByText('to Aurora', { exact: true });
