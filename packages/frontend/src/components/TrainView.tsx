@@ -10,10 +10,9 @@
 
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, ChevronDown } from 'lucide-react';
-import type { GetTripDetailsResponse, RealtimePrediction, Route, TripStop } from '@/types/transit';
+import { ArrowLeft, ArrowRight, ChevronDown } from 'lucide-react';
+import type { GetTripDetailsResponse, LiveCall, RealtimePrediction, Route, TripStop } from '@/types/transit';
 import { LineAlerts, TrainAlerts } from '@/components/Alerts';
-import { JourneyBar } from '@/components/JourneyBar';
 import { LiveStatus } from '@/components/LiveStatus';
 import { LoadError } from '@/components/LoadError';
 import { LineBar, TrainMarker } from '@/components/RouteBadge';
@@ -26,9 +25,9 @@ import { useTripDetails } from '@/hooks/useTripDetails';
 import { inkOn } from '@/lib/color';
 import { StatusText } from '@/components/Realtime';
 import { knownTrain } from '@/lib/knownTrain';
-import { expected, isOff, isShifted } from '@/lib/liveTime';
+import { expected, expectedMs, isOff, isShifted } from '@/lib/liveTime';
 import * as serviceDay from '@/lib/serviceDay';
-import { formatTime, relativeDeparture } from '@/lib/time';
+import { formatDuration, formatTime, relativeDeparture } from '@/lib/time';
 import { foldedStops, headline, placeBetween, type Headline, type Place } from '@/lib/trainInfo';
 import { cn } from '@/lib/utils';
 import { cta, withoutLines } from '@/map/cta';
@@ -149,6 +148,7 @@ export function TrainView({ tripId, serviceDate, onStationSelect, onBack, action
             from {withoutLines(origin.stop.stop_name)}
             {!report && !trip.canceled && !serviceDay.isToday(trip.service_date) && ` · ${serviceDay.dayLabel(trip.service_date)}`}
           </p>
+          {!trip.canceled && <Run departs={origin.call} arrives={terminus.call} />}
           <LiveStatus updatedAt={updatedAt} live={isRunning} onlyWhenStale />
         </div>
 
@@ -176,9 +176,6 @@ export function TrainView({ tripId, serviceDate, onStationSelect, onBack, action
           )}
         </dl>
 
-        {!trip.canceled && (
-          <JourneyBar departs={origin.call} arrives={terminus.call} color={color} now={now} running={isRunning} />
-        )}
       </div>
 
       <div className="flex flex-col gap-5 px-5 pt-5 pb-8">
@@ -276,6 +273,20 @@ function SlimAnswer({ main, shown }: { main: Headline; shown: boolean }) {
       </Ticker>
       {main.stop && <span className="max-w-full truncate text-[13px]">{withoutLines(main.stop.stop.stop_name)}</span>}
     </span>
+  );
+}
+
+/** When it left or leaves, when it gets in, and how long that takes, early or late. Where it is on the way is the stops' to show. */
+function Run({ departs, arrives }: { departs: LiveCall; arrives: LiveCall }) {
+  // Between the times as they're shown, without their seconds, so they add up
+  const minute = (call: LiveCall) => Math.floor(expectedMs(call) / 60000);
+  return (
+    <p className="flex flex-wrap items-center gap-x-1.5 text-[15px] text-muted-foreground tabular-nums">
+      <Ticker>{formatTime(expected(departs))}</Ticker>
+      <ArrowRight className="size-3.5" role="img" aria-label="to" />
+      <Ticker>{formatTime(expected(arrives))}</Ticker>
+      <span>· {formatDuration(minute(arrives) - minute(departs))}</span>
+    </p>
   );
 }
 
@@ -525,6 +536,7 @@ function LoadingTrain({ goingTo }: { goingTo?: string }) {
             <Bar className="trip-loading h-8 w-40" />
           )}
           <Bar className="trip-loading my-1 h-3.5 w-36" />
+          <Bar className="trip-loading my-1 h-3.5 w-48" />
         </div>
         <div className="trip-loading flex h-[78px] items-end justify-between pt-1">
           <div className="flex flex-col gap-2.5 pb-1">
@@ -533,13 +545,6 @@ function LoadingTrain({ goingTo }: { goingTo?: string }) {
             <Bar className="h-3.5 w-20" />
           </div>
           <Bar className="h-9 w-20" />
-        </div>
-        <div className="trip-loading flex flex-col gap-3 pt-0.5">
-          <Bar className="h-1.5 rounded-full" />
-          <div className="flex justify-between">
-            <Bar className="h-3.5 w-16" />
-            <Bar className="h-3.5 w-16" />
-          </div>
         </div>
       </div>
       <div className="trip-loading relative flex flex-col px-5 pt-5">

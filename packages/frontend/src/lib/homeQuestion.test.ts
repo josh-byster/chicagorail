@@ -106,9 +106,16 @@ describe('the home page’s question', () => {
   it('keeps today out of the URL, and a date or line doesn’t add a step to go Back through', () => {
     expect(after('?from=A&date=2026-11-28', { type: 'setDate', date: TODAY })).toBe('?from=A');
     expect(after('?from=A', { type: 'setDate', date: '2026-11-28' })).toBe('?date=2026-11-28&from=A');
-    expect(replacesHistory({ type: 'setDate', date: TODAY })).toBe(true);
-    expect(replacesHistory({ type: 'setRoute', route: 'MD-N' })).toBe(true);
-    expect(replacesHistory(back)).toBe(false);
+    expect(replacesHistory({ train: null }, { type: 'setDate', date: TODAY })).toBe(true);
+    expect(replacesHistory({ train: null }, { type: 'setRoute', route: 'MD-N' })).toBe(true);
+    expect(replacesHistory({ train: null }, back)).toBe(false);
+  });
+
+  it('goes Back from a train to what it was opened from, not to the train before it', () => {
+    const open: HomeEvent = { type: 'openTrain', tripId: 'B', serviceDate: TODAY };
+    expect(replacesHistory({ train: null }, open)).toBe(false);
+    expect(replacesHistory({ train: { tripId: 'A', serviceDate: TODAY } }, open)).toBe(true);
+    expect(replacesHistory({ train: { tripId: 'A', serviceDate: TODAY } }, { type: 'pickStation', stopId: 'CUS' })).toBe(false);
   });
 
   it('reads a date that isn’t a real one as today', () => {

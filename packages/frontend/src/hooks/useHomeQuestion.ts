@@ -25,7 +25,7 @@ export function useHomeQuestion() {
   // A path rather than just its query, so it's the home page's answer from anywhere
   const dispatch = useCallback(
     (event: HomeEvent) =>
-      go(pathAfter(searchParams, event, chicagoToday()), { replace: replacesHistory(event), back: event.type === 'clear' }),
+      go(pathAfter(searchParams, event, chicagoToday()), { replace: replacesHistory(read(searchParams, chicagoToday()), event), back: event.type === 'clear' }),
     [go, searchParams]
   );
 

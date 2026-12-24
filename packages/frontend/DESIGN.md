@@ -6,7 +6,7 @@ Chicago Rail's website is a live map of Metra and the L with everything else flo
 
 - **The answer is the first thing seen.** Usually that's a wait ("4 min") or a time: semibold, at the right, a step larger than what's around it (30px on the next train, 22px on the rest), never a billboard. Forms shrink to a line once they've been answered.
 - **Flat.** No blur, translucency, gradients, glows or drop shadows to show depth. Surfaces are told apart by their fill and a hairline; the hierarchy comes from size, weight and space.
-- **Line color is an accent, never a fill.** It says which train: a thin bar down the side of a row, a short upright bar beside a line's name, a small bar for each line at a station in a search with their names in plain text after, a progress bar, the stop diagram. No tiles or headings in it; big blocks of it shout, above all in the dark. Only a train marker is filled, on the map and on the stop diagram.
+- **Line color is an accent, never a fill.** It says which train: a thin bar down the side of a row, a short upright bar beside a line's name, a small bar for each line at a station in a search with their names in plain text after, the progress of a train that has left, the stop diagram. No tiles or headings in it; big blocks of it shout, above all in the dark. Only a train marker is filled, on the map and on the stop diagram.
 - **Motion explains a change.** Something moved, arrived, or was touched. Nothing loops except the live dot.
 
 ## Layout
@@ -32,11 +32,11 @@ A plain, heavy C with round ends, like a line on the map: the color of the text 
 - Alerts about whole lines are one quiet line with how many, above "Next train" and never between it and the train. They open in place.
 - Lists show every train; nothing hides behind "Show more". A round dot only ever means live.
 - What couldn't be fetched says so where it would have been, in plain words on a gray tile with Try again (`LoadError`): never a status code, never red.
-- The URL says what's on screen, and Back is the browser's own history (`useSteps`): it goes to the screen the rider was on, past any search that got its answer. Picking a date or line, or swapping a trip, takes the screen's place instead of adding one.
+- The URL says what's on screen, and Back is the browser's own history (`useSteps`): it goes to the screen the rider was on, past any search that got its answer. Picking a date or line, swapping a trip, or going from one train to another on the map takes the screen's place instead of adding one.
 - A search opens in place: its box stands where the start's was, beside Back, and only the results come in. Before anything is typed: recent stations, a way to ask for the nearest ones (which then come first; where the rider is never leaves the browser), then all by name. By touch no result looks picked until something is typed.
 - Trips: the next train a rider can actually catch is the one filled card. Canceled trains are quiet rows above it, later ones compact rows. Trains that have already left are one quiet line at the top with how many, which opens to slim progress rows. Any row opens its train. The card is a larger row, not a layout of its own: "5:29 → 5:35 PM", the line and number in gray, and the wait. Only a train off its schedule says so; the time shown is already the live one, so nothing is struck out.
 - A run's progress bar never shows how late it is: the status and the crossed-out time do.
-- Train: the train, where it's going, the next stop and the wait, with its progress in the line's color. A slim version stays while scrolling. Below it the stops are a line diagram, with the train between the stops it's between. A stop has one time, when the train will really be there.
+- Train: the train, where it's going, when it leaves and gets in, then the next stop and the wait. No progress bar: the stops below show where it is. A slim version stays while scrolling. Below it the stops are a line diagram, with the train between the stops it's between. A stop has one time, when the train will really be there.
 
 - While something loads, what stands in for it is exactly as tall, and whatever the last screen already said (which train, where to) shows at once.
 - Line filters are one row to swipe by touch, and wrap only where there's a mouse.
@@ -54,14 +54,14 @@ A plain, heavy C with round ends, like a line on the map: the color of the text 
 - Metra publishes its track as straight hops, so lines are smoothed: sweeping curves for the whole network, true to the track up close (`smooth`).
 - A train rides its track to each new report over 14 seconds, never past the last one, ignoring small wobbles. Far from its line it's drawn where it was reported. It jumps when how it got there isn't clear.
 - Camera moves take under a second, on a gentler curve than `--ease-move`, which is abrupt for a whole screen, and give way to the rider's hand. An open train gets a solid ring that closes in once.
-- Trains are the front of a train on a tile of their line's color, always upright, with a small gap around them. Arrows were tried and read as part of the line; pointing at a train says where it's going. The L's are smaller, under Metra's, and come in with its lines. With the whole network on a phone they're small plain tiles, so the lines show.
+- Trains are the front of a train on a tile of their line's color, always upright, with a small gap around them. Arrows were tried and read as part of the line; pointing at a train says where it's going. The L's are the same size, under Metra's, and come in with its lines. With the whole network on a phone they're small plain tiles, so the lines show.
 - Lines are flat: no glow, and in the dark slightly muted (`mapColor`). The outer ends of lines are named in plain text; only a station being asked about, or under the pointer, gets a pill, and it replaces the plain name. Dots are small but caught from 16px away (24px by touch), and names are clickable too (`nearest`). Names sit beside the track, never on it (`labels`). Everything on the map is set in Inter, like the page. Trains carry no label: pointing at one says its number, where it's going and how it's running.
 - The lines being asked about keep their color; the others, with their stations and trains, fall back.
 
 ## Motion
 
 - Use the tokens in `index.css` (`--ease-out`, `--ease-move`, `--ease-spring`, `--t-press`, `--t-quick`, `--t-move`), not new curves.
-- Anything tapped is `pressable`. Countdowns and times that change are a `Ticker`. Lists use `useFlip`: rows arrive one after another, and glide when they come, go or reorder. One thing at a time, though: rows that are there as their screen slides in come with it. Progress bars run out to the train once, when first shown, and not again on the way Back.
+- Anything tapped is `pressable`. Countdowns and times that change are a `Ticker`. Lists use `useFlip`: rows arrive one after another, and glide when they come, go or reorder. One thing at a time, though: rows that are there as their screen slides in come with it.
 - Animate only `transform`, `translate`, `scale` and `opacity`.
 
 Keep transitions to about a third of a second (a train gliding on the map takes longer), and never fade results that are already on screen. Respect reduced motion and show the final state immediately.
