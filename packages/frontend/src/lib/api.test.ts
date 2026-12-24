@@ -7,7 +7,7 @@ import { wireEvent, wireRoute, wireStop } from '@/test/mocks/handlers';
 import type { components } from './api-schema';
 import { api, toPrediction } from './api';
 import { chicagoToday, formatTime, relativeDeparture } from './time';
-import { delayLabel, isShifted, nextTrip, rideMinutes, tripTrouble, tripsUnderway } from './liveTime';
+import { delayLabel, isShifted, nameOf, nextTrip, rideMinutes, tripTrouble, tripsUnderway } from './liveTime';
 import { trainPath } from './links';
 import { searchStations } from './stations';
 import { createMockRoute } from '@/test/utils/factories';
@@ -194,6 +194,14 @@ describe('live times', () => {
   it('times the ride as it is running, when both ends are predicted', () => {
     expect(rideMinutes(trip(late('17:10:00', 600), late('17:35:00', 300)))).toBe(25);
     expect(rideMinutes(trip(late('17:10:00', 600)))).toBe(30);
+    // Shown as 5:10 → 5:35, so 25, though it's nearer 26
+    expect(rideMinutes(trip(late('17:10:05', 605), late('17:35:55', 355)))).toBe(25);
+  });
+
+  it('names a train by its line only where it could be another line’s', () => {
+    const train = { ...trip(late('17:10:00', 600)), train_number: '1251' };
+    expect(nameOf(train, true)).toBe('Train 1251');
+    expect(nameOf(train, false)).toBe(`${train.route.route_short_name} 1251`);
   });
 
   it('shows both times only when they read differently', () => {
