@@ -159,9 +159,12 @@ export function next(search: URLSearchParams, event: HomeEvent, today: string): 
   return params;
 }
 
-/** Picking a date or a line, or turning a trip around, refines what's on screen rather than asking something new, so Back skips it */
-export const replacesHistory = (event: HomeEvent): boolean =>
-  event.type === 'setDate' || event.type === 'setRoute' || event.type === 'swap';
+/**
+ * Picking a date or a line, or turning a trip around, refines what's on screen rather than asking something new, so
+ * Back skips it. So does going from train to train on the map: Back closes the train, however many were looked at.
+ */
+export const replacesHistory = (q: Pick<Question, 'train'>, event: HomeEvent): boolean =>
+  event.type === 'setDate' || event.type === 'setRoute' || event.type === 'swap' || (event.type === 'openTrain' && q.train !== null);
 
 /** The home page's path after an event, from wherever the site is */
 export function pathAfter(search: URLSearchParams, event: HomeEvent, today: string): string {

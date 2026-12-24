@@ -211,10 +211,10 @@ export function createMetraMap(container: HTMLElement, initialTheme: MapTheme, e
       type: 'FeatureCollection',
       features: poses
         .filter(({ train, open }) => open > 0 || !isOnL(train) || zoom >= CTA_FROM)
-        .map(({ train, point, open }) => ({
+        .map(({ point, open }) => ({
           type: 'Feature' as const,
           // The image is 16 px, a tile 17 and a ring 43
-          properties: { size: open > 0 ? 2.6 : scaleAt(zoom, isOnL(train)) * 1.06 },
+          properties: { size: open > 0 ? 2.6 : scaleAt(zoom) * 1.06 },
           geometry: { type: 'Point' as const, coordinates: asPosition(point) },
         })),
     });

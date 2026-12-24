@@ -37,9 +37,9 @@ function atZoom(zoom: number, stops: readonly (readonly [zoom: number, value: nu
   const [[z0, v0], [z1, v1]] = [stops[next - 1], stops[next]];
   return v0 + ((v1 - v0) * (zoom - z0)) / (z1 - z0);
 }
-/** The L's are smaller, and grow to nearly Metra's size up close. With all of Metra on a phone, its trains are small too, or they'd hide their lines. */
-export const scaleAt = (zoom: number, onL: boolean): number =>
-  onL ? atZoom(zoom, [[9.5, 0.45], [11, 0.55], [12, 0.8], [14, 1.1]]) : atZoom(zoom, [[7.6, 0.52], [8.2, 0.6], [8.7, 0.92], [13, 1.25]]);
+/** Every train is the same size, whoever runs it. With all of Metra on a phone they're small, or they'd hide their lines. */
+export const scaleAt = (zoom: number): number =>
+  atZoom(zoom, [[7.6, 0.52], [8.2, 0.6], [8.7, 0.92], [13, 1.25]]);
 /** Smaller than this, a tile's train can't be made out, so it's left off */
 const FACE_FROM = 0.62;
 
@@ -224,8 +224,8 @@ export function createTrainLayer(id: string, initialTheme: MapTheme): TrainLayer
       };
       for (const sprite of sprites) {
         const { onL, size, open } = sprite;
-        // The open train is as big as Metra's whoever runs it, and there at any zoom
-        const base = scaleAt(zoom, onL) + (scaleAt(zoom, false) - scaleAt(zoom, onL)) * open;
+        const base = scaleAt(zoom);
+        // The open train is there at any zoom
         const isIn = onL ? Math.max(open, Math.min(1, Math.max(0, (zoom - CTA_FROM) / CTA_IN))) : 1;
         const opacity = sprite.opacity * isIn;
         if (opacity <= 0 || size <= 0) continue;

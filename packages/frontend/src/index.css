@@ -485,29 +485,6 @@
     animation: unfold var(--t-quick) var(--ease-out);
   }
 }
-@media (prefers-reduced-motion: no-preference) {
-  /* A progress bar runs out to where its train is; both ends are its own inline translate */
-  .run-fill {
-    animation: run-fill 700ms var(--ease-out);
-  }
-  .run-dot {
-    animation: run-dot 700ms var(--ease-out);
-  }
-  /* Already seen on the way in */
-  .screen[data-way='back'] :is(.run-fill, .run-dot) {
-    animation: none;
-  }
-}
-@keyframes run-fill {
-  from {
-    translate: -100% 0;
-  }
-}
-@keyframes run-dot {
-  from {
-    translate: 0 0;
-  }
-}
 @keyframes rise-in {
   from {
     opacity: 0;
