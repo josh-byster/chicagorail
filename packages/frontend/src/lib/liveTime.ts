@@ -47,6 +47,12 @@ export function tripTrouble(trip: DirectTrip): { realtime: RealtimePrediction; a
   return null;
 }
 
+/** "Train 1251", or "MD-N 2101" where trains of more than one line make the trip */
+export function nameOf(trip: DirectTrip, oneLine: boolean): string {
+  if (!trip.train_number) return trip.route.route_long_name;
+  return `${oneLine ? 'Train' : trip.route.route_short_name} ${trip.train_number}`;
+}
+
 /** Minutes between two calls' times as they're shown, without their seconds, so that they add up */
 export const minutesBetween = (from: LiveCall, to: LiveCall): number =>
   Math.max(0, Math.floor(expectedMs(to) / 60000) - Math.floor(expectedMs(from) / 60000));
