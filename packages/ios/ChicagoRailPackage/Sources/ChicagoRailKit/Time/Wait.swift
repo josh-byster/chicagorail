@@ -39,7 +39,7 @@ public struct Wait: Hashable, Sendable {
         public let unit: String
     }
 
-    private static func parts(minutes: Int) -> [Part] {
+    static func parts(minutes: Int) -> [Part] {
         let hours = minutes / 60
         let rest = minutes % 60
         return (hours > 0 ? [Part(number: "\(hours)", unit: "hr")] : [])

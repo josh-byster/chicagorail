@@ -83,7 +83,11 @@ public struct Journey: Hashable, Sendable {
         min(1, max(0, now.timeIntervalSince(start) / max(1, end.timeIntervalSince(start))))
     }
 
-    public var minutes: Int { max(0, Int((end.timeIntervalSince(start) / 60).rounded())) }
+    /// Between the times as they're shown, without their seconds, so the three add up
+    public var minutes: Int {
+        func minute(_ date: Date) -> Int { Int((date.timeIntervalSince1970 / 60).rounded(.down)) }
+        return max(0, minute(end) - minute(start))
+    }
 }
 
 /// Something Metra or CTA says about its service, in its own words.

@@ -12,6 +12,7 @@ struct TrainHeader: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(run.goingTo).font(.title.weight(.semibold)).accessibilityAddTraits(.isHeader)
                 Text(from).font(.subheadline).foregroundStyle(Palette.quiet)
+                if !run.isCanceled { times }
             }
             Clocked { now in answer(now) }
             if rail.follower.isAvailable, !run.isOver, !run.isCanceled { FollowButton(run: run) }
@@ -32,44 +33,42 @@ struct TrainHeader: View {
                 Text("\(run.line.isL ? "CTA" : "Metra") has canceled this train.").font(.subheadline)
             }
         } else {
-            VStack(alignment: .leading, spacing: 14) {
-                let layout = typeSize.isAccessibilitySize
-                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
-                    : AnyLayout(HStackLayout(alignment: .lastTextBaseline, spacing: 12))
-                layout {
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(headline.label).font(.subheadline).foregroundStyle(Palette.quiet)
-                        Text(headline.station?.shortName ?? "").font(.title2.weight(.semibold))
-                        StatusText(status: run.status).font(.subheadline)
-                    }
-                    if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
-                    FigureText(headline.figure, size: 36).layoutPriority(1)
+            let layout = typeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+                : AnyLayout(HStackLayout(alignment: .lastTextBaseline, spacing: 12))
+            layout {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(headline.label).font(.subheadline).foregroundStyle(Palette.quiet)
+                    Text(headline.station?.shortName ?? "").font(.title2.weight(.semibold))
+                    StatusText(status: run.status).font(.subheadline)
                 }
-                journey(now)
+                if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
+                FigureText(headline.figure, size: 36).layoutPriority(1)
             }
         }
     }
 
-    private func journey(_ now: Date) -> some View {
-        VStack(spacing: 6) {
-            RunBar(fraction: run.journey.fraction(now: now), color: Color(run.line.color), height: 5)
-            HStack(alignment: .firstTextBaseline) {
-                Text(ChicagoTime.clock(run.origin.timing.expected)).fontWeight(.medium)
-                Spacer()
-                Text(Wait.duration(minutes: run.journey.minutes)).foregroundStyle(Palette.quiet)
-                Spacer()
-                TimeText(timing: run.terminus.timing).fontWeight(.medium)
+    /// When it leaves and gets in, early or late. Where it is on the way is for the stops below to show.
+    private var times: some View {
+        let journey = run.journey
+        let duration = Wait.duration(minutes: journey.minutes)
+        let isLarge = typeSize.isAccessibilitySize
+        return VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 5) {
+                Ticking(ChicagoTime.clock(journey.start))
+                Image(systemName: "arrow.right").imageScale(.small)
+                Ticking(ChicagoTime.clock(journey.end))
+                if !isLarge { Text("· \(duration)") }
             }
-            .font(.footnote)
-            .monospacedDigit()
-            .lineLimit(1)
-            .minimumScaleFactor(0.6)
+            if isLarge { Text(duration) }
         }
+        .font(.subheadline)
+        .monospacedDigit()
+        .foregroundStyle(Palette.quiet)
+        .lineLimit(1)
+        .minimumScaleFactor(0.5)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(
-            "Leaves \(run.origin.station.shortName) \(ChicagoTime.clock(run.origin.timing.expected)), "
-                + "gets to \(run.terminus.station.shortName) \(ChicagoTime.clock(run.terminus.timing.expected))"
-        )
+        .accessibilityLabel(run.spokenRun)
     }
 }
 

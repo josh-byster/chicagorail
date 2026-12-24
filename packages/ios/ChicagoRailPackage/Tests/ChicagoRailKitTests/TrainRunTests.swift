@@ -86,6 +86,13 @@ import Testing
         #expect(run.stops[position.nextIndex] == run.nextStop)
     }
 
+    /// Counted from the times on screen: with their seconds, 5:05 to 6:17 came to 1 hr 13 min
+    @Test func aRunsTimesAddUp() async throws {
+        let run = try await run([realtime(), realtime(), realtime(), late("2026-11-27T17:35:50-06:00")])
+        #expect(run.journey.minutes == 35)
+        #expect(run.spokenRun == "Leaves A 5:00 PM, gets to D 5:35 PM, scheduled 5:30 PM, 35 minutes")
+    }
+
     @Test func aRecordedCanceledTrain() async throws {
         let run = try await api.train(Fixtures.canceledTrain)
         #expect(run.isCanceled)

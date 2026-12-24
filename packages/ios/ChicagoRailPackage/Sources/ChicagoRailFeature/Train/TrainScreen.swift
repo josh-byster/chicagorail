@@ -61,7 +61,7 @@ struct TrainScreen: View {
             .padding(.top, 8)
             .padding(.bottom, 24)
         }
-        .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top > 150 } action: { _, isPast in
+        .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top > 170 } action: { _, isPast in
             withAnimation(.snappy(duration: 0.25)) { isScrolled = isPast }
         }
         .refreshable { await train.refresh() }

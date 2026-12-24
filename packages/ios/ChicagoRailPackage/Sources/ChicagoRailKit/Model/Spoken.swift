@@ -21,7 +21,14 @@ extension Wait {
     /// "now", "in 4 minutes" or "in 1 hour 5 minutes"
     public var spoken: String {
         guard !isNow else { return "now" }
-        return "in " + parts.map { part in
+        return "in " + Self.spoken(parts)
+    }
+
+    /// "1 hour 12 minutes"
+    static func spokenDuration(minutes: Int) -> String { spoken(parts(minutes: minutes)) }
+
+    private static func spoken(_ parts: [Part]) -> String {
+        parts.map { part in
             let unit = part.unit == "hr" ? "hour" : "minute"
             return "\(part.number) \(unit)\(part.number == "1" ? "" : "s")"
         }.joined(separator: " ")
@@ -90,6 +97,15 @@ extension Vehicle {
 }
 
 extension TrainRun {
+    /// Its whole run: "Leaves Aurora 5:05 PM, gets to Chicago Union Station 6:17 PM, scheduled 6:20 PM, 1 hour 12 minutes"
+    public var spokenRun: String {
+        sentence(
+            "Leaves \(origin.station.shortName) \(ChicagoTime.clock(journey.start))", origin.timing.spokenSchedule,
+            "gets to \(terminus.station.shortName) \(ChicagoTime.clock(journey.end))", terminus.timing.spokenSchedule,
+            Wait.spokenDuration(minutes: journey.minutes)
+        )
+    }
+
     /// One stop: "Naperville, 5:40 PM, scheduled 5:18 PM, next stop"
     public func spoken(_ index: Int) -> String {
         let stop = stops[index]

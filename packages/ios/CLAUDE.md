@@ -11,10 +11,10 @@ Read `README.md` for the layout, the root `CLAUDE.md` for the correctness rules 
 - On a trip, the trains that have left are one folded line at the top, then alerts as another, then the next train, then later ones. Nothing goes between "Next train" and the train.
 - The wait is a step larger than its row, no more: 30 points on the next train, 22 on the rest, 36 on the train's own screen.
 - Another day is called by its date, not "Tomorrow", except where it's chosen.
-- A row about a train is quiet: its line's color only in its `LineBar`, one time, and how it's running only when it's off schedule; VoiceOver still says the scheduled time. A progress bar is for a train's own screen and the ones already on the way.
+- A row about a train is quiet: its line's color only in its `LineBar`, one time, and how it's running only when it's off schedule; VoiceOver still says the scheduled time. A progress bar is only for the trains already on the way on a trip: a train's own screen has its stops.
 - Lists of trains show every train. A round dot only ever means live; a line is a small bar: `LineBar` beside what's about one, `LineBars` for a station's.
-- Flat: colors from `Palette`, no gradients, materials, blur or shadows. A line's color is only ever a thin accent (`LineBar`, `LineBars`, `RunBar`, the stop diagram): never a filled block, badge or header, and never behind text. Only a train's marker on a line is a small tile. How a train is running is colored text, not a pill.
-- The start page is search and a line for each other way in. Going somewhere from a screen, the map included, adds to the path so that Back returns; only a link starts over.
+- Flat: colors from `Palette`, no gradients, materials, blur or shadows. A line's color is only ever a thin accent (`LineBar`, `LineBars`, `RunBar`, the stop diagram): never a filled block, badge or header, and never behind text. Only a train's marker on a line is a small tile, the L's as big as Metra's. How a train is running is colored text, not a pill.
+- The start page is search and a line for each other way in. Going somewhere from a screen, the map included, adds to the path so that Back returns; only a link starts over, and a train opened from another train takes its place.
 - Motion explains a change and stops under Reduce Motion. Nothing loops.
 - Every row reads as one sentence to VoiceOver (`Spoken.swift`), and works at the largest text sizes: check `isAccessibilitySize` where things sit side by side.
 - `@Observable` only for what's shared (`Rail`, `Navigator`, `Live`); otherwise `@State` in the view. No view models. No third-party packages.
