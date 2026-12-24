@@ -21,7 +21,7 @@ import { LiveStatus } from './LiveStatus';
 import { useAhead } from '@/hooks/useAhead';
 import { useSteps } from '@/hooks/useSteps';
 import { useDirectTrips, useTripsUnderway } from '@/hooks/useTrips';
-import { expected, expectedMs, isShifted, nextTrip, rideMinutes, tripTrouble, tripsUnderway } from '@/lib/liveTime';
+import { expected, expectedMs, isShifted, nameOf, nextTrip, rideMinutes, tripTrouble, tripsUnderway } from '@/lib/liveTime';
 import { shortWait } from '@/lib/countdowns';
 import { dayBreak } from '@/lib/dayBreak';
 import { journeyFraction } from '@/lib/trainInfo';
@@ -37,7 +37,6 @@ import { Wait } from './Wait';
 
 const keyOf = (trip: DirectTrip) => `${trip.trip_id}-${trip.service_date}`;
 const opening = (trip: DirectTrip) => ({ type: 'openTrain', tripId: trip.trip_id, serviceDate: trip.service_date }) as const;
-const nameOf = (trip: DirectTrip) => (trip.train_number ? `Train ${trip.train_number}` : trip.route.route_long_name);
 
 interface TripsResultsProps {
   from: string;
@@ -81,8 +80,10 @@ export function TripsResults({
   );
   const openTrain = (trip: DirectTrip) =>
     go(trainPath(trip.trip_id, trip.service_date, contextSearch), { viewTransition: true });
+  // Which line a train is on needs saying only when it could be another, trains that have left included
+  const oneLine = new Set([...(trips ?? []), ...left.trips].map((t) => t.route.route_id)).size <= 1;
   const onTheWay = underway.length > 0 && (
-    <LeftTrains key={`${from}-${to}`} trips={underway} of={`${from}-${to}`} now={now} onOpen={openTrain} />
+    <LeftTrains oneLine={oneLine} key={`${from}-${to}`} trips={underway} of={`${from}-${to}`} now={now} onOpen={openTrain} />
   );
 
   // A failed refresh keeps the last answer (and says how old it is); only no answer is an error
@@ -135,7 +136,7 @@ export function TripsResults({
   const later = shown.slice(at + 1);
   const lastTrip = shown.filter((trip) => tripTrouble(trip) === null).pop();
   const places = { origin: fromStop?.stop_name, destination: toStop?.stop_name };
-  const rowProps = { oneLine: lines.length === 1, now: isToday ? now : null, places };
+  const rowProps = { oneLine, now: isToday ? now : null, places };
 
   return (
     <div className="flex flex-col gap-4">
@@ -346,7 +347,7 @@ function TripRow({ trip, oneLine, now, places, onOpen }: RowProps & { trip: Dire
 let openedFor: string | null = null;
 
 /** Trains that have already left, for a rider on one: a line, out of the way of the trains to catch, until it's opened */
-function LeftTrains({ trips, of, now, onOpen }: { trips: DirectTrip[]; of: string; now: number; onOpen: (trip: DirectTrip) => void }) {
+function LeftTrains({ trips, oneLine, of, now, onOpen }: { trips: DirectTrip[]; oneLine: boolean; of: string; now: number; onOpen: (trip: DirectTrip) => void }) {
   return (
     <details
       className="group -my-1"
@@ -366,7 +367,7 @@ function LeftTrains({ trips, of, now, onOpen }: { trips: DirectTrip[]; of: strin
       <ul className="unfold">
         {trips.map((trip) => (
           <li key={keyOf(trip)}>
-            <UnderwayRow trip={trip} now={now} onOpen={() => onOpen(trip)} />
+            <UnderwayRow trip={trip} oneLine={oneLine} now={now} onOpen={() => onOpen(trip)} />
           </li>
         ))}
       </ul>
@@ -376,12 +377,13 @@ function LeftTrains({ trips, of, now, onOpen }: { trips: DirectTrip[]; of: strin
 
 interface UnderwayRowProps {
   trip: DirectTrip;
+  oneLine: boolean;
   now: number;
   onOpen: () => void;
 }
 
 /** A train that has left the origin and is still on its way: how far along, and when it gets in */
-function UnderwayRow({ trip, now, onOpen }: UnderwayRowProps) {
+function UnderwayRow({ trip, oneLine, now, onOpen }: UnderwayRowProps) {
   const ahead = useAhead();
   const departed = expectedMs(trip.departure);
   const leftMinutes = Math.max(0, Math.floor((now - departed) / 60000));
@@ -397,7 +399,7 @@ function UnderwayRow({ trip, now, onOpen }: UnderwayRowProps) {
     >
       <span className="flex w-full items-baseline justify-between gap-3">
         <span className="flex min-w-0 flex-wrap gap-x-1.5">
-          <span className="font-medium text-ink-subtle">{nameOf(trip)}</span>
+          <span className="font-medium text-ink-subtle">{nameOf(trip, oneLine)}</span>
           <span className="sr-only">, on its way,</span>
           {realtime && realtime.status !== 'on_time' && <StatusText realtime={realtime} />}
         </span>
