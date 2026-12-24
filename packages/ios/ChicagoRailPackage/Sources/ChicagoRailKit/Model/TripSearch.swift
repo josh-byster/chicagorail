@@ -47,6 +47,11 @@ extension TripSearch: Decodable {
     }
 }
 
+extension Sequence<Trip> {
+    /// Trains of more than one line make the trip, so which line each is on has to be said
+    public var areOfSeveralLines: Bool { Set(map(\.line.id)).count > 1 }
+}
+
 /// One train, from where a rider gets on to where they get off.
 public struct Trip: Hashable, Sendable, Identifiable {
     public let train: Train

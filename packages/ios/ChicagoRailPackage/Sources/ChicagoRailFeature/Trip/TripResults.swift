@@ -60,11 +60,14 @@ struct TripResults: View {
         let next = answer.next(now: now, lineID: lineID)
         let split = next.flatMap { all.firstIndex(of: $0) } ?? all.count
         let later = Array(all.dropFirst(split + 1))
-        let left = isToday ? (underway.answer?.underway(now: now) ?? []).filter { lineID == nil || $0.line.id == lineID } : []
+        let gone = isToday ? underway.answer?.underway(now: now) ?? [] : []
+        // Of the whole trip, whichever line is picked
+        let namesLine = (answer.upcoming(now: now) + gone).areOfSeveralLines
+        let left = gone.filter { lineID == nil || $0.line.id == lineID }
 
         if !left.isEmpty || !answer.alerts.isEmpty {
             VStack(alignment: .leading, spacing: 0) {
-                if !left.isEmpty { Underway(trips: left, now: now, isOpen: $showsUnderway) }
+                if !left.isEmpty { Underway(trips: left, now: now, namesLine: namesLine, isOpen: $showsUnderway) }
                 AlertsLine(answer.alerts)
             }
             // The lines are as tall as a finger, which is space enough around them
@@ -72,11 +75,11 @@ struct TripResults: View {
         }
         if all.isEmpty { noTrains }
         // Canceled ones ahead of the one to catch, so it's clear why it's the next
-        ForEach(all.prefix(split)) { row($0, isToday ? now : nil) }
+        ForEach(all.prefix(split)) { row($0, isToday ? now : nil, namesLine) }
         if let next {
             VStack(alignment: .leading, spacing: 4) {
                 if isToday { SectionTitle(title: "Next train") }
-                NextTrip(trip: next, now: isToday ? now : nil)
+                NextTrip(trip: next, now: isToday ? now : nil, namesLine: namesLine)
             }
             .arriving()
         }
@@ -94,14 +97,17 @@ struct TripResults: View {
                 ForEach(Array(later.enumerated()), id: \.element.id) { index, trip in
                     let before = index > 0 ? later[index - 1] : next
                     if DayBreak.isBetween(before?.departure.expected, and: trip.departure.expected) { DayBreak() }
-                    row(trip, isToday ? now : nil).arriving(index + 1)
+                    row(trip, isToday ? now : nil, namesLine).arriving(index + 1)
                 }
             }
         }
     }
 
-    private func row(_ trip: Trip, _ now: Date?) -> some View {
-        TripRow(trip: trip, now: now, origin: search.answer?.origin.shortName ?? "", destination: search.answer?.destination.shortName ?? "")
+    private func row(_ trip: Trip, _ now: Date?, _ namesLine: Bool) -> some View {
+        TripRow(
+            trip: trip, now: now, namesLine: namesLine,
+            origin: search.answer?.origin.shortName ?? "", destination: search.answer?.destination.shortName ?? ""
+        )
     }
 
     private var noTrains: some View {
@@ -117,6 +123,7 @@ private struct NextTrip: View {
     let trip: Trip
     /// Nil on another day, when there's nothing to count down to
     let now: Date?
+    let namesLine: Bool
 
     var body: some View {
         NavigationLink(value: Screen.train(trip.run)) {
@@ -150,7 +157,7 @@ private struct NextTrip: View {
         .buttonStyle(.pressable)
         .contextMenu { ShareLink(item: RailLink.train(trip.run).url) }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel((now == nil ? "" : "Next: ") + trip.spoken(now: now) + trip.alerts.map { ". \($0.title)" }.joined())
+        .accessibilityLabel((now == nil ? "" : "Next: ") + trip.spoken(now: now, namesLine: namesLine) + trip.alerts.map { ". \($0.title)" }.joined())
         .accessibilityAddTraits(.isButton)
     }
 }
@@ -177,6 +184,7 @@ private struct TripRow: View {
     let trip: Trip
     /// Nil on another day
     let now: Date?
+    let namesLine: Bool
     let origin: String
     let destination: String
 
@@ -207,12 +215,12 @@ private struct TripRow: View {
         .buttonStyle(.pressable)
         .contextMenu { ShareLink(item: RailLink.train(trip.run).url) }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(trip.spoken(now: now))
+        .accessibilityLabel(trip.spoken(now: now, namesLine: namesLine))
         .accessibilityAddTraits(.isButton)
     }
 
     private var details: String {
-        trip.trouble == nil ? "\(trip.title) · \(Wait.duration(minutes: trip.rideMinutes)) ride" : trip.title
+        trip.title(namesLine: namesLine) + (trip.trouble == nil ? " · \(Wait.duration(minutes: trip.rideMinutes)) ride" : "")
     }
 
     private var missed: String? {
@@ -228,13 +236,14 @@ private struct TripRow: View {
 private struct Underway: View {
     let trips: [Trip]
     let now: Date
+    let namesLine: Bool
     @Binding var isOpen: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             FoldButton(title: "\(trips.count) \(trips.count == 1 ? "train" : "trains") already on the way", isOpen: $isOpen)
             if isOpen {
-                ForEach(trips) { UnderwayRow(trip: $0, now: now) }
+                ForEach(trips) { UnderwayRow(trip: $0, now: now, namesLine: namesLine) }
             }
         }
     }
@@ -244,6 +253,7 @@ private struct Underway: View {
 private struct UnderwayRow: View {
     let trip: Trip
     let now: Date
+    let namesLine: Bool
 
     var body: some View {
         let wait = trip.arrival.wait(now: now)
@@ -251,7 +261,7 @@ private struct UnderwayRow: View {
             VStack(alignment: .leading, spacing: 6) {
                 Sides {
                     HStack {
-                        Text(trip.title).fontWeight(.medium)
+                        Text(trip.title(namesLine: namesLine)).fontWeight(.medium)
                         if trip.arrival.status.isNews { StatusText(status: trip.arrival.status) }
                     }
                 } trailing: {
@@ -271,7 +281,7 @@ private struct UnderwayRow: View {
         }
         .buttonStyle(.pressable)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(trip.title), on its way, arrives \(ChicagoTime.clock(trip.arrival.expected)), \(wait.spoken)")
+        .accessibilityLabel(trip.spokenUnderway(now: now, namesLine: namesLine))
         .accessibilityAddTraits(.isButton)
     }
 }

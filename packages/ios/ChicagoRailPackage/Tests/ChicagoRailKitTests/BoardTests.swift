@@ -187,6 +187,29 @@ private func minutes(_ minutes: Double) -> String { now.adding(minutes: minutes)
         #expect(search.next(now: atQuarterPast)?.train.number == "1269")
     }
 
+    /// To Naperville there's only the BNSF; to Western Ave a train's number alone doesn't say which line it's on
+    @Test func trainsOfSeveralLinesSayWhich() async throws {
+        let one = try await api.trips(from: "CUS", to: "NAPERVILLE").trips
+        #expect(!one.areOfSeveralLines)
+        #expect(one[0].title(namesLine: one.areOfSeveralLines) == "Train 1265")
+        #expect(one[0].spoken(now: Fixtures.now).hasPrefix("Train 1265, departs"))
+
+        let several = try await api.trips(from: "CUS", to: "WESTERNAVE").trips
+        #expect(several.areOfSeveralLines && Set(several.map(\.line.badge)) == ["MD-N", "MD-W", "NCS"])
+        for trip in several {
+            let number = try #require(trip.train.number)
+            #expect(trip.title(namesLine: true) == "\(trip.line.badge) \(number)")
+            #expect(trip.spoken(now: Fixtures.now, namesLine: true).hasPrefix("Train \(number), \(trip.line.badge), departs"))
+        }
+        // One that has left counts too, when the rest are of another line
+        let left = try await api.tripsUnderway(from: "CUS", to: "WESTERNAVE").underway(now: Fixtures.now)
+        #expect(left.map { $0.spokenUnderway(now: Fixtures.now, namesLine: true) } == ["Train 113, NCS, on its way, arrives 5:16 PM, in 7 minutes"])
+        #expect((several.filter { $0.line.id == "MD-N" } + left).areOfSeveralLines)
+        // The L's trains go by their line already
+        let l = try #require(try await api.trips(from: "40890", to: "40380").trips.first)
+        #expect(l.title(namesLine: true) == "Blue Line" && l.spoken(now: nil, namesLine: true).hasPrefix("Blue Line, departs"))
+    }
+
     @Test func trainsOnTheirWayAreLastToLeaveFirst() async throws {
         let underway = try await api.tripsUnderway(from: "CUS", to: "NAPERVILLE").underway(now: Fixtures.now)
         #expect(underway.contains { $0.run == Fixtures.lateTrain })

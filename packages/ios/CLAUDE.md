@@ -9,6 +9,7 @@ Read `README.md` for the layout, the root `CLAUDE.md` for the correctness rules 
 - An L train is coming or scheduled, never late or on time.
 - Trains open by `RunID`.
 - On a trip, the trains that have left are one folded line at the top, then alerts as another, then the next train, then later ones. Nothing goes between "Next train" and the train.
+- Where trains of more than one line make a trip, every row names the line: "MD-N 2103", not "Train 2103".
 - The wait is a step larger than its row, no more: 30 points on the next train, 22 on the rest, 36 on the train's own screen.
 - Another day is called by its date, not "Tomorrow", except where it's chosen.
 - A row about a train is quiet: its line's color only in its `LineBar`, one time, and how it's running only when it's off schedule; VoiceOver still says the scheduled time. A progress bar is only for the trains already on the way on a trip: a train's own screen has its stops.

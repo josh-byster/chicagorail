@@ -10,7 +10,8 @@ import FoundationNetworking
 ///     let api = RailAPI(transport: FixtureTransport(), clock: Fixtures.clock)
 ///
 /// Metra's are the API's own answers from its real schedule for that moment, with realtime written to show every
-/// state: 1251 is 22 minutes late and skipping Route 59, 1267 canceled, 1284 early, 1275 ending short. The L's are a
+/// state: 1251 is 22 minutes late and skipping Route 59, 1267 canceled, 1284 early, 1275 ending short. To Western Ave, three lines
+/// share the way and one train is canceled. The L's are a
 /// recording of real trains with 13 hours added; Howard's board is as it is without live data.
 public enum Fixtures {
     /// Wednesday, December 23, 2026, 5:09 PM in Chicago

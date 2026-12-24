@@ -66,10 +66,11 @@ extension Countdown {
 }
 
 extension Trip {
-    /// "Train 1265, departs 5:12 PM, in 3 minutes, 2 minutes late, scheduled 5:10 PM, arrives 5:53 PM"
-    public func spoken(now: Date?) -> String {
+    /// "Train 1265, departs 5:12 PM, in 3 minutes, 2 minutes late, scheduled 5:10 PM, arrives 5:53 PM".
+    /// `namesLine`: trains of several lines make the trip, so "Train 2103, MD-N, departs…"
+    public func spoken(now: Date?, namesLine: Bool = false) -> String {
         sentence(
-            train.title(on: line),
+            spokenTitle(namesLine: namesLine),
             "departs \(ChicagoTime.clock(departure.expected))",
             trouble == nil ? now.map { departure.wait(now: $0).spoken } : nil,
             status.spoken,
@@ -78,8 +79,19 @@ extension Trip {
         )
     }
 
-    /// "Train 1251", or "Blue Line" on the L
-    public var title: String { train.title(on: line) }
+    /// Once it has left: "Train 1251, on its way, arrives 5:40 PM, in 31 minutes"
+    public func spokenUnderway(now: Date, namesLine: Bool = false) -> String {
+        sentence(
+            spokenTitle(namesLine: namesLine), "on its way", "arrives \(ChicagoTime.clock(arrival.expected))", arrival.wait(now: now).spoken
+        )
+    }
+
+    private func spokenTitle(namesLine: Bool) -> String {
+        sentence(train.title(on: line), namesLine && train.number != nil ? line.badge : nil)
+    }
+
+    /// "Train 1251", or "MD-N 2103" where trains of several lines make the trip; "Blue Line" on the L
+    public func title(namesLine: Bool) -> String { namesLine ? train.label(on: line) : train.title(on: line) }
 }
 
 extension Vehicle {

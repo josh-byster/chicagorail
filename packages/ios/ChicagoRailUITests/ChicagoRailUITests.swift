@@ -192,6 +192,17 @@ final class ChicagoRailUITests: XCTestCase {
         XCTAssertEqual(line.value as? String, "Expanded")
     }
 
+    func testATripOnSeveralLinesNamesThem() {
+        open("?from=CUS&to=WESTERNAVE")
+        seeRow("Next: Train ")
+        app.buttons["1 train already on the way"].tap()
+        seeRow("Train 113, NCS, on its way")
+        attach("trip-shared-half")
+        app.swipeUp()
+        seeRow(", MD-W, departs")
+        attach("trip-shared")
+    }
+
     /// What a widget or Live Activity opens, whatever is on screen at the time
     func testWidgetLinks() {
         launch()
