@@ -91,6 +91,22 @@ import Testing
         #expect(navigator.path == [.train("1", day: nil)])
     }
 
+    /// Back closes the train, however many were looked at on the map
+    @Test func aTrainOpenedFromATrainTakesItsPlace() {
+        let navigator = Navigator()
+        navigator.open(.station("CUS"))
+        navigator.open(.train("1", day: nil))
+        navigator.open(.train("2", day: nil))
+        navigator.open(.train("3", day: nil))
+        #expect(navigator.path == [.station("CUS"), .train("3", day: nil)])
+        // Still where the rider gets on
+        #expect(navigator.ride.from == "CUS")
+        // A station is a step further, and so is a train from there
+        navigator.open(.station("LISLE"))
+        navigator.open(.train("4", day: nil))
+        #expect(navigator.path == [.station("CUS"), .train("3", day: nil), .station("LISLE"), .train("4", day: nil)])
+    }
+
     /// The map would set off to the last trip's before the new one says where it goes
     @Test func theMapKnowsATripsEndsAsItOpens() {
         let navigator = Navigator()

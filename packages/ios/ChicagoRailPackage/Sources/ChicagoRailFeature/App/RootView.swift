@@ -104,7 +104,7 @@ private struct Panel: View {
         switch screen {
         case .station(let id, let day): StationScreen(id: id, day: day)
         case .trip(let from, let to, let day): TripScreen(from: from, to: to, day: day)
-        case .train(let id, let day): TrainScreen(tripID: id, day: day)
+        case .train(let id, let day): TrainScreen(tripID: id, day: day).id(screen) // One can take another's place
         case .nearby: NearbyScreen()
         case .liveTrains: LiveTrainsScreen()
         case .alerts: AlertsScreen()

@@ -154,6 +154,21 @@ final class ChicagoRailUITests: XCTestCase {
         attach("map-station-back")
     }
 
+    /// Going from train to train on the map isn't a step further
+    func testBackFromAnotherTrainOnTheMapClosesIt() {
+        open("?train=BNSF_BN1251_V2_B&service_date=2026-12-23")
+        see("22 min late")
+        Thread.sleep(forTimeInterval: 2)
+        let mark = app.buttons["Train 1284 to Chicago Union Station"].firstMatch
+        XCTAssertTrue(mark.waitForExistence(timeout: 10))
+        mark.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        see("3 min early")
+        seeRow("Leaves Aurora 5:05 PM, gets to Chicago Union Station 6:17 PM")
+        attach("train-from-train")
+        app.navigationBars.buttons.firstMatch.tap()
+        see("Plan a trip")
+    }
+
     func testTrainsThatHaveLeftFoldIntoALine() {
         open("?from=CUS&to=NAPERVILLE")
         seeRow("Next: Train 1265")

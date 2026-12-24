@@ -47,11 +47,13 @@ final class Navigator {
         }
     }
 
-    /// Opens something on top of what's there
+    /// Opens something on top of what's there. A train opened from another, on the map, takes its place, so that Back
+    /// goes to what the first was opened from however many were looked at.
     func open(_ screen: Screen) {
         isSearching = false
         if height == .low { height = .half }
         showEnds(of: screen)
+        if case .train = screen, case .train = path.last { path.removeLast() }
         if path.last != screen { path.append(screen) }
     }
 
