@@ -25,7 +25,7 @@ import { useTripDetails } from '@/hooks/useTripDetails';
 import { inkOn } from '@/lib/color';
 import { StatusText } from '@/components/Realtime';
 import { knownTrain } from '@/lib/knownTrain';
-import { expected, expectedMs, isOff, isShifted } from '@/lib/liveTime';
+import { expected, isOff, isShifted, minutesBetween } from '@/lib/liveTime';
 import * as serviceDay from '@/lib/serviceDay';
 import { formatDuration, formatTime, relativeDeparture } from '@/lib/time';
 import { foldedStops, headline, placeBetween, type Headline, type Place } from '@/lib/trainInfo';
@@ -278,14 +278,12 @@ function SlimAnswer({ main, shown }: { main: Headline; shown: boolean }) {
 
 /** When it left or leaves, when it gets in, and how long that takes, early or late. Where it is on the way is the stops' to show. */
 function Run({ departs, arrives }: { departs: LiveCall; arrives: LiveCall }) {
-  // Between the times as they're shown, without their seconds, so they add up
-  const minute = (call: LiveCall) => Math.floor(expectedMs(call) / 60000);
   return (
     <p className="flex flex-wrap items-center gap-x-1.5 text-[15px] text-muted-foreground tabular-nums">
       <Ticker>{formatTime(expected(departs))}</Ticker>
       <ArrowRight className="size-3.5" role="img" aria-label="to" />
       <Ticker>{formatTime(expected(arrives))}</Ticker>
-      <span>· {formatDuration(minute(arrives) - minute(departs))}</span>
+      <span>· {formatDuration(minutesBetween(departs, arrives))}</span>
     </p>
   );
 }

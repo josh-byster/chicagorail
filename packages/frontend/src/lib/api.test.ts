@@ -194,6 +194,8 @@ describe('live times', () => {
   it('times the ride as it is running, when both ends are predicted', () => {
     expect(rideMinutes(trip(late('17:10:00', 600), late('17:35:00', 300)))).toBe(25);
     expect(rideMinutes(trip(late('17:10:00', 600)))).toBe(30);
+    // Shown as 5:10 → 5:35, so 25, though it's nearer 26
+    expect(rideMinutes(trip(late('17:10:05', 605), late('17:35:55', 355)))).toBe(25);
   });
 
   it('shows both times only when they read differently', () => {
