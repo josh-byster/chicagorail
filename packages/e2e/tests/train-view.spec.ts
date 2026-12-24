@@ -195,7 +195,7 @@ test.describe('The line diagram', () => {
   });
 
   test('scrolled down, the bar still says which train, where to and what’s next @phone', async ({ page }) => {
-    await page.setViewportSize({ width: 412, height: 560 });
+    await page.setViewportSize({ width: 412, height: 480 });
     await at(page);
     await open(page, 'BNSF_BN1299_V1_A');
     const slim = page.getByRole('region', { name: 'Train' }).getByText('to Aurora', { exact: true });
