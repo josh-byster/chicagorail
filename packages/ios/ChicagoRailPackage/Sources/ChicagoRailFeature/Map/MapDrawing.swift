@@ -366,7 +366,7 @@ final class MapDrawing: NSObject, MKMapViewDelegate, UIGestureRecognizerDelegate
     private func style(_ view: TrainMarkView, _ mark: TrainMark) {
         let line = mark.vehicle.line
         let isOpen = focus.train == mark.vehicle.id
-        let size = isOpen ? 28 : line.isL ? TrackDetail.width(8, 17, at: zoom).rounded() : TrackDetail.width(10, 22, at: zoom).rounded()
+        let size = isOpen ? 28 : TrackDetail.train(at: zoom)
         view.show(line, size: size, isDark: isDark)
         let isBright = focus.train == nil && isLit(line.id) && !old.contains(line.agency)
         view.alpha = isOpen ? 1 : isBright ? (line.isL ? lOpacity : 1) : 0.3

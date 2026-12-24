@@ -47,6 +47,31 @@ import Testing
         #expect(abs(moved() - 100) < 0.1 && !mark.isMoving)
     }
 
+    @Test func theLsTrainsAreAsBigAsMetras() async throws {
+        let api = RailAPI(transport: FixtureTransport(), clock: Fixtures.clock)
+        let metra = try #require(try await api.vehicles(.metra).vehicles.first)
+        let l = try #require(try await api.vehicles(.cta).vehicles.first)
+        let map = MKMapView(frame: CGRect(x: 0, y: 0, width: 390, height: 800))
+        map.register(TrainMarkView.self, forAnnotationViewWithReuseIdentifier: TrainMarkView.reuseID)
+        let drawing = MapDrawing()
+        drawing.attach(map)
+        defer { drawing.stop() }
+        var sizes: [CGFloat] = []
+        for meters in [80_000.0, 20_000, 5000, 1500] {
+            map.setRegion(MKCoordinateRegion(
+                center: CLLocationCoordinate2D(latitude: 41.88, longitude: -87.63), latitudinalMeters: meters, longitudinalMeters: meters
+            ), animated: false)
+            drawing.mapViewDidChangeVisibleRegion(map)
+            func size(_ vehicle: Vehicle) -> CGFloat? {
+                drawing.mapView(map, viewFor: TrainMark(vehicle, at: MKMapPoint(vehicle.coordinate)))?.image?.size.width
+            }
+            let size = try #require(size(metra))
+            #expect(size(l) == size)
+            sizes.append(size)
+        }
+        #expect(sizes.first! < sizes.last!)
+    }
+
     @Test func zoomIsTheWebsites() {
         let rect = MKMapRect(origin: MKMapPoint(), size: MKMapSize(width: MKMapSize.world.width / 512, height: 1))
         #expect(abs(TrackDetail.zoom(of: rect, width: 512) - 9) < 0.001)

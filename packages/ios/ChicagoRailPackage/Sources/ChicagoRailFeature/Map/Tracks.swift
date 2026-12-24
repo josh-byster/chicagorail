@@ -62,6 +62,9 @@ struct TrackDetail: Equatable {
         return z8 + (z14 - z8) * share
     }
 
+    /// Every train is the same size, whoever runs it
+    static func train(at zoom: Double) -> Double { width(10, 22, at: zoom).rounded() }
+
     /// Map points to a point on screen
     static func scale(at zoom: Double) -> Double { MKMapSize.world.width / (512 * pow(2, zoom)) }
 
