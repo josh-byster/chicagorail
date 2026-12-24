@@ -65,9 +65,9 @@ import Testing
             func size(_ vehicle: Vehicle) -> CGFloat? {
                 drawing.mapView(map, viewFor: TrainMark(vehicle, at: MKMapPoint(vehicle.coordinate)))?.image?.size.width
             }
-            let size = try #require(size(metra))
-            #expect(size(l) == size)
-            sizes.append(size)
+            let metras = try #require(size(metra))
+            #expect(size(l) == metras)
+            sizes.append(metras)
         }
         #expect(sizes.first! < sizes.last!)
     }
